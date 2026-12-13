@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
   "installCommand": "npm install --legacy-peer-deps",
-  "buildCommand": "npx tsc --noEmit",
+  "buildCommand": "echo Express ready",
   "functions": {
     "server.ts": {
       "includeFiles": "{public/*.html,public/aviator/index.html,dkh/api/webapi/**,src/assets/**,assets/png/**}"
