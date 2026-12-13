@@ -5,7 +5,7 @@
   "buildCommand": "echo Express ready",
   "functions": {
     "server.ts": {
-      "includeFiles": "{public/*.html,public/aviator/index.html,dkh/api/webapi/**,src/assets/**,assets/png/**}"
+      "includeFiles": "{firebase-applet-config.json,public/*.html,public/aviator/index.html,dkh/api/webapi/**,src/assets/**,assets/png/**}"
     }
   }
 }
