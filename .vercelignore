@@ -1,0 +1,9 @@
+jeeto_codexdr.sql
+admin/
+vendors/
+_DataURI/
+dkh/api.zip
+*.php
+.env
+.env.*
+!.env.example

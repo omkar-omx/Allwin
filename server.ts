@@ -2278,6 +2278,11 @@ app.get(['/', '/index.html'], (_req, res) => {
 
 // Serve all imported static assets, scripts, stylesheets, images, manifests, and data.json
 app.use(
+  express.static(path.resolve(__dirname, 'public'), {
+    index: false,
+  })
+);
+app.use(
   express.static(path.resolve(__dirname), {
     index: false,
   })
@@ -2291,6 +2296,10 @@ app.get('*', (req, res) => {
   res.sendFile(APP_ENTRY_HTML);
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[All Win] Server running on http://0.0.0.0:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[All Win] Server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+export default app;

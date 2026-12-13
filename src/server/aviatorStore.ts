@@ -95,7 +95,9 @@ registerAviatorStateProvider(() => ({
   myBetHistory: aviatorEngine.myBetHistory.slice(0, 200),
 }));
 
-// Keep server round progression and auto-cashout active even between polls
-setInterval(() => {
-  aviatorEngine.advance(Date.now());
-}, 250).unref();
+// Keep server round progression and auto-cashout active even between polls on persistent servers
+if (!process.env.VERCEL) {
+  setInterval(() => {
+    aviatorEngine.advance(Date.now());
+  }, 250).unref();
+}

@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { sql } from 'drizzle-orm';
 import { db, isSqlConfigured } from './index.ts';
 import {
@@ -735,6 +736,9 @@ export function scheduleSqlSync(): void {
   };
 
   syncInFlight = run();
+  if (process.env.VERCEL) {
+    waitUntil(syncInFlight);
+  }
 }
 
 export function scheduleAviatorStateSync(): void {
@@ -743,7 +747,7 @@ export function scheduleAviatorStateSync(): void {
   const snap = bridge.getSnapshot();
   if (!snap.aviatorState) return;
   const av = snap.aviatorState;
-  void db
+  const p = db
     .insert(aviatorState)
     .values({
       id: 1,
@@ -764,6 +768,9 @@ export function scheduleAviatorStateSync(): void {
     .catch((err) => {
       console.error('Aviator SQL state sync error:', err);
     });
+  if (process.env.VERCEL) {
+    waitUntil(p);
+  }
 }
 
 export async function flushSqlSync(): Promise<void> {
