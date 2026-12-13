@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All Win — QR Deposit Checkout</title>
+  <link rel="icon" type="image/jpeg" href="/src/assets/images/allwin_icon_1797126213914.jpg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .sheet {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+      padding: 18px 20px 22px;
+      text-align: center;
+    }
+    .header img {
+      height: 48px;
+      width: auto;
+      max-width: 240px;
+      object-fit: contain;
+      background: transparent;
+      border-radius: 0;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+    }
+    .header h1 { font-size: 16px; font-weight: 700; opacity: 0.96; }
+    .amount-box {
+      margin-top: 8px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .meta-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .channel-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .timer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 13px;
+      border-radius: 99px;
+      background: rgba(15, 23, 42, 0.28);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+    .timer-badge.warning {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+    .timer-badge.expired {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .body { padding: 18px 20px 22px; }
+    .qr-card {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    .qr-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+    .qr-sub {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+    .qr-frame {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      max-width: 240px;
+      width: 100%;
+    }
+    .qr-frame img {
+      display: block;
+      width: 100%;
+      max-width: 216px;
+      height: auto;
+      max-height: 240px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+    .qr-expired-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.84);
+      border-radius: 12px;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      gap: 6px;
+      text-align: center;
+    }
+    .qr-expired-overlay strong { font-size: 15px; color: #fca5a5; }
+    .qr-expired-overlay span { font-size: 12px; color: #e2e8f0; }
+    .qr-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-mini {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-mini:hover { background: #f1f5f9; }
+    .info-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: #64748b; }
+    .info-val { font-weight: 700; text-align: right; color: #0f172a; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 6px;
+    }
+    .field input {
+      width: 100%;
+      height: 46px;
+      padding: 0 13px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: #059669;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+    }
+    .field input:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+    }
+    .field-hint {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+    .btn {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .btn-warning {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+      line-height: 1.45;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .alert-success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .hidden { display: none !important; }
+    .support-link {
+      display: block;
+      text-align: center;
+      margin-top: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #059669;
+      text-decoration: none;
+    }
+    .support-link:hover { text-decoration: underline; }
+    .steps-note {
+      margin-top: 12px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #92400e;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="header">
+      <img src="/src/assets/images/allwin_logo.png" alt="All Win" />
+      <h1>Scan QR &amp; Complete Deposit</h1>
+      <div class="amount-box" id="displayAmount">₹0.00</div>
+      <div class="meta-strip">
+        <span class="channel-tag">QR Pay Only</span>
+        <span class="timer-badge" id="timerBadge" aria-live="polite">Time Left: 05:00</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <div id="statusMsg" class="alert" role="alert"></div>
+
+      <section class="qr-card" aria-label="Deposit QR Code">
+        <div class="qr-title" id="qrLabel">All Win Official Payment QR</div>
+        <p class="qr-sub" id="qrNote">Scan using GPay, PhonePe, Paytm, or any UPI app and pay the exact amount.</p>
+        <div class="qr-frame">
+          <img id="qrImage" src="/api/deposit/qr-image" alt="All Win Deposit QR Code" />
+          <div id="qrExpiredOverlay" class="qr-expired-overlay hidden">
+            <strong>Payment Session Expired</strong>
+            <span>5-minute QR window ended. Start a new session to deposit.</span>
+          </div>
+        </div>
+        <div class="qr-actions">
+          <a id="downloadQrBtn" class="btn-mini" href="/api/deposit/qr-image" download="AllWin-Deposit-QR.png">Save QR Image</a>
+        </div>
+      </section>
+
+      <div class="info-box">
+        <div class="info-row">
+          <span class="info-label">Payment Method</span>
+          <span class="info-val">QR Code Scan (INR)</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Member UID</span>
+          <span class="info-val" id="displayUid">—</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Deposit Amount</span>
+          <span class="info-val" id="displayRowAmount">₹0.00</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Timer Limit</span>
+          <span class="info-val" id="displayTimerRow">05:00</span>
+        </div>
+      </div>
+
+      <form id="depositForm" novalidate>
+        <div class="field">
+          <label for="utrInput">Enter 12-Digit UTR Number (Required)</label>
+          <input
+            id="utrInput"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            maxlength="22"
+            placeholder="e.g. 435290817263"
+            required
+          />
+          <div class="field-hint">
+            After completing your QR payment, enter the 12-digit UTR / Ref No. from your payment receipt for confirmation.
+          </div>
+        </div>
+        <button type="submit" id="submitBtn" class="btn btn-primary">Confirm Payment &amp; Submit UTR</button>
+      </form>
+
+      <button type="button" id="restartSessionBtn" class="btn btn-warning hidden">Start New 5-Minute Session</button>
+      <button type="button" id="backWalletBtn" class="btn btn-secondary">Back to Wallet</button>
+
+      <a class="support-link" id="supportHelpLink" href="/support?category=deposit">Payment issue? Contact 24/7 Customer Support</a>
+
+      <div class="steps-note">
+        <strong>Important:</strong> Complete payment and submit your UTR number before the 5-minute timer expires. Your deposit will be verified and credited to your All Win wallet after admin confirmation.
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const amount = Math.max(100, Number(params.get('amount') || 500));
+    const uid = Number(params.get('uid') || 10001);
+
+    const formattedAmount = '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('displayAmount').textContent = formattedAmount;
+    document.getElementById('displayRowAmount').textContent = formattedAmount;
+    document.getElementById('displayUid').textContent = '#' + uid;
+    document.getElementById('supportHelpLink').href = '/support?category=deposit&uid=' + encodeURIComponent(String(uid));
+
+    const storageKey = `allwin_qr_session_${uid}_${amount}`;
+    let activeSessionId = '';
+    let expiresAtMs = 0;
+    let countdownInterval = null;
+    let isExpired = false;
+    let isSubmitted = false;
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function showStatus(msg, isError) {
+      const el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      el.className = 'alert show ' + (isError ? 'alert-error' : 'alert-success');
+    }
+
+    function clearStatus() {
+      const el = document.getElementById('statusMsg');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    function setExpiredState(expired) {
+      isExpired = expired;
+      const badge = document.getElementById('timerBadge');
+      const rowTimer = document.getElementById('displayTimerRow');
+      const overlay = document.getElementById('qrExpiredOverlay');
+      const utrInput = document.getElementById('utrInput');
+      const submitBtn = document.getElementById('submitBtn');
+      const restartBtn = document.getElementById('restartSessionBtn');
+
+      if (expired) {
+        badge.textContent = 'Expired · 00:00';
+        badge.className = 'timer-badge expired';
+        rowTimer.textContent = '00:00 (Expired)';
+        rowTimer.style.color = '#dc2626';
+        overlay.classList.remove('hidden');
+        utrInput.disabled = true;
+        submitBtn.disabled = true;
+        restartBtn.classList.remove('hidden');
+        if (!isSubmitted) {
+          showStatus('Your 5-minute QR payment window has expired. Please start a new session to continue.', true);
+        }
+      } else {
+        overlay.classList.add('hidden');
+        utrInput.disabled = false;
+        submitBtn.disabled = false;
+        restartBtn.classList.add('hidden');
+        rowTimer.style.color = '#0f172a';
+      }
+    }
+
+    function startCountdown() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      const tick = () => {
+        if (isSubmitted) {
+          clearInterval(countdownInterval);
+          return;
+        }
+        const remainingSec = Math.ceil((expiresAtMs - Date.now()) / 1000);
+        const badge = document.getElementById('timerBadge');
+        const rowTimer = document.getElementById('displayTimerRow');
+
+        if (remainingSec <= 0) {
+          clearInterval(countdownInterval);
+          sessionStorage.removeItem(storageKey);
+          setExpiredState(true);
+          return;
+        }
+
+        const mmss = formatMMSS(remainingSec);
+        badge.textContent = 'Time Left: ' + mmss;
+        rowTimer.textContent = mmss;
+        badge.className = remainingSec <= 60 ? 'timer-badge warning' : 'timer-badge';
+      };
+      tick();
+      countdownInterval = setInterval(tick, 1000);
+    }
+
+    async function loadQrInfo() {
+      try {
+        const res = await fetch('/api/deposit/info');
+        const data = await res.json();
+        if (data && data.ok) {
+          if (data.qrLabel) document.getElementById('qrLabel').textContent = data.qrLabel;
+          if (data.qrNote) document.getElementById('qrNote').textContent = data.qrNote;
+          if (data.qrImageUrl) {
+            document.getElementById('qrImage').src = data.qrImageUrl;
+            document.getElementById('downloadQrBtn').href = data.qrImageUrl;
+          }
+        }
+      } catch {
+        // Fallback QR URL already set on img element
+      }
+    }
+
+    async function initDepositSession(forceNew = false) {
+      clearStatus();
+      isSubmitted = false;
+      const savedSessionId = forceNew ? '' : (sessionStorage.getItem(storageKey) || '');
+      try {
+        const res = await fetch('/api/deposit/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: uid,
+            amount,
+            sessionId: savedSessionId || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Unable to start payment session.');
+        }
+        activeSessionId = data.sessionId;
+        expiresAtMs = Number(data.expiresAtMs);
+        sessionStorage.setItem(storageKey, activeSessionId);
+        setExpiredState(false);
+        startCountdown();
+      } catch (err) {
+        showStatus(err.message || 'Could not start deposit timer.', true);
+      }
+    }
+
+    document.getElementById('restartSessionBtn').addEventListener('click', () => {
+      initDepositSession(true);
+      loadQrInfo();
+    });
+
+    document.getElementById('backWalletBtn').addEventListener('click', () => {
+      window.location.href = '/#/wallet';
+    });
+
+    document.getElementById('depositForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isExpired) {
+        showStatus('Payment timer expired. Please start a new 5-minute session.', true);
+        return;
+      }
+
+      const utr = document.getElementById('utrInput').value.trim().replace(/\s+/g, '');
+      if (!/^[A-Za-z0-9]{10,22}$/.test(utr)) {
+        showStatus('Please enter a valid 10 to 22 character UTR number (e.g. 12-digit UPI UTR).', true);
+        document.getElementById('utrInput').focus();
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting UTR...';
+
+      try {
+        const res = await fetch('/api/deposit/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: activeSessionId,
+            userId: uid,
+            amount,
+            utr,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (res.status === 410) {
+            setExpiredState(true);
+          }
+          throw new Error(data.error || 'Deposit submission failed.');
+        }
+
+        isSubmitted = true;
+        clearInterval(countdownInterval);
+        sessionStorage.removeItem(storageKey);
+        showStatus(
+          `Deposit ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Pending admin verification. Returning to Deposit History...`,
+          false
+        );
+        btn.textContent = 'UTR Submitted';
+        setTimeout(() => {
+          window.location.href = '/#/wallet/RechargeHistory';
+        }, 1600);
+      } catch (err) {
+        showStatus(err.message, true);
+        if (!isExpired) {
+          btn.disabled = false;
+          btn.textContent = 'Confirm Payment & Submit UTR';
+        }
+      }
+    });
+
+    loadQrInfo();
+    initDepositSession(false);
+  </script>
+</body>
+</html>

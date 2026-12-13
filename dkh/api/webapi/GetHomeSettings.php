@@ -1,0 +1,50 @@
+{
+    "data": {
+        "isShowAppDownloadUp": true,
+        "isShowAppDownloadDown": true,
+        "isShowLotteryDragon": true,
+        "isSplitLocalEWallet": true,
+        "jackportMaxReswadAmount": 300.00,
+        "projectName": "All Win",
+        "projectLogo": "/src/assets/images/allwin_logo.png",
+        "languages": "en",
+        "webIco": "/src/assets/images/allwin_icon_1797126213914.jpg",
+        "headLogo": "/src/assets/images/allwin_logo.png",
+        "dollarSign": "₹",
+        "upperOrLower": "0",
+        "defaultCurrentLanguage": "en",
+        "registerMobile": "1",
+        "registerEmail": "0",
+        "areaPhoneLenList": [
+            {
+                "area": "+91",
+                "len": "10"
+            }
+        ],
+        "registerSms": "0",
+        "isOpenLoginChangeLanguage": "1",
+        "rewardValidityTime": 30,
+        "electronicWinRateExternalLink": "",
+        "electronicWinRateImgUrl": "",
+        "isShowElectronicWinRateExternalLink": false,
+        "isShowAppHandCodeWashingSwitch": true,
+        "isShowHotGameWinOdds": true,
+        "ossUrl": "",
+        "bigTurntableLink": null,
+        "telegramExternalLink": null,
+        "isOpenActivityAward": true,
+        "isOpenTurntable": true,
+        "isPartnerReward": false,
+        "isSelfCustomerService": false,
+        "webSiteUrl": "",
+        "isOpenFacebookEvent": false,
+        "firstDepositRewardCodeAmount": "1",
+        "isOpenRegisterPhoneFirstZeroSwitch": false,
+        "eventRegionConfigList": [],
+        "isOpenAdjustEvent": false
+    },
+    "code": 0,
+    "msg": "Succeed",
+    "msgCode": 0,
+    "serviceNowTime": "2025-03-01 22:15:56"
+}

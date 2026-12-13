@@ -1,0 +1,6 @@
+{
+  "name": "99 Club",
+  "description": "99 Club gaming and color prediction platform with wallet, betting games, and promotion features.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

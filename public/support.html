@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All Win — 24/7 Customer Support</title>
+  <link rel="icon" type="image/jpeg" href="/src/assets/images/allwin_icon_1797126213914.jpg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 520px;
+      min-height: 100vh;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+    }
+    .hero {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+      padding: 16px 18px 22px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .back-btn:hover { background: rgba(255, 255, 255, 0.3); }
+    .brand-logo {
+      height: 36px;
+      width: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+    }
+    .hero h1 { font-size: 20px; font-weight: 800; }
+    .hero p { font-size: 13px; opacity: 0.92; margin-top: 4px; line-height: 1.45; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .tab-btn {
+      padding: 13px 10px;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: #059669;
+      border-bottom-color: #059669;
+    }
+
+    .content {
+      padding: 16px;
+      flex: 1;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 12px;
+    }
+    .field { margin-bottom: 13px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .field textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: #059669;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+    }
+    .phone-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .phone-prefix {
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #334155;
+      flex-shrink: 0;
+    }
+    .btn {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-outline {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+    }
+    .btn-sm {
+      height: 36px;
+      width: auto;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+    .alert {
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: none;
+      line-height: 1.4;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .alert-success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+
+    .hidden { display: none !important; }
+
+    .lookup-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .lookup-row input {
+      flex: 1;
+      height: 40px;
+      padding: 0 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .ticket-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 12px;
+      background: #ffffff;
+    }
+    .ticket-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .ticket-id { font-size: 12px; font-weight: 800; color: #059669; }
+    .ticket-subject { font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+    .ticket-meta { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .st-open { background: #fef3c7; color: #92400e; }
+    .st-in_progress { background: #dbeafe; color: #1e40af; }
+    .st-resolved { background: #dcfce7; color: #166534; }
+    .st-closed { background: #e2e8f0; color: #475569; }
+
+    .thread {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .msg {
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .msg-user {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .msg-admin {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #064e3b;
+    }
+    .msg-meta {
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.75;
+      margin-bottom: 3px;
+    }
+    .reply-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .reply-form input {
+      flex: 1;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .empty-box {
+      text-align: center;
+      padding: 28px 16px;
+      color: #64748b;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hero">
+      <div class="topbar">
+        <a href="/#/" class="back-btn" id="backHomeBtn">&larr; Back to All Win</a>
+        <img src="/src/assets/images/allwin_logo.png" alt="All Win" class="brand-logo" />
+      </div>
+      <h1>24/7 Customer Support</h1>
+      <p>Submit a support ticket for QR deposit, withdrawal, Aviator, or account help. Our admin team replies directly here.</p>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
+      <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
+    </div>
+
+    <main class="content">
+      <div id="withdrawLockNotice" class="alert alert-error" role="status"></div>
+      <div id="statusAlert" class="alert" role="alert"></div>
+
+      <!-- Tab 1: New Ticket -->
+      <section id="panelNew">
+        <div class="card">
+          <h2>Create a Support Ticket</h2>
+          <form id="ticketForm" novalidate>
+            <div class="field">
+              <label for="supCategory">Issue Category</label>
+              <select id="supCategory" required>
+                <option value="deposit">QR Deposit / UTR Issue</option>
+                <option value="withdrawal">Withdrawal Issue</option>
+                <option value="game">Game / Aviator / WinGo Issue</option>
+                <option value="account">Account / Login / Password</option>
+                <option value="other">Other Inquiry</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="supMobile">Registered Mobile Number (+91)</label>
+              <div class="phone-row">
+                <span class="phone-prefix">+91</span>
+                <input id="supMobile" type="tel" inputmode="numeric" maxlength="12" placeholder="9876543210" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="supRef">Order ID / UTR Number (Optional)</label>
+              <input id="supRef" type="text" maxlength="64" placeholder="e.g. DEP-1005 or 12-digit UTR" />
+            </div>
+            <div class="field">
+              <label for="supSubject">Subject</label>
+              <input id="supSubject" type="text" maxlength="120" placeholder="Briefly describe your issue" required />
+            </div>
+            <div class="field">
+              <label for="supMessage">Detailed Message</label>
+              <textarea id="supMessage" maxlength="2000" placeholder="Share exact details (amount, time, UTR or issue) so our support team can resolve it fast..." required></textarea>
+            </div>
+            <button type="submit" id="submitTicketBtn" class="btn btn-primary">Submit Support Ticket</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 2: My Tickets -->
+      <section id="panelMine" class="hidden">
+        <div class="card">
+          <h2>Track Your Tickets</h2>
+          <div class="lookup-row">
+            <input id="lookupMobile" type="tel" inputmode="numeric" maxlength="12" placeholder="Enter mobile number (e.g. 9876543210)" />
+            <button type="button" id="lookupBtn" class="btn btn-primary btn-sm">Find</button>
+          </div>
+          <div id="ticketsContainer"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const savedToken =
+      localStorage.getItem('token') ||
+      localStorage.getItem('Authorization') ||
+      sessionStorage.getItem('token') ||
+      '';
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showAlert(msg, isError) {
+      const el = document.getElementById('statusAlert');
+      el.textContent = msg;
+      el.className = 'alert show ' + (isError ? 'alert-error' : 'alert-success');
+    }
+
+    function clearAlert() {
+      const el = document.getElementById('statusAlert');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    function authHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      if (savedToken) {
+        headers.Authorization = savedToken.startsWith('Bearer ') ? savedToken : 'Bearer ' + savedToken;
+      }
+      return headers;
+    }
+
+    function switchTab(which) {
+      clearAlert();
+      const isNew = which === 'new';
+      document.getElementById('tabNew').classList.toggle('active', isNew);
+      document.getElementById('tabNew').setAttribute('aria-selected', String(isNew));
+      document.getElementById('tabMine').classList.toggle('active', !isNew);
+      document.getElementById('tabMine').setAttribute('aria-selected', String(!isNew));
+      document.getElementById('panelNew').classList.toggle('hidden', !isNew);
+      document.getElementById('panelMine').classList.toggle('hidden', isNew);
+      if (!isNew) loadMyTickets();
+    }
+
+    document.getElementById('tabNew').addEventListener('click', () => switchTab('new'));
+    document.getElementById('tabMine').addEventListener('click', () => switchTab('mine'));
+
+    const presetCategory = urlParams.get('category');
+    if (presetCategory && ['deposit', 'withdrawal', 'game', 'account', 'other'].includes(presetCategory)) {
+      document.getElementById('supCategory').value = presetCategory;
+    }
+
+    const catLabels = {
+      deposit: 'QR Deposit / UTR',
+      withdrawal: 'Withdrawal',
+      game: 'Game / Aviator',
+      account: 'Account',
+      other: 'Other',
+    };
+
+    const statusLabels = {
+      open: 'Open',
+      in_progress: 'In Progress',
+      resolved: 'Resolved',
+      closed: 'Closed',
+    };
+
+    async function loadCurrentProfile() {
+      const storedMobile = localStorage.getItem('allwin_support_mobile') || '';
+      if (storedMobile) {
+        document.getElementById('supMobile').value = storedMobile;
+        document.getElementById('lookupMobile').value = storedMobile;
+      }
+      try {
+        const res = await fetch('/api/support/me', { headers: authHeaders() });
+        const data = await res.json();
+        if (data && data.ok && data.user && data.user.mobile) {
+          document.getElementById('supMobile').value = data.user.mobile;
+          document.getElementById('lookupMobile').value = data.user.mobile;
+          localStorage.setItem('allwin_support_mobile', data.user.mobile);
+          if (data.user.withdrawLocked) {
+            const lockEl = document.getElementById('withdrawLockNotice');
+            if (lockEl) {
+              lockEl.textContent =
+                'Withdrawal Locked: ' +
+                (data.user.withdrawLockReason || 'Account under review.') +
+                ' Send a message below to resolve with Customer Care.';
+              lockEl.classList.add('show');
+            }
+            const catEl = document.getElementById('supCategory');
+            const subjEl = document.getElementById('supSubject');
+            if (catEl && !presetCategory) catEl.value = 'withdrawal';
+            if (subjEl && !subjEl.value.trim()) subjEl.value = 'Withdrawal Lock Review';
+          }
+        }
+      } catch {
+        // Guest user can enter mobile manually
+      }
+      await loadMyTickets();
+    }
+
+    async function loadMyTickets() {
+      const mobile = (document.getElementById('lookupMobile').value || document.getElementById('supMobile').value || '').replace(/\D/g, '');
+      const container = document.getElementById('ticketsContainer');
+      try {
+        const qs = mobile ? '?mobile=' + encodeURIComponent(mobile) : '';
+        const res = await fetch('/api/support/tickets' + qs, { headers: authHeaders() });
+        const data = await res.json();
+        const tickets = (data && data.ok && Array.isArray(data.tickets)) ? data.tickets : [];
+        document.getElementById('ticketCountBadge').textContent = String(tickets.length);
+
+        if (tickets.length === 0) {
+          container.innerHTML = '<div class="empty-box">No support tickets found yet for this mobile number. Submit a new ticket anytime!</div>';
+          return;
+        }
+
+        container.innerHTML = tickets
+          .map((t) => {
+            const msgs = (t.messages || [])
+              .map(
+                (m) => `
+                <div class="msg ${m.sender === 'admin' ? 'msg-admin' : 'msg-user'}">
+                  <div class="msg-meta">${escapeHtml(m.sender === 'admin' ? 'All Win Support' : m.senderName)} · ${escapeHtml(m.createdAt)}</div>
+                  <div>${escapeHtml(m.text)}</div>
+                </div>`
+              )
+              .join('');
+
+            const replyBox =
+              t.status === 'closed'
+                ? ''
+                : `
+                  <form class="reply-form" data-reply-ticket="${escapeHtml(t.id)}">
+                    <input type="text" maxlength="1000" placeholder="Add a follow-up reply..." required />
+                    <button type="submit" class="btn btn-primary btn-sm">Send</button>
+                  </form>`;
+
+            return `
+              <article class="ticket-item">
+                <div class="ticket-head">
+                  <span class="ticket-id">${escapeHtml(t.id)} · ${escapeHtml(catLabels[t.category] || t.category)}</span>
+                  <span class="status-pill st-${escapeHtml(t.status)}">${escapeHtml(statusLabels[t.status] || t.status)}</span>
+                </div>
+                <div class="ticket-subject">${escapeHtml(t.subject)}</div>
+                <div class="ticket-meta">
+                  Mobile: +91 ${escapeHtml(t.mobile)}${t.referenceId ? ' · Ref: ' + escapeHtml(t.referenceId) : ''} · ${escapeHtml(t.createdAt)}
+                </div>
+                <div class="thread">${msgs}</div>
+                ${replyBox}
+              </article>`;
+          })
+          .join('');
+      } catch {
+        container.innerHTML = '<div class="empty-box">Unable to load tickets right now. Please try again.</div>';
+      }
+    }
+
+    document.getElementById('lookupBtn').addEventListener('click', () => {
+      const m = document.getElementById('lookupMobile').value.replace(/\D/g, '');
+      if (m) localStorage.setItem('allwin_support_mobile', m);
+      loadMyTickets();
+    });
+
+    document.getElementById('ticketsContainer').addEventListener('submit', async (e) => {
+      const form = e.target.closest('[data-reply-ticket]');
+      if (!form) return;
+      e.preventDefault();
+      const ticketId = form.dataset.replyTicket;
+      const input = form.querySelector('input');
+      const text = input.value.trim();
+      const mobile = (document.getElementById('lookupMobile').value || document.getElementById('supMobile').value || '').replace(/\D/g, '');
+      if (!text) return;
+
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/support/tickets/' + encodeURIComponent(ticketId) + '/reply', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ message: text, mobile }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Could not send reply.');
+        input.value = '';
+        showAlert('Reply sent to All Win Support!', false);
+        await loadMyTickets();
+      } catch (err) {
+        showAlert(err.message, true);
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('ticketForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+
+      const category = document.getElementById('supCategory').value;
+      const mobile = document.getElementById('supMobile').value.replace(/\D/g, '');
+      const referenceId = document.getElementById('supRef').value.trim();
+      const subject = document.getElementById('supSubject').value.trim();
+      const message = document.getElementById('supMessage').value.trim();
+
+      if (mobile.length < 7) {
+        showAlert('Please enter a valid 10-digit mobile number.', true);
+        return;
+      }
+      if (subject.length < 3) {
+        showAlert('Please enter a subject (at least 3 characters).', true);
+        return;
+      }
+      if (message.length < 5) {
+        showAlert('Please describe your issue (at least 5 characters).', true);
+        return;
+      }
+
+      const btn = document.getElementById('submitTicketBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting Ticket...';
+
+      try {
+        const res = await fetch('/api/support/tickets', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ category, mobile, referenceId, subject, message }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Ticket submission failed.');
+        }
+        localStorage.setItem('allwin_support_mobile', mobile);
+        document.getElementById('lookupMobile').value = mobile;
+        document.getElementById('supRef').value = '';
+        document.getElementById('supSubject').value = '';
+        document.getElementById('supMessage').value = '';
+        switchTab('mine');
+        showAlert(`Support Ticket ${data.ticket.id} created! Our admin team has received it.`, false);
+      } catch (err) {
+        showAlert(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Support Ticket';
+      }
+    });
+
+    loadCurrentProfile();
+  </script>
+</body>
+</html>

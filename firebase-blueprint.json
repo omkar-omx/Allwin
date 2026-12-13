@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered 99 Club member profile and wallet balance.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "number"
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-]+$"
+        },
+        "nickName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "owncode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "invitecode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "balance": {
+          "type": "number"
+        },
+        "vipLevel": {
+          "type": "number"
+        },
+        "vipExp": {
+          "type": "number"
+        },
+        "status": {
+          "type": "number",
+          "enum": [0, 1]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "numericId", "mobile", "nickName", "balance", "vipLevel", "status", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Deposit or withdrawal request tied to a user.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "number"
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20
+        },
+        "type": {
+          "type": "string",
+          "enum": ["deposit", "withdrawal"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderId", "ownerUid", "userId", "mobile", "type", "amount", "channel", "reference", "status", "createdAt", "updatedAt"]
+    },
+    "GiftCode": {
+      "title": "GiftCode",
+      "description": "Redeemable reward code created by admins.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "amount", "maxUses", "usedCount", "active", "createdAt", "updatedAt"]
+    },
+    "WingoOverride": {
+      "title": "WingoOverride",
+      "description": "Admin manual winning digit override for a specific WinGo issue.",
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "number"
+        },
+        "issueNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[0-9]+$"
+        },
+        "digit": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["typeId", "issueNumber", "digit", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Platform configuration including payment channels and rates.",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "usdtRate": {
+          "type": "number"
+        },
+        "minDeposit": {
+          "type": "number"
+        },
+        "minWithdraw": {
+          "type": "number"
+        },
+        "maintenanceMode": {
+          "type": "boolean"
+        },
+        "telegramLink": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "usdtAddress": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["siteName", "usdtRate", "minDeposit", "minWithdraw", "maintenanceMode", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin UID registry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "super_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Member profiles and wallet balances; PII restricted to owner or admin."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Deposit and withdrawal requests; scoped to ownerUid or admin."
+    },
+    "/giftCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/GiftCode" },
+      "description": "Admin-managed redeemable gift codes."
+    },
+    "/wingoOverrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/WingoOverride" },
+      "description": "Admin-only WinGo round result overrides."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global platform configuration and payment accounts."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Admin RBAC membership documents."
+    }
+  }
+}

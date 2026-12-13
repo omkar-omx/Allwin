@@ -1,0 +1,1132 @@
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import {
+  computeIssueWindow,
+  createMockJwt,
+  generate5DResult,
+  generateK3Result,
+  generatePastWinGoResults,
+  generateTRXResult,
+  getIntervalConfig,
+  getOverrideKey,
+  md5Hash,
+  verifyMockJwt,
+} from './gameEngine.ts';
+import {
+  LOTTERY_FAMILIES,
+  validatePlatformSettingsUpdate,
+} from './platformConfig.ts';
+import { aviatorEngine } from './aviatorStore.ts';
+import {
+  type AdminAccount,
+  admins,
+  allocateUserId,
+  betsByUser,
+  clearDepositQrBinary,
+  giftCodes,
+  type GiftCodeRecord,
+  nowStr,
+  persistStoreToDisk,
+  saveDepositQrBinary,
+  settleAllPendingBets,
+  siteSettings,
+  supportTickets,
+  transactions,
+  type TransactionRecord,
+  type UserAccount,
+  usersById,
+  usersByMobile,
+  vipRewardTiers,
+  wingoOverrides,
+} from './store.ts';
+import {
+  ALLOWED_TICKET_STATUSES,
+  type TicketStatus,
+  validateQrImageDataUrl,
+} from './depositSupport.ts';
+import {
+  cloneDefaultVipTiers,
+  DEFAULT_WELCOME_BONUS,
+  getLockedBonusAmount,
+  getUsableBalance,
+  unlockWelcomeBonusOnDeposit,
+  validateVipTiers,
+} from './bonusVip.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ADMIN_HTML = path.resolve(__dirname, '../../public/admin.html');
+
+function parseCookie(header: string | undefined, name: string): string | null {
+  if (!header) return null;
+  const pairs = header.split(';');
+  for (const part of pairs) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function getAuthenticatedAdmin(req: express.Request): AdminAccount | null {
+  const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const cookieToken = parseCookie(req.headers.cookie, 'club99_admin_token');
+  const token = bearer || cookieToken;
+  if (!token) return null;
+  const payload = verifyMockJwt(token);
+  if (!payload || payload.scope !== 'admin') return null;
+  const admin = admins.find((a) => a.id === payload.id && a.active);
+  return admin || null;
+}
+
+function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const admin = getAuthenticatedAdmin(req);
+  if (!admin) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized. Please log in.' });
+  }
+  (req as any).admin = admin;
+  next();
+}
+
+function setAdminCookie(req: express.Request, res: express.Response, token: string) {
+  const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const attrs = isSecure
+    ? 'Path=/admin; HttpOnly; SameSite=None; Secure; Max-Age=86400'
+    : 'Path=/admin; HttpOnly; SameSite=Lax; Max-Age=86400';
+  res.setHeader('Set-Cookie', `club99_admin_token=${encodeURIComponent(token)}; ${attrs}`);
+}
+
+function clearAdminCookie(req: express.Request, res: express.Response) {
+  const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const attrs = isSecure
+    ? 'Path=/admin; HttpOnly; SameSite=None; Secure; Max-Age=0'
+    : 'Path=/admin; HttpOnly; SameSite=Lax; Max-Age=0';
+  res.setHeader('Set-Cookie', `club99_admin_token=; ${attrs}`);
+}
+
+function createAdminToken(admin: AdminAccount): string {
+  return createMockJwt({
+    id: admin.id,
+    username: admin.username,
+    role: admin.role,
+    scope: 'admin',
+    exp: Math.floor(Date.now() / 1000) + 86400,
+  });
+}
+
+export function createAdminRouter(): express.Router {
+  const router = express.Router();
+
+  // Handle legacy PHP login POST (admin/maulyikarisalu.php)
+  router.post('/maulyikarisalu.php', (req, res) => {
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    const hash = md5Hash(password);
+    const admin = admins.find((a) => a.active && a.username === username && a.passwordHash === hash);
+    if (!admin) {
+      return res.redirect('/admin?err=invalid');
+    }
+    const token = createAdminToken(admin);
+    setAdminCookie(req, res, token);
+    return res.redirect('/admin#dashboard');
+  });
+
+  router.get('/logout.php', (req, res) => {
+    clearAdminCookie(req, res);
+    return res.redirect('/admin?logout=1');
+  });
+
+  // Admin Auth API
+  router.post('/api/login', (req, res) => {
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    if (!username || !password) {
+      return res.status(400).json({ ok: false, error: 'Username and password are required.' });
+    }
+    const hash = md5Hash(password);
+    const admin = admins.find((a) => a.active && a.username === username && a.passwordHash === hash);
+    if (!admin) {
+      return res.status(401).json({ ok: false, error: 'Invalid username or password.' });
+    }
+    const token = createAdminToken(admin);
+    setAdminCookie(req, res, token);
+    return res.json({
+      ok: true,
+      token,
+      admin: {
+        id: admin.id,
+        username: admin.username,
+        displayName: admin.displayName,
+        role: admin.role,
+      },
+    });
+  });
+
+  router.post('/api/logout', (req, res) => {
+    clearAdminCookie(req, res);
+    return res.json({ ok: true });
+  });
+
+  router.get('/api/me', (req, res) => {
+    const admin = getAuthenticatedAdmin(req);
+    if (!admin) {
+      return res.json({ ok: true, authenticated: false, admin: null });
+    }
+    return res.json({
+      ok: true,
+      authenticated: true,
+      admin: {
+        id: admin.id,
+        username: admin.username,
+        displayName: admin.displayName,
+        role: admin.role,
+      },
+    });
+  });
+
+  // Dashboard Overview Metrics
+  router.get('/api/dashboard', requireAdmin, (_req, res) => {
+    settleAllPendingBets();
+    const allUsers = Array.from(usersById.values());
+    const todayPrefix = nowStr().slice(0, 10);
+
+    const todayUsers = allUsers.filter((u) => u.createdate.startsWith(todayPrefix)).length;
+    const totalUserBalance = Number(allUsers.reduce((acc, u) => acc + u.balance, 0).toFixed(2));
+
+    const successRecharge = transactions
+      .filter((t) => t.type === 'deposit' && t.status === 'approved')
+      .reduce((acc, t) => acc + t.amount, 0);
+    const pendingRecharge = transactions
+      .filter((t) => t.type === 'deposit' && t.status === 'pending')
+      .reduce((acc, t) => acc + t.amount, 0);
+    const totalWithdrawal = transactions
+      .filter((t) => t.type === 'withdrawal' && t.status === 'approved')
+      .reduce((acc, t) => acc + t.amount, 0);
+    const pendingWithdrawal = transactions
+      .filter((t) => t.type === 'withdrawal' && t.status === 'pending')
+      .reduce((acc, t) => acc + t.amount, 0);
+
+    let totalBet = 0;
+    let totalWin = 0;
+    let activeBetsCount = 0;
+    for (const list of betsByUser.values()) {
+      for (const b of list) {
+        totalBet += b.totalAmount;
+        if (b.state === 1) totalWin += b.profitAmount;
+        if (b.state === 2) activeBetsCount++;
+      }
+    }
+
+    const openTicketsCount = supportTickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
+    const unreadTicketsCount = supportTickets.filter((t) => t.unreadByAdmin).length;
+
+    return res.json({
+      ok: true,
+      stats: {
+        todayUsers,
+        totalUsers: allUsers.length,
+        totalUserBalance,
+        successRecharge: Number(successRecharge.toFixed(2)),
+        pendingRecharge: Number(pendingRecharge.toFixed(2)),
+        pendingRechargeCount: transactions.filter((t) => t.type === 'deposit' && t.status === 'pending').length,
+        totalWithdrawal: Number(totalWithdrawal.toFixed(2)),
+        pendingWithdrawal: Number(pendingWithdrawal.toFixed(2)),
+        pendingWithdrawalCount: transactions.filter((t) => t.type === 'withdrawal' && t.status === 'pending').length,
+        totalBet: Number(totalBet.toFixed(2)),
+        totalWin: Number(totalWin.toFixed(2)),
+        profit: Number((totalBet - totalWin).toFixed(2)),
+        activeBetsCount,
+        openTicketsCount,
+        unreadTicketsCount,
+        hasCustomQr: Boolean(siteSettings.depositQrHasCustom),
+      },
+      serverTime: nowStr(),
+    });
+  });
+
+  // User Management
+  router.get('/api/users', requireAdmin, (req, res) => {
+    settleAllPendingBets();
+    const q = String(req.query.q || '').trim().toLowerCase();
+    let list = Array.from(usersById.values()).map((u) => ({
+      id: u.id,
+      mobile: u.mobile,
+      nickName: u.nickName,
+      owncode: u.owncode,
+      invitecode: u.invitecode,
+      balance: u.balance,
+      lockedWelcomeBonus: getLockedBonusAmount(u, siteSettings.welcomeBonusRequiresDeposit),
+      usableBalance: getUsableBalance(u, siteSettings.welcomeBonusRequiresDeposit),
+      hasDeposited: Boolean(u.hasDeposited),
+      vipLevel: u.vipLevel,
+      vipExp: u.vipExp,
+      status: u.status,
+      withdrawLocked: Boolean(u.withdrawLocked),
+      withdrawLockReason: u.withdrawLockReason || '',
+      createdate: u.createdate,
+      lastLogin: u.lastLogin,
+      betsCount: (betsByUser.get(u.id) || []).length,
+    }));
+    if (q) {
+      list = list.filter(
+        (u) =>
+          u.mobile.toLowerCase().includes(q) ||
+          u.nickName.toLowerCase().includes(q) ||
+          String(u.id).includes(q)
+      );
+    }
+    list.sort((a, b) => b.id - a.id);
+    return res.json({ ok: true, users: list });
+  });
+
+  router.post('/api/users', requireAdmin, (req, res) => {
+    const rawMobile = String(req.body?.mobile || '').replace(/\D/g, '');
+    const password = String(req.body?.password || '').trim();
+    const balance = Number(req.body?.balance ?? 0);
+    if (rawMobile.length < 7 || password.length < 4 || !Number.isFinite(balance) || balance < 0) {
+      return res.status(400).json({ ok: false, error: 'Valid mobile (7+ digits), password (4+ chars), and balance >= 0 required.' });
+    }
+    if (usersByMobile.has(rawMobile)) {
+      return res.status(409).json({ ok: false, error: 'Mobile number already registered.' });
+    }
+    const id = allocateUserId();
+    const nickName = String(req.body?.nickName || `AllWin${String(id).slice(-5)}`).trim();
+    const user: UserAccount = {
+      id,
+      mobile: rawMobile,
+      password,
+      nickName,
+      owncode: `86783${id}3`,
+      invitecode: '86783100013',
+      balance: Number(balance.toFixed(2)),
+      lockedWelcomeBonus: 0,
+      hasDeposited: true,
+      vipLevel: 1,
+      vipExp: 0,
+      claimedVipRewards: [],
+      vipRecords: [],
+      userPhoto: '1',
+      status: 1,
+      withdrawLocked: false,
+      withdrawLockReason: '',
+      createdate: nowStr(),
+      lastLogin: nowStr(),
+      token: '',
+    };
+    user.token = createMockJwt({ id: user.id, mobile: user.mobile, status: 1, codechorkamukala: user.nickName });
+    usersById.set(id, user);
+    usersByMobile.set(rawMobile, user);
+    persistStoreToDisk();
+    return res.json({ ok: true, user });
+  });
+
+  router.post('/api/users/:id/balance', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const delta = Number(req.body?.delta);
+    const user = usersById.get(id);
+    if (!user) return res.status(404).json({ ok: false, error: 'User not found.' });
+    if (!Number.isFinite(delta) || delta === 0) {
+      return res.status(400).json({ ok: false, error: 'Enter a non-zero amount.' });
+    }
+    const nextBalance = Number((user.balance + delta).toFixed(2));
+    if (nextBalance < 0) {
+      return res.status(400).json({ ok: false, error: 'Balance cannot go below ₹0.00.' });
+    }
+    user.balance = nextBalance;
+    persistStoreToDisk();
+    return res.json({ ok: true, id: user.id, balance: user.balance });
+  });
+
+  router.post('/api/users/:id/status', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const user = usersById.get(id);
+    if (!user) return res.status(404).json({ ok: false, error: 'User not found.' });
+    user.status = req.body?.status === 0 ? 0 : 1;
+    persistStoreToDisk();
+    return res.json({ ok: true, id: user.id, status: user.status });
+  });
+
+  router.post('/api/users/:id/withdraw-lock', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const user = usersById.get(id);
+    if (!user) return res.status(404).json({ ok: false, error: 'User not found.' });
+    const locked = Boolean(req.body?.locked);
+    const rawReason = String(req.body?.reason ?? '').trim().slice(0, 300);
+    user.withdrawLocked = locked;
+    user.withdrawLockReason = locked
+      ? rawReason || 'Your withdrawal is temporarily under review. Please contact Customer Support.'
+      : '';
+    persistStoreToDisk();
+    return res.json({
+      ok: true,
+      id: user.id,
+      withdrawLocked: user.withdrawLocked,
+      withdrawLockReason: user.withdrawLockReason,
+    });
+  });
+
+  router.post('/api/users/:id/vip', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const user = usersById.get(id);
+    if (!user) return res.status(404).json({ ok: false, error: 'User not found.' });
+    const level = Math.floor(Number(req.body?.vipLevel));
+    if (!Number.isInteger(level) || level < 0 || level > 10) {
+      return res.status(400).json({ ok: false, error: 'VIP level must be an integer between 0 and 10.' });
+    }
+    user.vipLevel = level;
+    const tier = vipRewardTiers.find((t) => t.level === level);
+    if (tier && user.vipExp < tier.requiredExp) {
+      user.vipExp = tier.requiredExp;
+    }
+    persistStoreToDisk();
+    return res.json({ ok: true, id: user.id, vipLevel: user.vipLevel, vipExp: user.vipExp });
+  });
+
+  // WinGo Live Manager & Result Override
+  router.get('/api/wingo/:typeId', requireAdmin, (req, res) => {
+    settleAllPendingBets();
+    const typeId = Number(req.params.typeId || 1);
+    const now = new Date();
+    const current = computeIssueWindow(typeId, now);
+    const endMs = new Date(current.endTime.replace(' ', 'T')).getTime();
+    const remainingSec = Math.max(0, Math.ceil((endMs - now.getTime()) / 1000));
+    const overrideKey = getOverrideKey(typeId, current.issueNumber);
+    const activeOverride = wingoOverrides.has(overrideKey) ? wingoOverrides.get(overrideKey) : null;
+    const recent = generatePastWinGoResults(typeId, 10, now, wingoOverrides);
+
+    // Aggregate current-round bets across all users
+    const currentBets: Array<{
+      orderNumber: string;
+      userId: number;
+      mobile: string;
+      selectType: string;
+      totalAmount: number;
+      addTime: string;
+    }> = [];
+    const totalsByChoice: Record<string, number> = {
+      green: 0,
+      red: 0,
+      violet: 0,
+      big: 0,
+      small: 0,
+    };
+    for (const [uid, list] of betsByUser.entries()) {
+      const u = usersById.get(uid);
+      for (const b of list) {
+        if (b.typeId === typeId && b.issueNumber === current.issueNumber) {
+          currentBets.push({
+            orderNumber: b.orderNumber,
+            userId: uid,
+            mobile: u?.mobile || String(uid),
+            selectType: b.selectType,
+            totalAmount: b.totalAmount,
+            addTime: b.addTime,
+          });
+          const key = b.selectType.toLowerCase();
+          totalsByChoice[key] = Number(((totalsByChoice[key] || 0) + b.totalAmount).toFixed(2));
+        }
+      }
+    }
+
+    return res.json({
+      ok: true,
+      typeId,
+      current,
+      remainingSec,
+      activeOverride,
+      recent,
+      currentBets,
+      totalsByChoice,
+    });
+  });
+
+  router.post('/api/wingo/override', requireAdmin, (req, res) => {
+    const typeId = Number(req.body?.typeId || 1);
+    const issueNumber = String(req.body?.issueNumber || computeIssueWindow(typeId, new Date()).issueNumber);
+    const rawNum = req.body?.number;
+    const key = getOverrideKey(typeId, issueNumber);
+
+    if (rawNum === null || rawNum === '' || rawNum === undefined) {
+      wingoOverrides.delete(key);
+      persistStoreToDisk();
+      return res.json({ ok: true, typeId, issueNumber, activeOverride: null });
+    }
+    const num = Number(rawNum);
+    if (!Number.isInteger(num) || num < 0 || num > 9) {
+      return res.status(400).json({ ok: false, error: 'Preset number must be an integer between 0 and 9.' });
+    }
+    wingoOverrides.set(key, num);
+    persistStoreToDisk();
+    return res.json({ ok: true, typeId, issueNumber, activeOverride: num });
+  });
+
+  // All-Lottery Operational Overview & Controls (Win Go, K3, 5D, TRX Win)
+  router.get('/api/lottery/overview', requireAdmin, (_req, res) => {
+    settleAllPendingBets();
+    const now = new Date();
+    const nowMs = now.getTime();
+
+    const games = LOTTERY_FAMILIES.map((fam) => {
+      const enabled = siteSettings[fam.settingKey] !== false;
+      const intervals = fam.typeIds.map((typeId) => {
+        const current = computeIssueWindow(typeId, now);
+        const { intervalSeconds } = getIntervalConfig(typeId);
+        const endMs = new Date(current.endTime.replace(' ', 'T')).getTime();
+        const remainingSec = Math.max(0, Math.floor((endMs - nowMs) / 1000));
+
+        let activeBetCount = 0;
+        let activeBetVolume = 0;
+        for (const list of betsByUser.values()) {
+          for (const b of list) {
+            if (b.typeId === typeId && b.issueNumber === current.issueNumber) {
+              activeBetCount += 1;
+              activeBetVolume += Number(b.totalAmount || 0);
+            }
+          }
+        }
+
+        let recent: Array<{ issueNumber: string; summary: string; detail: string }> = [];
+        if (fam.id === 'wingo') {
+          recent = generatePastWinGoResults(typeId, 8, now, wingoOverrides).map((r) => ({
+            issueNumber: r.issueNumber,
+            summary: String(r.number),
+            detail: `${Number(r.number) >= 5 ? 'Big' : 'Small'} · ${String(r.colour).replace(',', ' + ')}`,
+          }));
+        } else if (fam.id === 'k3') {
+          recent = Array.from({ length: 8 }, (_, idx) => {
+            const w = computeIssueWindow(typeId, new Date(nowMs - (idx + 1) * intervalSeconds * 1000));
+            const r = generateK3Result(typeId, w.issueNumber);
+            const sum = Number(r.sumCount);
+            return {
+              issueNumber: r.issueNumber,
+              summary: `${r.premium.split('').join(' + ')} = ${sum}`,
+              detail: `${sum >= 11 ? 'Big' : 'Small'} · ${sum % 2 === 0 ? 'Even' : 'Odd'}`,
+            };
+          });
+        } else if (fam.id === 'd5') {
+          recent = Array.from({ length: 8 }, (_, idx) => {
+            const w = computeIssueWindow(typeId, new Date(nowMs - (idx + 1) * intervalSeconds * 1000));
+            const r = generate5DResult(typeId, w.issueNumber);
+            const sum = Number(r.sumCount);
+            return {
+              issueNumber: r.issueNumber,
+              summary: `${r.premium} (Sum ${sum})`,
+              detail: `${sum >= 23 ? 'Big' : 'Small'} · ${sum % 2 === 0 ? 'Even' : 'Odd'}`,
+            };
+          });
+        } else {
+          recent = Array.from({ length: 8 }, (_, idx) => {
+            const w = computeIssueWindow(typeId, new Date(nowMs - (idx + 1) * intervalSeconds * 1000));
+            const r = generateTRXResult(typeId, w.issueNumber);
+            const n = Number(r.number);
+            return {
+              issueNumber: r.issueNumber,
+              summary: `${n} (Block #${r.blockNumber})`,
+              detail: `${n >= 5 ? 'Big' : 'Small'} · ${String(r.colour).replace(',', ' + ')}`,
+            };
+          });
+        }
+
+        return {
+          typeId,
+          label: fam.labels[typeId] || `Type ${typeId}`,
+          intervalSeconds,
+          issueNumber: current.issueNumber,
+          remainingSec,
+          activeBetCount,
+          activeBetVolume: Number(activeBetVolume.toFixed(2)),
+          recent,
+        };
+      });
+
+      const totalActiveBets = intervals.reduce((acc, it) => acc + it.activeBetCount, 0);
+      const totalActiveVolume = Number(
+        intervals.reduce((acc, it) => acc + it.activeBetVolume, 0).toFixed(2)
+      );
+
+      return {
+        id: fam.id,
+        name: fam.name,
+        settingKey: fam.settingKey,
+        enabled,
+        totalActiveBets,
+        totalActiveVolume,
+        intervals,
+      };
+    });
+
+    return res.json({
+      ok: true,
+      lotteryMinBet: siteSettings.lotteryMinBet,
+      lotteryMaxBet: siteSettings.lotteryMaxBet,
+      flags: {
+        wingoEnabled: siteSettings.wingoEnabled,
+        k3Enabled: siteSettings.k3Enabled,
+        d5Enabled: siteSettings.d5Enabled,
+        trxEnabled: siteSettings.trxEnabled,
+      },
+      games,
+    });
+  });
+
+  router.post('/api/lottery/config', requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const patch: Record<string, unknown> = {};
+    if (body.lotteryMinBet !== undefined) patch.lotteryMinBet = body.lotteryMinBet;
+    if (body.lotteryMaxBet !== undefined) patch.lotteryMaxBet = body.lotteryMaxBet;
+    if (typeof body.wingoEnabled === 'boolean') patch.wingoEnabled = body.wingoEnabled;
+    if (typeof body.k3Enabled === 'boolean') patch.k3Enabled = body.k3Enabled;
+    if (typeof body.d5Enabled === 'boolean') patch.d5Enabled = body.d5Enabled;
+    if (typeof body.trxEnabled === 'boolean') patch.trxEnabled = body.trxEnabled;
+
+    const validated = validatePlatformSettingsUpdate(patch, siteSettings);
+    if (!validated.ok) {
+      return res.status(400).json({ ok: false, error: validated.error });
+    }
+    Object.assign(siteSettings, validated.updates);
+    persistStoreToDisk();
+    return res.json({
+      ok: true,
+      lotteryMinBet: siteSettings.lotteryMinBet,
+      lotteryMaxBet: siteSettings.lotteryMaxBet,
+      flags: {
+        wingoEnabled: siteSettings.wingoEnabled,
+        k3Enabled: siteSettings.k3Enabled,
+        d5Enabled: siteSettings.d5Enabled,
+        trxEnabled: siteSettings.trxEnabled,
+      },
+    });
+  });
+
+  // Aviator Live Manager, Current/Next Crash Override, Bet Limits & Instant Crash
+  router.get('/api/aviator', requireAdmin, (_req, res) => {
+    const data = aviatorEngine.getAdminState(Date.now());
+    return res.json({
+      ok: true,
+      ...data,
+    });
+  });
+
+  router.post('/api/aviator/limits', requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const patch: Record<string, unknown> = {};
+    if (body.minBet !== undefined) patch.aviatorMinBet = body.minBet;
+    if (body.aviatorMinBet !== undefined) patch.aviatorMinBet = body.aviatorMinBet;
+    if (body.maxBet !== undefined) patch.aviatorMaxBet = body.maxBet;
+    if (body.aviatorMaxBet !== undefined) patch.aviatorMaxBet = body.aviatorMaxBet;
+
+    const validated = validatePlatformSettingsUpdate(patch, siteSettings);
+    if (!validated.ok) {
+      return res.status(400).json({ ok: false, error: validated.error });
+    }
+    Object.assign(siteSettings, validated.updates);
+    persistStoreToDisk();
+    return res.json({
+      ok: true,
+      minBet: siteSettings.aviatorMinBet,
+      maxBet: siteSettings.aviatorMaxBet,
+      state: aviatorEngine.getAdminState(Date.now()),
+    });
+  });
+
+  router.post('/api/aviator/override', requireAdmin, (req, res) => {
+    const raw = req.body?.multiplier;
+    const scope = req.body?.scope === 'current' ? 'current' : 'next';
+
+    if (scope === 'next') {
+      if (raw === null || raw === '' || raw === undefined) {
+        aviatorEngine.setNextCrashOverride(null);
+        return res.json({ ok: true, scope: 'next', nextCrashOverride: null });
+      }
+      const mult = Number(raw);
+      if (!Number.isFinite(mult) || mult < 1.0 || mult > 100) {
+        return res.status(400).json({ ok: false, error: 'Crash multiplier must be between 1.00x and 100.00x.' });
+      }
+      aviatorEngine.setNextCrashOverride(mult);
+      return res.json({ ok: true, scope: 'next', nextCrashOverride: aviatorEngine.nextCrashOverride });
+    }
+
+    const mult = Number(raw);
+    if (!Number.isFinite(mult) || mult < 1.0 || mult > 100) {
+      return res.status(400).json({ ok: false, error: 'Crash multiplier must be between 1.00x and 100.00x.' });
+    }
+    const result = aviatorEngine.setCurrentCrashMultiplier(mult, Date.now());
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+    return res.json({
+      ok: true,
+      scope: 'current',
+      crashMultiplier: result.crashMultiplier,
+      crashedImmediately: result.crashedImmediately,
+      state: aviatorEngine.getAdminState(Date.now()),
+    });
+  });
+
+  router.post('/api/aviator/crash-now', requireAdmin, (_req, res) => {
+    const result = aviatorEngine.crashNow(Date.now());
+    return res.json({
+      ...result,
+      state: aviatorEngine.getAdminState(Date.now()),
+    });
+  });
+
+  // Finance: Deposits & Withdrawals
+  router.get('/api/transactions', requireAdmin, (req, res) => {
+    const typeFilter = String(req.query.type || 'all');
+    const list = transactions.filter((t) => (typeFilter === 'all' ? true : t.type === typeFilter));
+    return res.json({ ok: true, transactions: list });
+  });
+
+  router.post('/api/transactions/:id/action', requireAdmin, (req, res) => {
+    const tx = transactions.find((t) => t.id === req.params.id);
+    if (!tx) return res.status(404).json({ ok: false, error: 'Transaction not found.' });
+    if (tx.status !== 'pending') {
+      return res.status(400).json({ ok: false, error: 'Transaction already processed.' });
+    }
+    const decision = req.body?.decision === 'approve' ? 'approved' : req.body?.decision === 'reject' ? 'rejected' : null;
+    if (!decision) return res.status(400).json({ ok: false, error: 'Decision must be approve or reject.' });
+
+    const user = usersById.get(tx.userId);
+    tx.status = decision;
+    tx.updatedAt = nowStr();
+    let bonusUnlocked = false;
+    if (user) {
+      if (tx.type === 'deposit' && decision === 'approved') {
+        bonusUnlocked = unlockWelcomeBonusOnDeposit(user);
+        user.balance = Number((user.balance + tx.amount).toFixed(2));
+      } else if (tx.type === 'withdrawal' && decision === 'rejected') {
+        user.balance = Number((user.balance + tx.amount).toFixed(2));
+      }
+    }
+    persistStoreToDisk();
+    return res.json({
+      ok: true,
+      transaction: tx,
+      userBalance: user?.balance ?? null,
+      bonusUnlocked,
+    });
+  });
+
+  // Gift Codes
+  router.get('/api/giftcodes', requireAdmin, (_req, res) => {
+    return res.json({ ok: true, giftCodes });
+  });
+
+  router.post('/api/giftcodes', requireAdmin, (req, res) => {
+    const code = String(req.body?.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const amount = Number(req.body?.amount || 0);
+    const maxUses = Number(req.body?.maxUses || 1);
+    if (code.length < 4 || !Number.isFinite(amount) || amount <= 0 || !Number.isInteger(maxUses) || maxUses < 1) {
+      return res.status(400).json({ ok: false, error: 'Code (4+ alphanumeric chars), positive amount, and max uses >= 1 are required.' });
+    }
+    if (giftCodes.some((g) => g.code === code)) {
+      return res.status(409).json({ ok: false, error: 'Gift code already exists.' });
+    }
+    const record = {
+      code,
+      amount: Number(amount.toFixed(2)),
+      maxUses,
+      usedCount: 0,
+      active: true,
+      createdAt: nowStr(),
+    };
+    giftCodes.unshift(record);
+    persistStoreToDisk();
+    return res.json({ ok: true, giftCode: record });
+  });
+
+  router.delete('/api/giftcodes/:code', requireAdmin, (req, res) => {
+    const idx = giftCodes.findIndex((g) => g.code === req.params.code);
+    if (idx === -1) return res.status(404).json({ ok: false, error: 'Gift code not found.' });
+    giftCodes.splice(idx, 1);
+    persistStoreToDisk();
+    return res.json({ ok: true });
+  });
+
+  // Deposit QR Code Management
+  router.get('/api/deposit-qr', requireAdmin, (_req, res) => {
+    const ver = siteSettings.depositQrUpdatedAt || 'default';
+    return res.json({
+      ok: true,
+      qrImageUrl: `/api/deposit/qr-image?v=${encodeURIComponent(ver)}`,
+      qrLabel: siteSettings.depositQrLabel || 'All Win Official Payment QR',
+      qrNote:
+        siteSettings.depositQrNote ||
+        'Scan QR using GPay, PhonePe, Paytm or any UPI app, then enter your 12-digit UTR within 5 minutes.',
+      hasCustomQr: Boolean(siteSettings.depositQrHasCustom),
+      updatedAt: siteSettings.depositQrUpdatedAt || '',
+    });
+  });
+
+  router.post('/api/deposit-qr', requireAdmin, (req, res) => {
+    const imageDataUrl = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.trim() : '';
+    const qrLabel = typeof req.body?.qrLabel === 'string' ? req.body.qrLabel.trim().slice(0, 80) : '';
+    const qrNote = typeof req.body?.qrNote === 'string' ? req.body.qrNote.trim().slice(0, 240) : '';
+
+    if (imageDataUrl) {
+      const validated = validateQrImageDataUrl(imageDataUrl);
+      if (!validated.ok) {
+        return res.status(400).json({ ok: false, error: validated.error });
+      }
+      saveDepositQrBinary(validated.buffer, validated.mime, qrLabel || undefined, qrNote);
+    } else {
+      if (qrLabel) siteSettings.depositQrLabel = qrLabel;
+      if (typeof req.body?.qrNote === 'string') siteSettings.depositQrNote = qrNote;
+      siteSettings.depositQrUpdatedAt = String(Date.now());
+      persistStoreToDisk();
+    }
+
+    const ver = siteSettings.depositQrUpdatedAt || String(Date.now());
+    return res.json({
+      ok: true,
+      qrImageUrl: `/api/deposit/qr-image?v=${encodeURIComponent(ver)}`,
+      qrLabel: siteSettings.depositQrLabel,
+      qrNote: siteSettings.depositQrNote,
+      hasCustomQr: Boolean(siteSettings.depositQrHasCustom),
+      updatedAt: ver,
+    });
+  });
+
+  router.delete('/api/deposit-qr', requireAdmin, (_req, res) => {
+    clearDepositQrBinary();
+    const ver = siteSettings.depositQrUpdatedAt || String(Date.now());
+    return res.json({
+      ok: true,
+      qrImageUrl: `/api/deposit/qr-image?v=${encodeURIComponent(ver)}`,
+      hasCustomQr: false,
+    });
+  });
+
+  // Customer Support Tickets Management
+  router.get('/api/tickets', requireAdmin, (req, res) => {
+    const statusFilter = String(req.query.status || 'all').toLowerCase();
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    let list = [...supportTickets];
+    if (statusFilter !== 'all' && ALLOWED_TICKET_STATUSES.includes(statusFilter as TicketStatus)) {
+      list = list.filter((t) => t.status === statusFilter);
+    }
+    if (q) {
+      list = list.filter(
+        (t) =>
+          t.id.toLowerCase().includes(q) ||
+          t.mobile.toLowerCase().includes(q) ||
+          t.nickName.toLowerCase().includes(q) ||
+          t.subject.toLowerCase().includes(q) ||
+          t.referenceId.toLowerCase().includes(q)
+      );
+    }
+
+    const counts = {
+      total: supportTickets.length,
+      open: supportTickets.filter((t) => t.status === 'open').length,
+      inProgress: supportTickets.filter((t) => t.status === 'in_progress').length,
+      resolved: supportTickets.filter((t) => t.status === 'resolved').length,
+      closed: supportTickets.filter((t) => t.status === 'closed').length,
+      unread: supportTickets.filter((t) => t.unreadByAdmin).length,
+    };
+
+    const enriched = list.map((t) => {
+      const u = t.userId ? usersById.get(t.userId) : undefined;
+      return {
+        ...t,
+        userWithdrawLocked: Boolean(u?.withdrawLocked),
+        userWithdrawLockReason: u?.withdrawLockReason || '',
+      };
+    });
+
+    return res.json({ ok: true, tickets: enriched, counts });
+  });
+
+  router.post('/api/tickets/:id/reply', requireAdmin, (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    const ticket = supportTickets.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
+
+    const text = String(req.body?.message || '').trim().slice(0, 2000);
+    const nextStatus = String(req.body?.status || '').trim().toLowerCase() as TicketStatus;
+    if (text.length < 1) {
+      return res.status(400).json({ ok: false, error: 'Please enter a reply message.' });
+    }
+
+    const now = nowStr();
+    ticket.messages.push({
+      id: `MSG-${Date.now()}`,
+      sender: 'admin',
+      senderName: admin.displayName || 'All Win Support',
+      text,
+      createdAt: now,
+    });
+    ticket.unreadByAdmin = false;
+    if (ALLOWED_TICKET_STATUSES.includes(nextStatus)) {
+      ticket.status = nextStatus;
+    } else if (ticket.status === 'open') {
+      ticket.status = 'in_progress';
+    }
+    ticket.updatedAt = now;
+    persistStoreToDisk();
+
+    return res.json({ ok: true, ticket });
+  });
+
+  router.post('/api/tickets/:id/status', requireAdmin, (req, res) => {
+    const ticket = supportTickets.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
+    const nextStatus = String(req.body?.status || '').trim().toLowerCase() as TicketStatus;
+    if (!ALLOWED_TICKET_STATUSES.includes(nextStatus)) {
+      return res.status(400).json({ ok: false, error: 'Invalid ticket status.' });
+    }
+    ticket.status = nextStatus;
+    ticket.unreadByAdmin = false;
+    ticket.updatedAt = nowStr();
+    persistStoreToDisk();
+    return res.json({ ok: true, ticket });
+  });
+
+  // VIP Rewards & Welcome Bonus Configuration
+  router.get('/api/vip-rewards', requireAdmin, (_req, res) => {
+    return res.json({
+      ok: true,
+      welcomeBonusAmount: siteSettings.welcomeBonusAmount,
+      welcomeBonusRequiresDeposit: siteSettings.welcomeBonusRequiresDeposit,
+      tiers: vipRewardTiers,
+    });
+  });
+
+  router.post('/api/vip-rewards', requireAdmin, (req, res) => {
+    const body = req.body || {};
+
+    if (body.welcomeBonusAmount !== undefined) {
+      const wb = Number(body.welcomeBonusAmount);
+      if (!Number.isFinite(wb) || wb < 0 || wb > 100000) {
+        return res.status(400).json({ ok: false, error: 'Welcome bonus must be between ₹0 and ₹100,000.' });
+      }
+      siteSettings.welcomeBonusAmount = Number(wb.toFixed(2));
+    }
+
+    if (typeof body.welcomeBonusRequiresDeposit === 'boolean') {
+      siteSettings.welcomeBonusRequiresDeposit = body.welcomeBonusRequiresDeposit;
+    }
+
+    if (body.tiers !== undefined) {
+      const validated = validateVipTiers(body.tiers);
+      if (!validated.ok) {
+        return res.status(400).json({ ok: false, error: validated.error });
+      }
+      vipRewardTiers.splice(0, vipRewardTiers.length, ...validated.tiers);
+    }
+
+    persistStoreToDisk();
+    return res.json({
+      ok: true,
+      welcomeBonusAmount: siteSettings.welcomeBonusAmount,
+      welcomeBonusRequiresDeposit: siteSettings.welcomeBonusRequiresDeposit,
+      tiers: vipRewardTiers,
+    });
+  });
+
+  router.post('/api/vip-rewards/reset', requireAdmin, (_req, res) => {
+    siteSettings.welcomeBonusAmount = DEFAULT_WELCOME_BONUS;
+    siteSettings.welcomeBonusRequiresDeposit = true;
+    vipRewardTiers.splice(0, vipRewardTiers.length, ...cloneDefaultVipTiers());
+    persistStoreToDisk();
+    return res.json({
+      ok: true,
+      welcomeBonusAmount: siteSettings.welcomeBonusAmount,
+      welcomeBonusRequiresDeposit: siteSettings.welcomeBonusRequiresDeposit,
+      tiers: vipRewardTiers,
+    });
+  });
+
+  // Site Settings & Admin Password
+  router.get('/api/settings', requireAdmin, (_req, res) => {
+    return res.json({ ok: true, settings: siteSettings });
+  });
+
+  router.post('/api/settings', requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const validated = validatePlatformSettingsUpdate(body, siteSettings);
+    if (!validated.ok) {
+      return res.status(400).json({ ok: false, error: validated.error });
+    }
+    Object.assign(siteSettings, validated.updates);
+    persistStoreToDisk();
+    return res.json({ ok: true, settings: siteSettings });
+  });
+
+  router.post('/api/password', requireAdmin, (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    const currentPassword = String(req.body?.currentPassword || '');
+    const newPassword = String(req.body?.newPassword || '');
+    if (md5Hash(currentPassword) !== admin.passwordHash) {
+      return res.status(400).json({ ok: false, error: 'Current password is incorrect.' });
+    }
+    if (newPassword.length < 4) {
+      return res.status(400).json({ ok: false, error: 'New password must be at least 4 characters.' });
+    }
+    admin.passwordHash = md5Hash(newPassword);
+    persistStoreToDisk();
+    return res.json({ ok: true, message: 'Password updated successfully.' });
+  });
+
+  // Cloud Firestore Sync snapshot export & hydrate endpoints
+  router.get('/api/sync/export', requireAdmin, (_req, res) => {
+    settleAllPendingBets();
+    return res.json({
+      ok: true,
+      snapshot: {
+        users: Array.from(usersById.values()).map((u) => ({
+          id: u.id,
+          mobile: u.mobile,
+          nickName: u.nickName,
+          owncode: u.owncode,
+          invitecode: u.invitecode,
+          balance: u.balance,
+          vipLevel: u.vipLevel,
+          vipExp: u.vipExp,
+          status: u.status,
+          createdate: u.createdate,
+        })),
+        transactions,
+        giftCodes,
+        wingoOverrides: Array.from(wingoOverrides.entries()).map(([key, digit]) => {
+          const [typeIdStr, issueNumber] = key.split(':');
+          return {
+            id: `${typeIdStr}_${issueNumber}`,
+            typeId: Number(typeIdStr),
+            issueNumber,
+            digit,
+          };
+        }),
+        siteSettings,
+      },
+    });
+  });
+
+  router.post('/api/sync/import', requireAdmin, (req, res) => {
+    const body = req.body || {};
+    let importedCount = 0;
+
+    if (Array.isArray(body.users)) {
+      for (const u of body.users) {
+        const numericId = Number(u.numericId || u.id);
+        const mobile = String(u.mobile || '').replace(/\D/g, '');
+        if (!numericId || mobile.length < 7) continue;
+        const existing = usersById.get(numericId);
+        if (existing) {
+          existing.nickName = String(u.nickName || existing.nickName);
+          existing.balance = Number(u.balance ?? existing.balance);
+          existing.vipLevel = Number(u.vipLevel ?? existing.vipLevel);
+          existing.vipExp = Number(u.vipExp ?? existing.vipExp);
+          existing.status = u.status === 0 ? 0 : 1;
+        } else {
+          const created: UserAccount = {
+            id: numericId,
+            mobile,
+            password: 'password123',
+            nickName: String(u.nickName || `Member${numericId}`),
+            owncode: String(u.owncode || `86783${numericId}3`),
+            invitecode: String(u.invitecode || '86783100013'),
+            balance: Number(u.balance ?? 0),
+            lockedWelcomeBonus: Number(u.lockedWelcomeBonus ?? 0),
+            hasDeposited: u.hasDeposited !== false,
+            vipLevel: Number(u.vipLevel ?? 1),
+            vipExp: Number(u.vipExp ?? 0),
+            claimedVipRewards: [],
+            vipRecords: [],
+            userPhoto: String((numericId % 5) + 1),
+            status: u.status === 0 ? 0 : 1,
+            createdate: nowStr(),
+            lastLogin: nowStr(),
+            token: '',
+          };
+          created.token = createMockJwt({ id: created.id, mobile: created.mobile, status: created.status, codechorkamukala: created.nickName });
+          usersById.set(created.id, created);
+          usersByMobile.set(created.mobile, created);
+        }
+        importedCount++;
+      }
+    }
+
+    if (Array.isArray(body.transactions)) {
+      for (const t of body.transactions) {
+        const id = String(t.orderId || t.id || '').trim();
+        if (!id) continue;
+        const existing = transactions.find((x) => x.id === id);
+        if (existing) {
+          if (t.status === 'pending' || t.status === 'approved' || t.status === 'rejected') {
+            existing.status = t.status;
+          }
+        } else {
+          const rec: TransactionRecord = {
+            id,
+            type: t.type === 'withdrawal' ? 'withdrawal' : 'deposit',
+            userId: Number(t.userId || 10001),
+            mobile: String(t.mobile || '9876543210'),
+            amount: Number(t.amount || 0),
+            channel: String(t.channel || 'UPI Pay'),
+            reference: String(t.reference || id),
+            status: t.status === 'approved' || t.status === 'rejected' ? t.status : 'pending',
+            createdAt: nowStr(),
+            updatedAt: nowStr(),
+          };
+          transactions.unshift(rec);
+        }
+        importedCount++;
+      }
+    }
+
+    if (Array.isArray(body.giftCodes)) {
+      for (const g of body.giftCodes) {
+        const code = String(g.code || '').trim().toUpperCase();
+        if (code.length < 4) continue;
+        const existing = giftCodes.find((x) => x.code === code);
+        if (existing) {
+          existing.amount = Number(g.amount ?? existing.amount);
+          existing.maxUses = Number(g.maxUses ?? existing.maxUses);
+          existing.usedCount = Number(g.usedCount ?? existing.usedCount);
+          existing.active = Boolean(g.active ?? existing.active);
+        } else {
+          const rec: GiftCodeRecord = {
+            code,
+            amount: Number(g.amount || 100),
+            maxUses: Number(g.maxUses || 10),
+            usedCount: Number(g.usedCount || 0),
+            active: g.active !== false,
+            createdAt: nowStr(),
+          };
+          giftCodes.unshift(rec);
+        }
+        importedCount++;
+      }
+    }
+
+    if (body.siteSettings && typeof body.siteSettings === 'object') {
+      const s = body.siteSettings;
+      if (typeof s.siteName === 'string' && s.siteName.trim()) siteSettings.siteName = s.siteName.trim();
+      if (Number.isFinite(Number(s.usdtRate)) && Number(s.usdtRate) > 0) siteSettings.usdtRate = Number(s.usdtRate);
+      if (Number.isFinite(Number(s.minDeposit)) && Number(s.minDeposit) > 0) siteSettings.minDeposit = Number(s.minDeposit);
+      if (Number.isFinite(Number(s.minWithdraw)) && Number(s.minWithdraw) > 0) siteSettings.minWithdraw = Number(s.minWithdraw);
+      if (typeof s.maintenanceMode === 'boolean') siteSettings.maintenanceMode = s.maintenanceMode;
+      if (typeof s.telegramLink === 'string') siteSettings.telegramLink = s.telegramLink;
+      if (typeof s.upiId === 'string') siteSettings.upiId = s.upiId;
+      if (typeof s.usdtAddress === 'string') siteSettings.usdtAddress = s.usdtAddress;
+      importedCount++;
+    }
+
+    persistStoreToDisk();
+    return res.json({ ok: true, importedCount });
+  });
+
+  // Intercept /admin, /admin/, and any /admin/*.php routes BEFORE express.static so raw PHP is never leaked
+  router.get(['/', '/index.php', '/dashboard.php', '/*.php'], (_req, res) => {
+    res.sendFile(ADMIN_HTML);
+  });
+
+  return router;
+}

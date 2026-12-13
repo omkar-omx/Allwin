@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aviator — Spribe | All Win</title>
+  <link rel="icon" type="image/png" href="/aviator/images/aviator-img.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/aviator/aviator.css" />
+</head>
+<body data-phase="betting" data-tier="blue">
+  <div class="av-shell">
+    <!-- Authentic Official Spribe Header -->
+    <header class="av-header">
+      <div class="av-header-left">
+        <a href="/" class="av-back-btn" id="backHomeBtn" title="Back to All Win Lobby" aria-label="Back to All Win Lobby">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <div class="av-brand-lockup">
+          <img src="/aviator/images/logo.svg" alt="Aviator" class="av-logo" />
+        </div>
+      </div>
+
+      <div class="av-header-right">
+        <button type="button" class="av-howto-btn av-desktop-only" id="howToPlayBtn" aria-label="How to Play" title="How to Play">
+          <span class="av-howto-q">?</span>
+          <span>How to play?</span>
+        </button>
+
+        <div class="av-wallet-inline" id="walletBadge" title="Live Wallet Balance">
+          <span class="av-wallet-amount" id="walletBalance">1,000.00</span>
+          <span class="av-wallet-currency">INR</span>
+        </div>
+
+        <button type="button" class="av-head-icon-btn av-desktop-only" id="soundToggleBtn" aria-label="Toggle Sound" title="Toggle Sound">
+          <svg id="soundIconOn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="soundIconOff" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+
+        <div class="av-menu-wrap">
+          <button type="button" class="av-burger-btn" id="menuToggleBtn" aria-label="Game Menu" title="Game Menu" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+
+          <div class="av-menu-dropdown hidden" id="menuDropdown">
+            <div class="av-menu-user">
+              <img src="/aviator/images/avtar/av-1.png" alt="" class="av-menu-avatar" />
+              <div class="av-menu-user-info">
+                <span class="av-menu-user-name">All Win Player</span>
+                <span class="av-menu-user-tag">Official Spribe Aviator</span>
+              </div>
+            </div>
+
+            <div class="av-menu-divider"></div>
+
+            <label class="av-menu-toggle-row">
+              <span class="av-menu-row-left">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span>Sound</span>
+              </span>
+              <span class="av-switch-inline">
+                <input type="checkbox" id="menuSoundToggle" checked />
+                <span class="av-switch-ui"></span>
+              </span>
+            </label>
+
+            <label class="av-menu-toggle-row">
+              <span class="av-menu-row-left">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                <span>Animation</span>
+              </span>
+              <span class="av-switch-inline">
+                <input type="checkbox" id="menuAnimToggle" checked />
+                <span class="av-switch-ui"></span>
+              </span>
+            </label>
+
+            <div class="av-menu-divider"></div>
+
+            <button type="button" class="av-menu-item" id="menuFairBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2dd315" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span>Provably Fair Settings</span>
+            </button>
+
+            <button type="button" class="av-menu-item" id="menuRulesBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>How to Play &amp; Rules</span>
+            </button>
+
+            <a href="/" class="av-menu-item av-menu-lobby-link">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>Return to All Win</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="av-workspace">
+      <!-- Left Sidebar on Desktop / Bottom Panel on Mobile: Live Bets -->
+      <aside class="av-sidebar">
+        <div class="av-tabs" role="tablist">
+          <button type="button" class="av-tab active" data-tab="all" role="tab" aria-selected="true">All Bets</button>
+          <button type="button" class="av-tab" data-tab="my" role="tab" aria-selected="false">My Bets</button>
+          <button type="button" class="av-tab" data-tab="top" role="tab" aria-selected="false">Top</button>
+        </div>
+
+        <div class="av-sidebar-summary" id="sidebarSummary">
+          <div class="av-summary-row">
+            <div class="av-summary-left-col">
+              <div class="av-avatar-stack" aria-hidden="true">
+                <img src="/aviator/images/avtar/av-1.png" alt="" />
+                <img src="/aviator/images/avtar/av-4.png" alt="" />
+                <img src="/aviator/images/avtar/av-7.png" alt="" />
+              </div>
+              <div class="av-summary-count-line">
+                <strong id="cashedFraction">0/0</strong>
+                <span class="av-summary-bets-lbl">Bets</span>
+              </div>
+            </div>
+            <div class="av-summary-right">
+              <span class="av-summary-total" id="totalBetsAmount">0.00</span>
+              <span class="av-summary-label">Total win INR</span>
+            </div>
+          </div>
+          <div class="av-summary-bar">
+            <div class="av-summary-bar-fill" id="cashedProgressFill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="av-bets-head">
+          <span>Player</span>
+          <span>Bet INR</span>
+          <span>X</span>
+          <span>Win INR</span>
+        </div>
+
+        <div class="av-bets-list" id="betsListContainer">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="av-sidebar-footer">
+          <button type="button" class="av-fair-badge" id="fairFooterBtn" title="Provably Fair Verification">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2dd315" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            <span>Provably Fair</span>
+          </button>
+          <div class="av-spribe-credit">
+            <span>Powered by</span>
+            <img src="/aviator/images/spribe-logo.svg" alt="SPRIBE" class="av-spribe-wordmark" />
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: History + Flight Stage + Dual Bet Controls -->
+      <section class="av-main-stage">
+        <!-- Authentic Unboxed Spribe Multiplier History Bar -->
+        <div class="av-history-bar">
+          <div class="av-history-strip" id="historyStrip">
+            <!-- Multiplier numbers -->
+          </div>
+          <button type="button" class="av-history-expand" id="historyExpandBtn" title="Show Round History" aria-label="Show Round History">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/></svg>
+          </button>
+
+          <div class="av-history-dropdown hidden" id="historyDropdown">
+            <div class="av-history-dropdown-head">
+              <span>ROUND HISTORY</span>
+              <button type="button" class="av-close-mini" id="historyCloseBtn" aria-label="Close Round History">&times;</button>
+            </div>
+            <div class="av-history-grid" id="historyDropdownGrid"></div>
+          </div>
+        </div>
+
+        <!-- Flight Canvas Stage -->
+        <div class="av-stage-board" id="stageBoard">
+          <!-- Dynamic multiplier-tier radial spotlight glow -->
+          <div class="av-stage-glow" id="stageGlow" aria-hidden="true"></div>
+          <canvas id="aviatorCanvas"></canvas>
+
+          <!-- Cashout Win Toast -->
+          <div class="av-toast hidden" id="winToast">
+            <div class="av-toast-left">
+              <div class="av-toast-label">You have cashed out!</div>
+              <div class="av-toast-mult" id="winToastMult">2.00x</div>
+            </div>
+            <div class="av-toast-right">
+              <span class="av-toast-win-lbl">Win INR</span>
+              <span class="av-toast-payout" id="winToastPayout">200.00</span>
+            </div>
+          </div>
+
+          <!-- Center Stage Overlays -->
+          <div class="av-stage-overlay">
+            <!-- Official Spribe UFC | Aviator Partner Waiting Screen -->
+            <div class="av-waiting-box" id="waitingOverlay">
+              <div class="av-partners-lockup">
+                <span class="av-ufc-mark">UFC</span>
+                <span class="av-partner-divider" aria-hidden="true"></span>
+                <div class="av-partner-aviator">
+                  <img src="/aviator/images/canvas/plane-00.svg" alt="" class="av-partner-plane-icon" />
+                  <img src="/aviator/images/logo.svg" alt="Aviator" class="av-partner-logo" />
+                </div>
+              </div>
+              <div class="av-partners-sub">OFFICIAL PARTNERS</div>
+
+              <div class="av-progress-track">
+                <div class="av-progress-fill" id="waitingProgress"></div>
+              </div>
+
+              <!-- Authentic Spribe Official Game Badge -->
+              <div class="av-official-card">
+                <div class="av-official-top">
+                  <svg class="av-spribe-s-icon" viewBox="0 0 36 36" width="24" height="24" aria-hidden="true">
+                    <circle cx="18" cy="18" r="16" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="2 2"/>
+                    <text x="18" y="24" text-anchor="middle" fill="#ffffff" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="18">S</text>
+                  </svg>
+                  <span class="av-official-spribe-text">SPRIBE</span>
+                </div>
+                <div class="av-official-pill">
+                  <span>Official Game</span>
+                  <span class="av-official-check" aria-hidden="true">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </span>
+                </div>
+                <div class="av-official-since">Since 2019</div>
+              </div>
+              <span class="sr-only" id="waitingCountdown">Next flight in 5.0s</span>
+            </div>
+
+            <!-- Live / Crashed Multiplier -->
+            <div class="av-multiplier-box hidden" id="multiplierOverlay">
+              <div class="av-flew-away hidden" id="flewAwayLabel">FLEW AWAY!</div>
+              <div class="av-multiplier-value" id="multiplierDisplay">1.00x</div>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Live Players Cluster Pill (Matches Official Spribe) -->
+          <div class="av-stage-players-pill" id="stagePlayersPill" title="Active players in round">
+            <div class="av-stage-avatars" aria-hidden="true">
+              <img src="/aviator/images/avtar/av-1.png" alt="" />
+              <img src="/aviator/images/avtar/av-4.png" alt="" />
+              <img src="/aviator/images/avtar/av-7.png" alt="" />
+            </div>
+            <span class="av-stage-players-num" id="stagePlayersCount">0</span>
+          </div>
+        </div>
+
+        <!-- Spribe Dual Bet Controls -->
+        <div class="av-bet-controls two-panels" id="betControls">
+          <!-- Panel 0 -->
+          <div class="av-bet-card" data-slot="0" id="betPanel0">
+            <div class="av-card-top">
+              <div class="av-mode-switcher">
+                <button type="button" class="av-mode-btn active" data-slot="0" data-mode="bet">Bet</button>
+                <button type="button" class="av-mode-btn" data-slot="0" data-mode="auto">Auto</button>
+              </div>
+              <button type="button" class="av-panel-toggle add hidden" id="toggleExtraPanelBtn" title="Show Second Bet Panel" aria-label="Show Second Bet Panel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              </button>
+            </div>
+
+            <div class="av-card-body">
+              <div class="av-stake-col">
+                <div class="av-stepper">
+                  <button type="button" class="av-step-btn" data-slot="0" data-step="-10" aria-label="Decrease Bet">&minus;</button>
+                  <input type="number" class="av-stake-input" id="stakeInput0" value="100" min="10" max="100000" step="10" />
+                  <button type="button" class="av-step-btn" data-slot="0" data-step="10" aria-label="Increase Bet">+</button>
+                </div>
+                <div class="av-quick-stakes">
+                  <button type="button" class="av-chip" data-slot="0" data-amount="100">100</button>
+                  <button type="button" class="av-chip" data-slot="0" data-amount="200">200</button>
+                  <button type="button" class="av-chip" data-slot="0" data-amount="500">500</button>
+                  <button type="button" class="av-chip" data-slot="0" data-amount="1000">1000</button>
+                </div>
+              </div>
+
+              <div class="av-action-col">
+                <button type="button" class="av-action-btn state-bet" id="actionBtn0" data-slot="0">
+                  <span class="av-btn-title">Bet</span>
+                  <span class="av-btn-sub">100.00 <span class="av-btn-cur">INR</span></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="av-auto-row hidden" id="autoRow0">
+              <label class="av-switch-label">
+                <input type="checkbox" id="autoBetCheck0" />
+                <span class="av-switch-ui"></span>
+                <span>Auto Bet</span>
+              </label>
+
+              <div class="av-auto-cash-group">
+                <label class="av-switch-label">
+                  <input type="checkbox" id="autoCashCheck0" />
+                  <span class="av-switch-ui"></span>
+                  <span>Auto Cash Out</span>
+                </label>
+                <div class="av-mult-input-wrap">
+                  <input type="number" class="av-mult-input" id="autoCashVal0" value="2.00" min="1.01" max="100" step="0.10" />
+                  <span>x</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 1 -->
+          <div class="av-bet-card" data-slot="1" id="betPanel1">
+            <div class="av-card-top">
+              <div class="av-mode-switcher">
+                <button type="button" class="av-mode-btn active" data-slot="1" data-mode="bet">Bet</button>
+                <button type="button" class="av-mode-btn" data-slot="1" data-mode="auto">Auto</button>
+              </div>
+              <button type="button" class="av-panel-toggle remove" id="removeExtraPanelBtn" title="Hide Second Bet Panel" aria-label="Hide Second Bet Panel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              </button>
+            </div>
+
+            <div class="av-card-body">
+              <div class="av-stake-col">
+                <div class="av-stepper">
+                  <button type="button" class="av-step-btn" data-slot="1" data-step="-10" aria-label="Decrease Bet">&minus;</button>
+                  <input type="number" class="av-stake-input" id="stakeInput1" value="100" min="10" max="100000" step="10" />
+                  <button type="button" class="av-step-btn" data-slot="1" data-step="10" aria-label="Increase Bet">+</button>
+                </div>
+                <div class="av-quick-stakes">
+                  <button type="button" class="av-chip" data-slot="1" data-amount="100">100</button>
+                  <button type="button" class="av-chip" data-slot="1" data-amount="200">200</button>
+                  <button type="button" class="av-chip" data-slot="1" data-amount="500">500</button>
+                  <button type="button" class="av-chip" data-slot="1" data-amount="1000">1000</button>
+                </div>
+              </div>
+
+              <div class="av-action-col">
+                <button type="button" class="av-action-btn state-bet" id="actionBtn1" data-slot="1">
+                  <span class="av-btn-title">Bet</span>
+                  <span class="av-btn-sub">100.00 <span class="av-btn-cur">INR</span></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="av-auto-row hidden" id="autoRow1">
+              <label class="av-switch-label">
+                <input type="checkbox" id="autoBetCheck1" />
+                <span class="av-switch-ui"></span>
+                <span>Auto Bet</span>
+              </label>
+
+              <div class="av-auto-cash-group">
+                <label class="av-switch-label">
+                  <input type="checkbox" id="autoCashCheck1" />
+                  <span class="av-switch-ui"></span>
+                  <span>Auto Cash Out</span>
+                </label>
+                <div class="av-mult-input-wrap">
+                  <input type="number" class="av-mult-input" id="autoCashVal1" value="2.00" min="1.01" max="100" step="0.10" />
+                  <span>x</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Feedback Banner for Bet Errors -->
+  <div class="av-error-toast hidden" id="errorToast"></div>
+
+  <!-- How to Play Modal -->
+  <div class="av-modal-backdrop hidden" id="howToPlayModal">
+    <div class="av-modal">
+      <div class="av-modal-head av-modal-head-amber">
+        <h3>HOW TO PLAY?</h3>
+        <button type="button" class="av-close-mini" id="closeHowToBtn" aria-label="Close">&times;</button>
+      </div>
+      <div class="av-modal-body">
+        <div class="av-modal-hero">
+          <img src="/aviator/images/logo.svg" alt="Aviator" class="av-modal-logo" />
+          <p class="av-modal-tagline">Aviator is a new generation of social multiplayer crash game. Watch the curve climb and cash out before the lucky plane flies away.</p>
+        </div>
+        <div class="av-rule-step">
+          <div class="av-rule-num">01</div>
+          <div>
+            <strong>Place Your Bet</strong>
+            <p>Choose your stake (10 – 100,000 INR) before takeoff or queue it for the next round. You can place two independent bets simultaneously.</p>
+          </div>
+        </div>
+        <div class="av-rule-step">
+          <div class="av-rule-num">02</div>
+          <div>
+            <strong>Watch the Plane Ascend</strong>
+            <p>As the red Aviator plane climbs, your win multiplier increases continuously from 1.00x upward.</p>
+          </div>
+        </div>
+        <div class="av-rule-step">
+          <div class="av-rule-num">03</div>
+          <div>
+            <strong>Cash Out Before It Flies Away</strong>
+            <p>Tap Cash Out (or configure Auto Cash Out in the Auto tab) before the plane flies away to credit winnings instantly to your All Win wallet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Provably Fair Modal -->
+  <div class="av-modal-backdrop hidden" id="fairModal">
+    <div class="av-modal">
+      <div class="av-modal-head">
+        <div class="av-fair-head-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2dd315" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <h3>PROVABLY FAIR SETTINGS</h3>
+        </div>
+        <button type="button" class="av-close-mini" id="closeFairBtn" aria-label="Close">&times;</button>
+      </div>
+      <div class="av-modal-body">
+        <p class="av-fair-desc">This game uses Provably Fair technology to determine each round's flight multiplier transparently on the server before takeoff.</p>
+        <div class="av-fair-box">
+          <div class="av-fair-row">
+            <span>Current Round</span>
+            <strong id="fairRoundId">#10001</strong>
+          </div>
+          <div class="av-fair-row">
+            <span>Engine</span>
+            <strong>Spribe Aviator 1.00x+ Curve</strong>
+          </div>
+          <div class="av-fair-row">
+            <span>Min / Max Stake</span>
+            <strong>10.00 / 100,000.00 INR</strong>
+          </div>
+        </div>
+        <div class="av-fair-foot">
+          <span>Verified by</span>
+          <img src="/aviator/images/spribe-logo.svg" alt="SPRIBE" class="av-spribe-wordmark" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/aviator/aviator.js"></script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'bobadeomkarob@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'numericId', 'mobile', 'nickName', 'balance', 'vipLevel', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'numericId', 'mobile', 'nickName', 'owncode', 'invitecode', 'balance', 'vipLevel', 'vipExp', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.numericId is number && data.numericId >= 1 &&
+        data.mobile is string && data.mobile.size() >= 7 && data.mobile.size() <= 20 && data.mobile.matches('^[0-9+\\-]+$') &&
+        data.nickName is string && data.nickName.size() >= 1 && data.nickName.size() <= 64 &&
+        (!('owncode' in data) || (data.owncode is string && data.owncode.size() >= 4 && data.owncode.size() <= 32)) &&
+        (!('invitecode' in data) || (data.invitecode is string && data.invitecode.size() <= 32)) &&
+        data.balance is number && data.balance >= 0 && data.balance <= 100000000 &&
+        data.vipLevel is number && data.vipLevel >= 0 && data.vipLevel <= 20 &&
+        (!('vipExp' in data) || (data.vipExp is number && data.vipExp >= 0)) &&
+        (data.status == 0 || data.status == 1) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['orderId', 'ownerUid', 'userId', 'mobile', 'type', 'amount', 'channel', 'reference', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orderId', 'ownerUid', 'userId', 'mobile', 'type', 'amount', 'channel', 'reference', 'status', 'createdAt', 'updatedAt']) &&
+        data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 64 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(data.ownerUid) &&
+        data.userId is number && data.userId >= 1 &&
+        data.mobile is string && data.mobile.size() >= 7 && data.mobile.size() <= 20 &&
+        (data.type == 'deposit' || data.type == 'withdrawal') &&
+        data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+        data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 64 &&
+        data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 128 &&
+        (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGiftCode(data) {
+      return data.keys().hasAll(['code', 'amount', 'maxUses', 'usedCount', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'amount', 'maxUses', 'usedCount', 'active', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 && data.code.matches('^[A-Z0-9_\\-]+$') &&
+        data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+        data.maxUses is number && data.maxUses >= 1 && data.maxUses <= 100000 &&
+        data.usedCount is number && data.usedCount >= 0 && data.usedCount <= data.maxUses &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWingoOverride(data) {
+      return data.keys().hasAll(['typeId', 'issueNumber', 'digit', 'updatedAt']) &&
+        data.keys().hasOnly(['typeId', 'issueNumber', 'digit', 'updatedAt']) &&
+        data.typeId is number && data.typeId >= 1 && data.typeId <= 20 &&
+        data.issueNumber is string && data.issueNumber.size() >= 6 && data.issueNumber.size() <= 32 && data.issueNumber.matches('^[0-9]+$') &&
+        data.digit is number && data.digit >= 0 && data.digit <= 9 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['siteName', 'usdtRate', 'minDeposit', 'minWithdraw', 'maintenanceMode', 'updatedAt']) &&
+        data.keys().hasOnly(['siteName', 'usdtRate', 'minDeposit', 'minWithdraw', 'maintenanceMode', 'telegramLink', 'upiId', 'usdtAddress', 'updatedAt']) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 64 &&
+        data.usdtRate is number && data.usdtRate > 0 && data.usdtRate <= 100000 &&
+        data.minDeposit is number && data.minDeposit >= 1 && data.minDeposit <= 1000000 &&
+        data.minWithdraw is number && data.minWithdraw >= 1 && data.minWithdraw <= 1000000 &&
+        data.maintenanceMode is bool &&
+        (!('telegramLink' in data) || (data.telegramLink is string && data.telegramLink.size() <= 256)) &&
+        (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 128)) &&
+        (!('usdtAddress' in data) || (data.usdtAddress is string && data.usdtAddress.size() <= 128)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 128 &&
+        (data.role == 'admin' || data.role == 'super_admin') &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().uid == request.auth.uid && incoming().balance == 1000 && incoming().status == 1)
+        );
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().numericId == existing().numericId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nickName', 'balance', 'vipLevel', 'vipExp', 'status', 'owncode', 'invitecode', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['nickName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && (
+        (isSignedIn() && existing().ownerUid == request.auth.uid) || isAdmin()
+      );
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId) && isVerified() && isValidTransaction(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (incoming().ownerUid == request.auth.uid && incoming().status == 'pending')
+        );
+      allow update: if isValidId(txId) && isVerified() && isValidTransaction(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().orderId == existing().orderId &&
+        incoming().type == existing().type &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    match /giftCodes/{codeId} {
+      allow get: if isValidId(codeId) && (isAdmin() || (isVerified() && existing().active == true));
+      allow list: if isAdmin();
+      allow create: if isValidId(codeId) && isAdmin() && isValidGiftCode(incoming()) &&
+        incoming().code == codeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(codeId) && isAdmin() && isValidGiftCode(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'maxUses', 'usedCount', 'active', 'updatedAt']);
+      allow delete: if isValidId(codeId) && isAdmin();
+    }
+
+    match /wingoOverrides/{overrideId} {
+      allow get: if isValidId(overrideId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(overrideId) && isAdmin() && isValidWingoOverride(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(overrideId) && isAdmin() && isValidWingoOverride(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['typeId', 'issueNumber', 'digit', 'updatedAt']);
+      allow delete: if isValidId(overrideId) && isAdmin();
+    }
+
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'usdtRate', 'minDeposit', 'minWithdraw', 'maintenanceMode', 'telegramLink', 'upiId', 'usdtAddress', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && isAdmin() && isValidAdminMember(incoming()) &&
+        incoming().uid == adminUid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adminUid) && isAdmin() && isValidAdminMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+  }
+}
