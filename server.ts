@@ -95,7 +95,7 @@ import {
 import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
 import { aviatorEngine } from './src/server/aviatorStore.ts';
-import { ensureDepositQrLoaded, ensureSqlHydrated } from './src/db/sqlSync.ts';
+import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
 
@@ -251,7 +251,11 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
   try {
     const cleanPath = req.originalUrl.split('?')[0];
 
-    if (cleanPath === '/api/game-thumb' || cleanPath.startsWith('/api/live-chat/image/')) {
+    if (
+      cleanPath === '/api/game-thumb' ||
+      cleanPath === '/chat-links.js' ||
+      cleanPath.startsWith('/api/live-chat/image/')
+    ) {
       return next();
     }
     if (cleanPath === '/admin' || cleanPath === '/admin/' || cleanPath.endsWith('.html')) {
@@ -284,6 +288,7 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
       (req.method === 'POST' &&
         (cleanPath.startsWith('/api/aviator/') ||
           cleanPath.startsWith('/api/deposit/submit') ||
+          cleanPath.startsWith('/api/support/tickets') ||
           cleanPath.startsWith('/api/live-chat/')));
     await ensureSqlHydrated(forceRefresh);
     next();
@@ -2500,7 +2505,7 @@ app.get('/api/support/tickets', (req, res) => {
   return res.json({ ok: true, tickets: list });
 });
 
-app.post('/api/support/tickets', (req, res) => {
+app.post('/api/support/tickets', async (req, res) => {
   const active = getAuthUser(req);
   const parsed = validateSupportTicketInput(req.body || {});
   if (!parsed.ok) {
@@ -2535,11 +2540,12 @@ app.post('/api/support/tickets', (req, res) => {
   };
   supportTickets.unshift(ticket);
   persistStoreToDisk();
+  await flushSqlSync().catch(() => {});
 
   return res.json({ ok: true, ticket });
 });
 
-app.post('/api/support/tickets/:id/reply', (req, res) => {
+app.post('/api/support/tickets/:id/reply', async (req, res) => {
   const ticket = supportTickets.find((t) => t.id === req.params.id);
   if (!ticket) {
     return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
@@ -2557,7 +2563,7 @@ app.post('/api/support/tickets/:id/reply', (req, res) => {
     return res.status(403).json({ ok: false, error: 'Not authorized to reply to this ticket.' });
   }
 
-  const text = String(req.body?.message || '').trim().slice(0, 1000);
+  const text = String(req.body?.message || '').trim().slice(0, 2000);
   if (text.length < 1) {
     return res.status(400).json({ ok: false, error: 'Please enter a message.' });
   }
@@ -2574,6 +2580,7 @@ app.post('/api/support/tickets/:id/reply', (req, res) => {
   if (ticket.status === 'resolved') ticket.status = 'open';
   ticket.updatedAt = now;
   persistStoreToDisk();
+  await flushSqlSync().catch(() => {});
 
   return res.json({ ok: true, ticket });
 });

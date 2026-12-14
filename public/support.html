@@ -480,6 +480,41 @@
       border-radius: 10px;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
     }
+    .chat-click-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      margin: 2px 3px 2px 0;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      text-decoration: none;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1.5px solid #6ee7b7;
+      vertical-align: middle;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .chat-click-link:hover {
+      background: #d1fae5;
+      transform: translateY(-1px);
+    }
+    .chat-click-link--dark {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+    .chat-click-link--dark:hover {
+      background: rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+    }
+    .chat-click-link--system {
+      background: rgba(146, 64, 14, 0.12);
+      color: #92400e;
+      border-color: rgba(146, 64, 14, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -566,6 +601,7 @@
   <div id="lcModalRoot"></div>
   <div id="lcLightboxRoot"></div>
 
+  <script src="/chat-links.js"></script>
   <script>
     const urlParams = new URLSearchParams(window.location.search);
     const savedToken =
@@ -580,6 +616,13 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function formatChatText(text, variant) {
+      if (window.AllWinChatLinks && typeof window.AllWinChatLinks.formatChatMessageHtml === 'function') {
+        return window.AllWinChatLinks.formatChatMessageHtml(text, variant);
+      }
+      return escapeHtml(text).replace(/\r?\n/g, '<br>');
     }
 
     function showAlert(msg, isError) {
@@ -761,44 +804,90 @@
       await loadMyTickets();
     }
 
-    async function loadMyTickets() {
+    let lastTicketsSignature = '';
+    let ticketPollTick = 0;
+
+    function buildTicketMsgsHtml(t) {
+      return (t.messages || [])
+        .map(
+          (m) => `
+          <div class="msg ${m.sender === 'admin' ? 'msg-admin' : 'msg-user'}">
+            <div class="msg-meta">${escapeHtml(m.sender === 'admin' ? 'All Win Support' : m.senderName)} · ${escapeHtml(m.createdAt)}</div>
+            <div>${formatChatText(m.text, '')}</div>
+          </div>`
+        )
+        .join('');
+    }
+
+    async function loadMyTickets(opts = {}) {
       const mobile = (document.getElementById('lookupMobile').value || document.getElementById('supMobile').value || '').replace(/\D/g, '');
       const container = document.getElementById('ticketsContainer');
       try {
         const qs = mobile ? '?mobile=' + encodeURIComponent(mobile) : '';
-        const res = await fetch('/api/support/tickets' + qs, { headers: authHeaders() });
+        const res = await fetch('/api/support/tickets' + qs, { headers: authHeaders(), cache: 'no-store' });
         const data = await res.json();
         const tickets = (data && data.ok && Array.isArray(data.tickets)) ? data.tickets : [];
         document.getElementById('ticketCountBadge').textContent = String(tickets.length);
+
+        const sig = tickets
+          .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${(t.messages || []).length}`)
+          .join('|');
+        if (opts.silent && sig === lastTicketsSignature) {
+          return;
+        }
+        lastTicketsSignature = sig;
 
         if (tickets.length === 0) {
           container.innerHTML = '<div class="empty-box">No support tickets found yet for this mobile number. Submit a new ticket anytime!</div>';
           return;
         }
 
+        // Preserve any active follow-up draft while syncing new replies
+        const draftsByTicket = new Map();
+        const activeEl = document.activeElement;
+        const focusedTicketId = activeEl && activeEl.closest && activeEl.closest('[data-reply-ticket]')
+          ? activeEl.closest('[data-reply-ticket]').dataset.replyTicket
+          : '';
+        container.querySelectorAll('[data-reply-ticket]').forEach((form) => {
+          const inp = form.querySelector('input');
+          if (inp && inp.value) draftsByTicket.set(form.dataset.replyTicket, inp.value);
+        });
+
+        // Fast in-place update if same ticket articles are already rendered
+        const existingCards = Array.from(container.querySelectorAll('article[data-ticket-card]'));
+        const sameTicketIds =
+          existingCards.length === tickets.length &&
+          existingCards.every((el, idx) => el.dataset.ticketCard === tickets[idx].id);
+
+        if (sameTicketIds) {
+          tickets.forEach((t, idx) => {
+            const card = existingCards[idx];
+            const threadEl = card.querySelector('.thread');
+            if (threadEl) threadEl.innerHTML = buildTicketMsgsHtml(t);
+            const pillEl = card.querySelector('.status-pill');
+            if (pillEl) {
+              pillEl.className = 'status-pill st-' + escapeHtml(t.status);
+              pillEl.textContent = statusLabels[t.status] || t.status;
+            }
+          });
+          return;
+        }
+
         container.innerHTML = tickets
           .map((t) => {
-            const msgs = (t.messages || [])
-              .map(
-                (m) => `
-                <div class="msg ${m.sender === 'admin' ? 'msg-admin' : 'msg-user'}">
-                  <div class="msg-meta">${escapeHtml(m.sender === 'admin' ? 'All Win Support' : m.senderName)} · ${escapeHtml(m.createdAt)}</div>
-                  <div>${escapeHtml(m.text)}</div>
-                </div>`
-              )
-              .join('');
+            const msgs = buildTicketMsgsHtml(t);
 
             const replyBox =
               t.status === 'closed'
                 ? ''
                 : `
                   <form class="reply-form" data-reply-ticket="${escapeHtml(t.id)}">
-                    <input type="text" maxlength="1000" placeholder="Add a follow-up reply..." required />
+                    <input type="text" maxlength="2000" placeholder="Add a follow-up reply or paste link..." required />
                     <button type="submit" class="btn btn-primary btn-sm">Send</button>
                   </form>`;
 
             return `
-              <article class="ticket-item">
+              <article class="ticket-item" data-ticket-card="${escapeHtml(t.id)}">
                 <div class="ticket-head">
                   <span class="ticket-id">${escapeHtml(t.id)} · ${escapeHtml(catLabels[t.category] || t.category)}</span>
                   <span class="status-pill st-${escapeHtml(t.status)}">${escapeHtml(statusLabels[t.status] || t.status)}</span>
@@ -812,8 +901,19 @@
               </article>`;
           })
           .join('');
+
+        draftsByTicket.forEach((val, tid) => {
+          const form = container.querySelector(`[data-reply-ticket="${CSS.escape(tid)}"]`);
+          const inp = form && form.querySelector('input');
+          if (inp) {
+            inp.value = val;
+            if (tid === focusedTicketId) inp.focus();
+          }
+        });
       } catch {
-        container.innerHTML = '<div class="empty-box">Unable to load tickets right now. Please try again.</div>';
+        if (!opts.silent) {
+          container.innerHTML = '<div class="empty-box">Unable to load tickets right now. Please try again.</div>';
+        }
       }
     }
 
@@ -848,7 +948,8 @@
         await loadMyTickets();
       } catch (err) {
         showAlert(err.message, true);
-        btn.disabled = false;
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
 
@@ -917,6 +1018,10 @@
       if (!lcPollTimer) {
         lcPollTimer = setInterval(() => {
           loadLiveChatStatus({ markRead: lcActiveTab === 'livechat' });
+          ticketPollTick += 1;
+          if (lcActiveTab === 'mine' && ticketPollTick % 2 === 0) {
+            loadMyTickets({ silent: true });
+          }
         }, 2500);
       }
       if (!lcCountdownTimer) {
@@ -1034,16 +1139,17 @@
         .map((m) => {
           const isSys = m.sender === 'system';
           const cls = isSys ? 'lc-bubble lc-bubble-system' : m.sender === 'user' ? 'lc-bubble lc-bubble-user' : 'lc-bubble lc-bubble-admin';
+          const linkVariant = isSys ? 'system' : m.sender === 'user' ? 'on-dark' : '';
           const imgHtml = m.imageUrl
             ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat screenshot" class="lc-msg-img" data-lightbox-url="${escapeHtml(m.imageUrl)}" />`
             : '';
           if (isSys) {
-            return `<div class="${cls}">${escapeHtml(m.text)}<div style="font-size:10px;opacity:0.75;margin-top:2px;">${escapeHtml(m.createdAt)}</div></div>`;
+            return `<div class="${cls}">${formatChatText(m.text, 'system')}<div style="font-size:10px;opacity:0.75;margin-top:2px;">${escapeHtml(m.createdAt)}</div></div>`;
           }
           return `
             <div class="${cls}">
               <div class="msg-meta">${escapeHtml(m.senderName || m.sender)} &bull; ${escapeHtml(m.createdAt)}</div>
-              ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
+              ${m.text ? `<div>${formatChatText(m.text, linkVariant)}</div>` : ''}
               ${imgHtml}
             </div>
           `;

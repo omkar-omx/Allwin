@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import {
   buildDefaultDepositQrSvg,
   createDepositWindow,
@@ -114,5 +115,34 @@ test('validateLiveChatImageDataUrl accepts JPEG/PNG screenshots and rejects non-
   assert.equal(badRes.ok, false);
 
   assert.equal(LIVE_CHAT_INVITE_TTL_MS, 5 * 60 * 1000);
+});
+
+test('AllWinChatLinks converts URLs in chat to safe Click Link buttons without exposing raw links', () => {
+  const require = createRequire(import.meta.url);
+  const { formatChatMessageHtml, normalizeChatUrl } = require('../../public/chat-links.js');
+
+  assert.equal(normalizeChatUrl('https://t.me/allwin_official'), 'https://t.me/allwin_official');
+  assert.equal(normalizeChatUrl('www.example.com/help'), 'https://www.example.com/help');
+  assert.equal(normalizeChatUrl('javascript:alert(1)'), null);
+  assert.equal(normalizeChatUrl('data:text/html,hi'), null);
+
+  const single = formatChatMessageHtml('Please check https://t.me/allwin_official');
+  assert.ok(single.includes('href="https://t.me/allwin_official"'));
+  assert.ok(single.includes('target="_blank" rel="noopener noreferrer"'));
+  assert.ok(single.includes('>Click Link<'));
+  assert.equal(single.replace(/<[^>]+>/g, '').includes('t.me/allwin_official'), false);
+
+  const inlinePunct = formatChatMessageHtml('Visit www.example.com/pay?a=1&b=2. Thanks', 'on-dark');
+  assert.ok(inlinePunct.includes('href="https://www.example.com/pay?a=1&amp;b=2"'));
+  assert.ok(inlinePunct.includes('chat-click-link--dark'));
+  assert.ok(inlinePunct.endsWith('. Thanks'));
+
+  const multi = formatChatMessageHtml('One https://one.example and two https://two.example');
+  assert.ok(multi.includes('>Click Link 1<'));
+  assert.ok(multi.includes('>Click Link 2<'));
+
+  const xss = formatChatMessageHtml('Ignore javascript:alert(1) <script>bad</script>');
+  assert.equal(xss.includes('<a '), false);
+  assert.equal(xss.includes('<script>'), false);
 });
 

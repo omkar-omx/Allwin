@@ -1075,6 +1075,41 @@
         grid-template-columns: 1fr;
       }
     }
+    .chat-click-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      margin: 2px 3px 2px 0;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      text-decoration: none;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1.5px solid #93c5fd;
+      vertical-align: middle;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .chat-click-link:hover {
+      background: #dbeafe;
+      transform: translateY(-1px);
+    }
+    .chat-click-link--dark {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+    .chat-click-link--dark:hover {
+      background: rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+    }
+    .chat-click-link--system {
+      background: rgba(146, 64, 14, 0.12);
+      color: #92400e;
+      border-color: rgba(146, 64, 14, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -2004,6 +2039,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="/chat-links.js"></script>
   <script>
     const state = {
       admin: null,
@@ -2020,6 +2056,10 @@
       ticketFilter: 'all',
       ticketsCache: [],
       selectedTicketId: null,
+      lastTicketsSignature: '',
+      renderedTicketKey: '',
+      renderedTicketMsgCount: 0,
+      ticketPollTimer: null,
       liveChatFilter: 'all',
       liveChatCache: [],
       liveChatGlobalEnabled: false,
@@ -2100,6 +2140,7 @@
       clearInterval(state.aviatorTimer);
       clearInterval(state.liveChatPollTimer);
       clearInterval(state.liveChatClockTimer);
+      clearInterval(state.ticketPollTimer);
       document.getElementById('adminShell').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
       const errEl = document.getElementById('loginError');
@@ -2122,6 +2163,11 @@
       startCountdownLoop();
       startAviatorPollLoop();
       startLiveChatLoops();
+      clearInterval(state.ticketPollTimer);
+      state.ticketPollTimer = setInterval(() => {
+        if (!state.admin || state.section !== 'tickets') return;
+        loadTickets({ silent: true }).catch(() => {});
+      }, 4000);
     }
 
     function switchSection(section) {
@@ -2746,12 +2792,39 @@
       return String(status || 'open').toUpperCase();
     }
 
-    async function loadTickets() {
+    function formatAdminChatText(text, variant) {
+      if (window.AllWinChatLinks && typeof window.AllWinChatLinks.formatChatMessageHtml === 'function') {
+        return window.AllWinChatLinks.formatChatMessageHtml(text, variant);
+      }
+      return escapeHtml(text).replace(/\r?\n/g, '<br>');
+    }
+
+    function renderTicketMessagesHtml(messages) {
+      return (messages || [])
+        .map(
+          (m) => `
+          <div class="ticket-msg ${m.sender === 'admin' ? 'admin' : 'user'}">
+            <div class="ticket-msg-head">${escapeHtml(m.senderName || (m.sender === 'admin' ? 'All Win Support' : 'User'))} · ${escapeHtml(m.createdAt || '')}</div>
+            <div>${formatAdminChatText(m.text, m.sender === 'admin' ? 'on-dark' : '')}</div>
+          </div>`
+        )
+        .join('');
+    }
+
+    async function loadTickets(opts = {}) {
       const q = (document.getElementById('ticketSearchInput')?.value || '').trim();
       const qs = new URLSearchParams({ status: state.ticketFilter });
       if (q) qs.set('q', q);
       const data = await api('/tickets?' + qs.toString());
       state.ticketsCache = data.tickets || [];
+
+      const sig = state.ticketsCache
+        .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${t.unreadByAdmin ? 1 : 0}:${(t.messages || []).length}:${t.userLiveChatAllowed ? 1 : 0}:${t.userWithdrawLocked ? 1 : 0}`)
+        .join('|');
+      if (opts.silent && sig === state.lastTicketsSignature) {
+        return;
+      }
+      state.lastTicketsSignature = sig;
 
       const counts = data.counts || { total: 0, open: 0, inProgress: 0, resolved: 0, closed: 0, unread: 0 };
       document.getElementById('tcAll').textContent = String(counts.total);
@@ -2804,15 +2877,17 @@
         .join('');
 
       const activeTicket = state.ticketsCache.find((t) => t.id === state.selectedTicketId) || null;
-      renderTicketDetail(activeTicket);
+      renderTicketDetail(activeTicket, opts);
     }
 
-    function renderTicketDetail(ticket) {
+    function renderTicketDetail(ticket, opts = {}) {
       const heading = document.getElementById('ticketDetailHeading');
       const statusBadge = document.getElementById('ticketDetailStatus');
       const container = document.getElementById('ticketDetailCol');
 
       if (!ticket) {
+        state.renderedTicketKey = '';
+        state.renderedTicketMsgCount = 0;
         heading.textContent = 'Select a Ticket';
         statusBadge.classList.add('hidden');
         container.innerHTML =
@@ -2824,15 +2899,26 @@
       statusBadge.textContent = ticketStatusLabel(ticket.status);
       statusBadge.className = 'status-tag tag-' + ticket.status;
 
-      const msgsHtml = (ticket.messages || [])
-        .map(
-          (m) => `
-          <div class="ticket-msg ${m.sender === 'admin' ? 'admin' : 'user'}">
-            <div class="ticket-msg-head">${escapeHtml(m.senderName || (m.sender === 'admin' ? 'All Win Support' : 'User'))} · ${escapeHtml(m.createdAt || '')}</div>
-            <div>${escapeHtml(m.text)}</div>
-          </div>`
-        )
-        .join('');
+      const tKey = `${ticket.id}:${ticket.status}:${ticket.userWithdrawLocked ? 1 : 0}:${ticket.userLiveChatAllowed ? 1 : 0}`;
+      const mCount = (ticket.messages || []).length;
+      const existingThread = container.querySelector('.ticket-thread');
+      if (opts.silent && existingThread && state.renderedTicketKey === tKey) {
+        if (mCount !== state.renderedTicketMsgCount) {
+          const nearBottom = existingThread.scrollHeight - existingThread.scrollTop - existingThread.clientHeight < 60;
+          existingThread.innerHTML = renderTicketMessagesHtml(ticket.messages);
+          if (nearBottom) existingThread.scrollTop = existingThread.scrollHeight;
+          state.renderedTicketMsgCount = mCount;
+        }
+        return;
+      }
+
+      const prevDraft = opts.silent ? document.getElementById('adminTicketReplyInput')?.value || '' : '';
+      const hadReplyFocus = opts.silent && document.activeElement && document.activeElement.id === 'adminTicketReplyInput';
+
+      state.renderedTicketKey = tKey;
+      state.renderedTicketMsgCount = mCount;
+
+      const msgsHtml = renderTicketMessagesHtml(ticket.messages);
 
       container.innerHTML = `
         <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-bottom:10px;">
@@ -2889,6 +2975,13 @@
 
       const threadEl = container.querySelector('.ticket-thread');
       if (threadEl) threadEl.scrollTop = threadEl.scrollHeight;
+      if (prevDraft) {
+        const inp = document.getElementById('adminTicketReplyInput');
+        if (inp) {
+          inp.value = prevDraft;
+          if (hadReplyFocus) inp.focus();
+        }
+      }
     }
 
     function updateWelcomeBonusBadge(amount, requiresDeposit) {
@@ -3966,12 +4059,12 @@
             ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat image" class="lc-admin-img" data-admin-lightbox="${escapeHtml(m.imageUrl)}" />`
             : '';
           if (role === 'system') {
-            return `<div class="lc-msg-bubble system">${escapeHtml(m.text)} · <span style="opacity:0.7;">${escapeHtml(m.createdAt)}</span></div>`;
+            return `<div class="lc-msg-bubble system">${formatAdminChatText(m.text, 'system')} · <span style="opacity:0.7;">${escapeHtml(m.createdAt)}</span></div>`;
           }
           return `
             <div class="lc-msg-bubble ${role}">
               <div class="ticket-msg-head">${escapeHtml(m.senderName || role)} · ${escapeHtml(m.createdAt || '')}</div>
-              ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
+              ${m.text ? `<div>${formatAdminChatText(m.text, '')}</div>` : ''}
               ${imgHtml}
             </div>
           `;

@@ -880,7 +880,7 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, tickets: enriched, counts });
   });
 
-  router.post('/api/tickets/:id/reply', requireAdmin, (req, res) => {
+  router.post('/api/tickets/:id/reply', requireAdmin, async (req, res) => {
     const admin: AdminAccount = (req as any).admin;
     const ticket = supportTickets.find((t) => t.id === req.params.id);
     if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
@@ -907,11 +907,12 @@ export function createAdminRouter(): express.Router {
     }
     ticket.updatedAt = now;
     persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
 
     return res.json({ ok: true, ticket });
   });
 
-  router.post('/api/tickets/:id/status', requireAdmin, (req, res) => {
+  router.post('/api/tickets/:id/status', requireAdmin, async (req, res) => {
     const ticket = supportTickets.find((t) => t.id === req.params.id);
     if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
     const nextStatus = String(req.body?.status || '').trim().toLowerCase() as TicketStatus;
@@ -922,6 +923,7 @@ export function createAdminRouter(): express.Router {
     ticket.unreadByAdmin = false;
     ticket.updatedAt = nowStr();
     persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
     return res.json({ ok: true, ticket });
   });
 
