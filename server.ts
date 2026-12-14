@@ -289,6 +289,13 @@ app.get('/api/game-thumb', (req, res) => {
   const kind = String(req.query.kind || '').slice(0, 24);
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
+  const realSprite =
+    assetResolver.resolveSpriteSvg(title) ||
+    (kind.toLowerCase() === 'category' ? assetResolver.resolveSpriteSvg(kind) : null) ||
+    (!title || title.toLowerCase() === vendor.toLowerCase() ? assetResolver.resolveSpriteSvg(vendor) : null);
+  if (realSprite) {
+    return res.send(realSprite);
+  }
   return res.send(buildGameThumbnailSvg({ title, vendor, kind }));
 });
 
@@ -340,7 +347,9 @@ function makeThumbUrl(title: string, vendor: string, kind: string): string {
 function rewriteExternalMediaUrl(url: unknown, title: string, vendor: string, kind: string): string {
   const raw = typeof url === 'string' ? url.trim() : '';
   if (!raw) return makeThumbUrl(title, vendor, kind);
-  if (/^https?:\/\/ossimg\./i.test(raw)) {
+  // Keep working CDN hosts (ossimg.diuacting.com, ossimg.yuk87k786d.com, etc.) intact;
+  // only replace dead legacy hosts that fail DNS/HTML.
+  if (/^https?:\/\/(?:in555\.site|p7game\.xyz)(?:\/|$)/i.test(raw)) {
     return makeThumbUrl(title, vendor, kind);
   }
   return raw;
@@ -456,7 +465,14 @@ function loadStaticPhpJson(action: string): any | null {
         if (Array.isArray(parsed.data.lottery)) {
           parsed.data.lottery = parsed.data.lottery.map((item: any) => ({
             ...item,
-            categoryImg: resolveLotteryThumb(item?.categoryCode || item?.categoryName || ''),
+            categoryImg: item?.categoryImg
+              ? rewriteExternalMediaUrl(
+                  item.categoryImg,
+                  item?.categoryCode || item?.categoryName || 'Lottery',
+                  'ALL WIN',
+                  'lottery'
+                )
+              : resolveLotteryThumb(item?.categoryCode || item?.categoryName || ''),
           }));
         }
         if (parsed.data.popular && typeof parsed.data.popular === 'object') {

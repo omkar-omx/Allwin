@@ -1,5 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export interface ResolvedAsset {
   kind: 'file' | 'svg';
@@ -45,7 +48,7 @@ function hashString(input: string): number {
 
 /**
  * Generates a vibrant, cached vector thumbnail for game categories, providers, and game cards
- * when legacy external CDNs return 403.
+ * when no real raster image or sprite SVG is available.
  */
 export function buildGameThumbnailSvg(opts: {
   title?: string;
@@ -151,90 +154,137 @@ export function buildFallbackIconSvg(rawStem: string): string {
   if (s.includes('safety') || s.includes('lock') || s.includes('vault')) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#2563eb"><path d="M12 2l7 3v6c0 5-3.4 9.7-7 11-3.6-1.3-7-6-7-11V5l7-3z"/><path d="M9.5 12.5l1.8 1.8 3.7-3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
-  if (s.includes('phone')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#f95959"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.25c1.12.37 2.33.57 3.6.57a1 1 0 011 1V20a1 1 0 01-1 1C10.6 21 3 13.4 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.47.57 3.59a1 1 0 01-.25 1.02l-2.22 2.19z"/></svg>`;
-  }
-  if (s.includes('email')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f95959" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
-  }
-  if (s.includes('bank') || s.includes('card') || s.includes('ifsc')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#f95959"><rect x="2" y="5" width="20" height="14" rx="3"/><rect x="2" y="9" width="20" height="3" fill="#fff" opacity="0.45"/><rect x="5" y="14" width="6" height="2" rx="1" fill="#fff"/></svg>`;
-  }
-  if (s.includes('upi') || s.includes('pay') || s.includes('quickpay')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#16a34a"/><text x="20" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="13" fill="#fff">UPI</text></svg>`;
-  }
-  if (s.includes('usdt') || s.includes('trx') || s.includes('money') || s.includes('wallet') || s.includes('income') || s.includes('coin')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#16a34a"><circle cx="12" cy="12" r="10"/><text x="12" y="16" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="11" fill="#fff">₹</text></svg>`;
-  }
-  if (s.includes('edit') || s.includes('pencil')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>`;
-  }
-  if (s.includes('upload')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`;
-  }
-  if (s.includes('refresh')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f95959" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
-  }
-  if (s.includes('empty')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none"><rect x="22" y="34" width="76" height="58" rx="10" fill="#e2e8f0"/><path d="M22 48h76" stroke="#cbd5e1" stroke-width="3"/><circle cx="60" cy="68" r="12" fill="#cbd5e1"/></svg>`;
-  }
-  if (s.includes('diamond')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ef4444"><path d="M6 3h12l4 6-10 12L2 9l4-6z"/></svg>`;
-  }
-  if (s.includes('play')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#f95959"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4V8z" fill="#fff"/></svg>`;
-  }
-  if (s.includes('star') || s.includes('crown') || s.includes('top_') || s.includes('first') || s.includes('second') || s.includes('third')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#f59e0b"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>`;
-  }
-  if (s === 'add' || s === 'plus' || s.includes('addaddress')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f95959" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
-  }
-  if (s.includes('subtract') || s === 'minus') {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f95959" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
-  }
-  if (s === 'line' || s.endsWith('line') || s.includes('divider')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="44" viewBox="0 0 1 44"><rect width="1" height="44" fill="#cbd5e1"/></svg>`;
-  }
   if (s.includes('p3morebg')) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" preserveAspectRatio="none"><defs><linearGradient id="mb" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f95959"/><stop offset="100%" stop-color="#ff8a7a"/></linearGradient></defs><rect width="320" height="64" rx="32" fill="url(#mb)"/></svg>`;
   }
   if (s.includes('bg') || s.includes('background') || s.includes('banner')) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 180" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f95959"/><stop offset="100%" stop-color="#c81e1e"/></linearGradient></defs><rect width="400" height="180" rx="14" fill="url(#g)"/></svg>`;
   }
-  if (s.includes('hint') || s.includes('tip') || s.includes('rule') || s.includes('detail') || s.includes('question') || s.includes('shuoming')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#f95959"><circle cx="12" cy="12" r="10"/><rect x="11" y="10" width="2" height="7" rx="1" fill="#fff"/><circle cx="12" cy="7.2" r="1.2" fill="#fff"/></svg>`;
-  }
-  if (/^(wingo|k3|d5|trx|bingo)/.test(s)) {
-    return buildGameThumbnailSvg({ title: rawStem.toUpperCase(), vendor: 'ALL WIN LOTTERY', kind: 'lottery' });
-  }
-  if (/^(popular|lottery|slot|flash|fish|video|sport|chess|bigaward|all)/.test(s)) {
-    return buildGameThumbnailSvg({ title: rawStem.replace(/active$/i, ''), kind: 'category' });
-  }
-  if (/^(jili|pg|cq9|mg|dg|evo|evoplay|saba|cmd|v8card|card365|wickets9|tb|ag|wm_video|sexy_video|ygg|jdb|im|hb|betsoft)/.test(s)) {
-    return buildGameThumbnailSvg({ title: rawStem.toUpperCase(), vendor: 'PROVIDER', kind: 'slot' });
-  }
-  const diceMatch = s.match(/dice_([1-6])/);
-  if (diceMatch) {
-    const n = diceMatch[1];
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="8" fill="#fff" stroke="#e2e8f0" stroke-width="2"/><text x="20" y="26" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="18" fill="#dc2626">${n}</text></svg>`;
-  }
-  const numMatch = s.match(/^(?:num|prize)([0-9a-f])$/);
-  if (numMatch) {
-    const ch = numMatch[1].toUpperCase();
-    const numVal = parseInt(ch, 10);
-    const fill = Number.isNaN(numVal) ? '#2563eb' : numVal === 0 || numVal === 5 ? '#7c3aed' : numVal % 2 === 0 ? '#dc2626' : '#16a34a';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${fill}"/><text x="20" y="26" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="18" fill="#fff">${ch}</text></svg>`;
-  }
-
-  // Clean branded badge instead of an unrelated clock icon
   const label = rawStem.replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase() || 'AW';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#fee2e2" stroke="#f95959" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="13" fill="#dc2626">${escapeXml(label)}</text></svg>`;
+}
+
+const SPRITE_ALIASES: Record<string, string> = {
+  slotgame: 'slot',
+  slots: 'slot',
+  bigaward: 'crown',
+  big_award: 'crown',
+  arlottery: 'lottery',
+  slot_wallet: 'wallet_game',
+  wallets: 'wallets',
+  wallet1: 'wallet1',
+  wallet2: 'wallet2',
+  'arrow-right': 'rightcircle',
+  righticon: 'rightcircle',
+  right: 'rightcircle',
+  left: 'arrleft',
+  arr_left: 'arrleft',
+  copyicon: 'copy',
+  'copy_code': 'copy_code',
+  balanceicon: 'refreshbalance',
+  balance: 'refreshbalance',
+  mycoin: 'pointssmallincon',
+  present: 'gifts',
+  delete: 'deletemain',
+  del: 'deletemain',
+  edit: 'editmain',
+  searchicon: 'searchtrx',
+  search: 'searchtrx',
+  addwallet: 'icon_addwallet',
+  service: 'servicecenter',
+  customerservice: 'servicecenter',
+  servericon: 'server',
+  vip: 'vipicon',
+  setting: 'settingcenter',
+  notification: 'notificationcenter',
+  privacy: 'privacyicon',
+  messageiconisread: 'messageicon',
+  closegrey: 'close',
+  warn: 'warningtriangle',
+  warning: 'warningtriangle',
+  cip: 'rule',
+  p3_home: 'p3_home',
+  p3_activity: 'p3_activity',
+  p3_promotion: 'p3_promotion',
+  p3_wallet: 'p3_wallet',
+  p3_main: 'p3_main',
+  tb_chess: 'tb_chess',
+  v8card: 'v8card',
+  wickets9: 'wickets9',
+  wm_video: 'wm_video',
+  sexy_video: 'sexy_video',
+  evo_video: 'evo_video',
+  evo_electronic: 'evo_electronic',
+  ag_video: 'ag_video',
+  ag_electronic: 'ag_electronic',
+  ag_fish: 'ag_fish',
+  ag_sport: 'ag_sport',
+  mg_fish: 'mg_fish',
+  mg_video: 'mg_video',
+  saba: 'saba',
+  spribe: 'spribe',
+};
+
+const CSS_VAR_DEFAULTS: Record<string, string> = {
+  '--main-color': '#1ab266',
+  '--light-main-color': '#1ab266',
+  '--sheet_nva_color': '#1ab266',
+  '--text_white': '#ffffff',
+  '--light-bg_white': '#ffffff',
+  '--norm_red-color': '#fb5b5b',
+  '--norm_green-color': '#18b660',
+  '--norm_secondary-color': '#feaa57',
+  '--text_color_L1': '#020d37',
+  '--text_color_L2': '#768096',
+  '--text_color_L3': '#b6bcc8',
+  '--text_color_L4': '#ffffff',
+  '--bg_color_L1': '#f2f2f1',
+  '--bg_color_L2': '#ffffff',
+  '--bg_color_L3': '#f6f6f6',
+  '--tab1': '#21d9cc',
+  '--tab2': '#3baf4c',
+  '--icon1': '#1ab266',
+  '--teshu-icon': '#1ab266',
+  '--blackgoldn': '#1ab266',
+};
+
+function resolveCssVariablesAndViewBox(svgStr: string): string {
+  let out = svgStr.replace(/var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*([^)]+))?\)/g, (_m, varName, fallback) => {
+    const mapped = CSS_VAR_DEFAULTS[varName] || CSS_VAR_DEFAULTS[String(varName).toLowerCase()];
+    if (mapped) return mapped;
+    return fallback ? String(fallback).trim() : '#1ab266';
+  });
+  out = out.replace(/\bcurrentColor\b/g, '#1ab266');
+  const firstTagEnd = out.indexOf('>');
+  if (firstTagEnd !== -1) {
+    const openTag = out.slice(0, firstTagEnd + 1);
+    if (!/\bviewBox\s*=/i.test(openTag)) {
+      const wm = openTag.match(/\bwidth="([0-9.]+)"/i);
+      const hm = openTag.match(/\bheight="([0-9.]+)"/i);
+      if (wm && hm) {
+        const patchedOpen = openTag.replace(
+          /^<svg\b/i,
+          `<svg viewBox="0 0 ${wm[1]} ${hm[1]}"`
+        );
+        out = patchedOpen + out.slice(firstTagEnd + 1);
+      }
+    }
+  }
+  return out;
+}
+
+function convertSymbolToStandaloneSvg(viewBox: string, inner: string): string {
+  return resolveCssVariablesAndViewBox(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${escapeXml(viewBox)}" fill="none">${inner}</svg>`
+  );
 }
 
 export class AssetResolver {
   private rootDir: string;
   private stemToFile = new Map<string, string>();
+  private n1SvgByRelPath = new Map<string, string>();
+  private n1SvgByStem = new Map<string, string>();
+  private spriteSvgByKey = new Map<string, string>();
   private curatedAliases: Record<string, string>;
 
   constructor(rootDir: string) {
@@ -274,6 +324,8 @@ export class AssetResolver {
       aviator: 'public/aviator/images/aviator-img.png',
     };
     this.scanExistingAssets();
+    this.loadRealN1Svgs();
+    this.loadSpriteSymbols();
   }
 
   private resolveDir(relDir: string): string | null {
@@ -315,6 +367,101 @@ export class AssetResolver {
     }
   }
 
+  private loadRealN1Svgs() {
+    const candidates = [
+      path.join(this.rootDir, 'src', 'server', 'n1Svgs.json'),
+      path.join(process.cwd(), 'src', 'server', 'n1Svgs.json'),
+      path.join(MODULE_DIR, 'n1Svgs.json'),
+    ];
+    const jsonPath = candidates.find((p) => fs.existsSync(p));
+    if (!jsonPath) return;
+    try {
+      const map = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as Record<string, string>;
+      for (const [relKey, svgStr] of Object.entries(map)) {
+        if (!relKey || typeof svgStr !== 'string') continue;
+        const normalizedSvg = resolveCssVariablesAndViewBox(svgStr);
+        const normKey = relKey.toLowerCase();
+        this.n1SvgByRelPath.set(normKey, normalizedSvg);
+        const stem = stripAssetHash(path.basename(normKey));
+        if (stem) {
+          // Prefer green1Style active-theme icons if a stem isn't stored yet
+          if (!this.n1SvgByStem.has(stem) || normKey.includes('/green1style/')) {
+            this.n1SvgByStem.set(stem, normalizedSvg);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[AssetResolver] Failed to load n1Svgs.json:', err);
+    }
+  }
+
+  private loadSpriteSymbols() {
+    const indexCandidates = [
+      path.join(this.rootDir, 'public', 'index.html'),
+      path.join(this.rootDir, 'index.html'),
+      path.join(process.cwd(), 'public', 'index.html'),
+    ];
+    const htmlPath = indexCandidates.find((p) => fs.existsSync(p));
+    if (!htmlPath) return;
+    try {
+      const html = fs.readFileSync(htmlPath, 'utf8');
+      const symbolRegex = /<symbol\s+([^>]*)>([\s\S]*?)<\/symbol>/g;
+      for (const m of html.matchAll(symbolRegex)) {
+        const attrs = m[1];
+        const inner = m[2];
+        const idMatch = attrs.match(/\bid="([^"]+)"/);
+        if (!idMatch) continue;
+        const rawId = idMatch[1];
+        const key = rawId.replace(/^icon-/i, '').toLowerCase();
+        if (!key || !inner.trim()) continue;
+        const vbMatch = attrs.match(/\bviewBox="([^"]+)"/);
+        const svg = convertSymbolToStandaloneSvg(vbMatch ? vbMatch[1] : '0 0 48 48', inner);
+        if (!this.spriteSvgByKey.has(key)) {
+          this.spriteSvgByKey.set(key, svg);
+        }
+      }
+    } catch (err) {
+      console.warn('[AssetResolver] Failed to parse sprite symbols from index.html:', err);
+    }
+  }
+
+  public resolveSpriteSvg(nameOrStem: string): string | null {
+    const raw = String(nameOrStem || '').trim().toLowerCase();
+    if (!raw) return null;
+    const direct = this.spriteSvgByKey.get(raw);
+    if (direct) return direct;
+    const aliased = SPRITE_ALIASES[raw];
+    if (aliased) {
+      const hit = this.spriteSvgByKey.get(aliased) || this.n1SvgByStem.get(aliased);
+      if (hit) return hit;
+    }
+    const n1Hit = this.n1SvgByStem.get(raw);
+    if (n1Hit) return n1Hit;
+    return null;
+  }
+
+  private lookupRealN1SvgForRequest(cleanRel: string, stem: string): string | null {
+    const lowerRel = cleanRel.toLowerCase();
+    if (this.n1SvgByRelPath.has(lowerRel)) {
+      return this.n1SvgByRelPath.get(lowerRel)!;
+    }
+    // Theme-normalize /assets/<anyStyle>/icons/... -> assets/green1style/icons/...
+    const themeFolded = lowerRel
+      .replace(/^assets\/[a-z0-9_-]+style\/icons\//, 'assets/green1style/icons/')
+      .replace(/^css\/assets\//, 'assets/');
+    if (this.n1SvgByRelPath.has(themeFolded)) {
+      return this.n1SvgByRelPath.get(themeFolded)!;
+    }
+    const iconsOnly = themeFolded.replace(/^assets\/green1style\/icons\//, 'assets/icons/');
+    if (this.n1SvgByRelPath.has(iconsOnly)) {
+      return this.n1SvgByRelPath.get(iconsOnly)!;
+    }
+    if (this.n1SvgByStem.has(stem)) {
+      return this.n1SvgByStem.get(stem)!;
+    }
+    return null;
+  }
+
   public resolveMissingAsset(reqPath: string): ResolvedAsset | null {
     if (!/^\/(?:assets|css\/assets|img|images)\/.+\.(?:png|svg|jpg|jpeg|webp|gif)$/i.test(reqPath)) {
       return null;
@@ -330,9 +477,22 @@ export class AssetResolver {
       }
     }
 
+    const ext = path.extname(cleanRel).toLowerCase();
     const stem = stripAssetHash(path.basename(cleanRel));
 
-    // 1. Check curated alias map
+    // 1. Check real extracted N1 SVG first when an SVG asset is requested
+    if (ext === '.svg') {
+      const realN1Svg = this.lookupRealN1SvgForRequest(cleanRel, stem);
+      if (realN1Svg) {
+        return { kind: 'svg', svg: realN1Svg };
+      }
+      const spriteSvg = this.resolveSpriteSvg(stem);
+      if (spriteSvg) {
+        return { kind: 'svg', svg: spriteSvg };
+      }
+    }
+
+    // 2. Check curated disk alias map
     const aliasRel = this.curatedAliases[stem];
     if (aliasRel) {
       for (const aliasCandidate of [
@@ -345,13 +505,20 @@ export class AssetResolver {
       }
     }
 
-    // 2. Check existing files by stem (same asset name across assets/ and css/assets/)
+    // 3. Check existing disk files by stem (same asset name across assets/ and css/assets/)
     const matchedFile = this.stemToFile.get(stem);
     if (matchedFile && fs.existsSync(matchedFile)) {
       return { kind: 'file', filePath: matchedFile };
     }
 
-    // 3. Serve crisp purpose-built SVG fallback so icons never break with 404
+    // 4. For missing PNG/icon paths that have a real vector <symbol> or extracted N1 SVG (e.g. JILI, PG, YGG, Wickets9),
+    // serve the genuine original vector SVG rather than a generic text placeholder!
+    const realSvgMatch = this.resolveSpriteSvg(stem) || this.lookupRealN1SvgForRequest(cleanRel, stem);
+    if (realSvgMatch) {
+      return { kind: 'svg', svg: realSvgMatch };
+    }
+
+    // 5. Fallback only if no real file or SVG exists anywhere in the repo
     return {
       kind: 'svg',
       svg: buildFallbackIconSvg(stem),
