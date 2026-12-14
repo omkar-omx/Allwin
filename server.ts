@@ -83,19 +83,46 @@ import {
   verifyPassword,
 } from './src/server/authPromotion.ts';
 import { createAdminRouter } from './src/server/adminRouter.ts';
-import { AssetResolver } from './src/server/assetResolver.ts';
+import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
 import { aviatorEngine } from './src/server/aviatorStore.ts';
-import { ensureSqlHydrated } from './src/db/sqlSync.ts';
+import { ensureDepositQrLoaded, ensureSqlHydrated } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const WEBAPI_DIR = path.resolve(__dirname, 'dkh/api/webapi');
-const PAY_CHECKOUT_HTML = path.resolve(__dirname, 'public/pay-checkout.html');
-const SUPPORT_HTML = path.resolve(__dirname, 'public/support.html');
-const AVIATOR_DIR = path.resolve(__dirname, 'public/aviator');
-const assetResolver = new AssetResolver(__dirname);
+
+function resolveExistingPath(...candidates: string[]): string {
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch {
+      // try next
+    }
+  }
+  return candidates[0];
+}
+
+const ASSET_ROOT_DIR = fs.existsSync(path.resolve(__dirname, 'public/index.html'))
+  ? __dirname
+  : process.cwd();
+const WEBAPI_DIR = resolveExistingPath(
+  path.resolve(__dirname, 'dkh/api/webapi'),
+  path.resolve(process.cwd(), 'dkh/api/webapi')
+);
+const PAY_CHECKOUT_HTML = resolveExistingPath(
+  path.resolve(__dirname, 'public/pay-checkout.html'),
+  path.resolve(process.cwd(), 'public/pay-checkout.html')
+);
+const SUPPORT_HTML = resolveExistingPath(
+  path.resolve(__dirname, 'public/support.html'),
+  path.resolve(process.cwd(), 'public/support.html')
+);
+const AVIATOR_DIR = resolveExistingPath(
+  path.resolve(__dirname, 'public/aviator'),
+  path.resolve(process.cwd(), 'public/aviator')
+);
+const assetResolver = new AssetResolver(ASSET_ROOT_DIR);
 
 const ALLWIN_LOGO = '/src/assets/images/allwin_logo.png';
 const ALLWIN_ICON = '/src/assets/images/allwin_icon_1797126213914.jpg';
@@ -140,10 +167,107 @@ app.use((req, res, next) => {
   next();
 });
 
-// Lazy Cloud SQL hydration on incoming backend requests (with live refresh for admin & short TTL)
+const STATELESS_WEBAPI_ACTIONS = new Set([
+  'GetHomeSettings',
+  'GetBannerList',
+  'GetGameCategoryList',
+  'GetLotteryCategoryList',
+  'GetHotLotteryList',
+  'GetAllGameList',
+  'GetElectronWithChildGame',
+  'GetVideWithChildGame',
+  'GetSlotGamesList',
+  'GetThirdGameCategory',
+  'GetThirdGameList',
+  'GetSmallGameOrFishList',
+  'ChampionEntrance',
+  'GetSiteMessageList',
+  'GetSitePopMsgList',
+  'GetActivityList',
+  'GetFirstRechargeList',
+  'GetCustomerServiceTypelist',
+  'GetCustomerServiceList',
+  'GetAgentServiceList',
+  'GetCustomerServiceGroup',
+  'GetAgentServiceTypeList',
+  'GetSelfCustomerServiceLink',
+  'GetAppDownloadUrl',
+  'GetUrlAddress',
+  'GetLoadedSetting',
+  'GetSettingByKey',
+  'GetAgreement',
+  'GetProtocols',
+  'RegisterState',
+  'GetTypeList',
+  'GetK3TypeList',
+  'Get5DtypeList',
+  'GetTRXtypeList',
+  'GetGameIssue',
+  'GetGameK3Issue',
+  'GetGame5DIssue',
+  'GetTRXGameIssue',
+  'GetEmerdList',
+  'GetK3NoaverageEmerdList',
+  'GetNoaverage5DEmerdList',
+  'GetTRXNoaverageEmerdList',
+  'GetHomeGrandAwardPageList',
+  'GetGrandAwardPageList',
+  'GetGrandAwardConfigList',
+  'GetActiveSetting',
+  'GetTaskList',
+  'GetCurrentActivityTasks',
+  'GetCodeWashAmount',
+  'GetDailyAwardCount',
+  'GetContinuousSignInRecharges',
+  'GetContinuousSinInList',
+  'GetTotalRebateRules',
+]);
+
+const FORCE_SQL_ACTIONS = new Set([
+  'Login',
+  'Register',
+  'NewSetWithdrawal',
+  'GameBetting',
+  'GameTRXBetting',
+  'K3GameBetting',
+  'Game5DBetting',
+  'ConversionRedEnvelope',
+  'GetRedEnvelope',
+  'AddReceiveAward',
+]);
+
+// Lazy Cloud SQL hydration on incoming backend requests (bypass static catalog/assets for fast first paint)
 const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
   try {
-    const forceRefresh = req.originalUrl.startsWith('/admin/api');
+    const cleanPath = req.originalUrl.split('?')[0];
+
+    if (cleanPath === '/api/game-thumb') {
+      return next();
+    }
+    if (cleanPath === '/admin' || cleanPath === '/admin/' || cleanPath.endsWith('.html')) {
+      return next();
+    }
+    if (
+      cleanPath.startsWith('/aviator/') &&
+      /\.(css|js|png|svg|jpg|jpeg|webp|gif|woff2|mp3|ico)$/i.test(cleanPath)
+    ) {
+      return next();
+    }
+    if ((cleanPath === '/api/user/access-status' || cleanPath === '/api/support/me') && !req.headers.authorization) {
+      return next();
+    }
+
+    const webapiMatch = /^\/(?:dkh\/)?api\/webapi\/([^/?#]+)/i.exec(cleanPath);
+    const webapiAction = webapiMatch ? webapiMatch[1] : '';
+    if (webapiAction && STATELESS_WEBAPI_ACTIONS.has(webapiAction)) {
+      return next();
+    }
+
+    const forceRefresh =
+      cleanPath.startsWith('/admin/api') ||
+      (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
+      (req.method === 'POST' &&
+        (cleanPath.startsWith('/api/aviator/') || cleanPath.startsWith('/api/deposit/submit')));
     await ensureSqlHydrated(forceRefresh);
     next();
   } catch (error: unknown) {
@@ -158,6 +282,15 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
 };
 
 app.use(['/dkh/api', '/api', '/admin', '/aviator'], ensureSqlMiddleware);
+
+app.get('/api/game-thumb', (req, res) => {
+  const title = String(req.query.title || '').slice(0, 48);
+  const vendor = String(req.query.vendor || '').slice(0, 32);
+  const kind = String(req.query.kind || '').slice(0, 24);
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
+  return res.send(buildGameThumbnailSvg({ title, vendor, kind }));
+});
 
 function successRes(data: unknown, msg = 'Succeed') {
   return {
@@ -199,6 +332,29 @@ function getAuthUser(req: express.Request): UserAccount | null {
 // Cache static JSON .php payloads from dkh/api/webapi/
 const STATIC_JSON_SKIP = new Set(['GetSitePopMsgList', 'GetBannerList', 'GetSiteMessageList', 'RegisterState']);
 const staticJsonCache = new Map<string, any>();
+
+function makeThumbUrl(title: string, vendor: string, kind: string): string {
+  return `/api/game-thumb?title=${encodeURIComponent(title || vendor || kind)}&vendor=${encodeURIComponent(vendor || '')}&kind=${encodeURIComponent(kind || '')}`;
+}
+
+function rewriteExternalMediaUrl(url: unknown, title: string, vendor: string, kind: string): string {
+  const raw = typeof url === 'string' ? url.trim() : '';
+  if (!raw) return makeThumbUrl(title, vendor, kind);
+  if (/^https?:\/\/ossimg\./i.test(raw)) {
+    return makeThumbUrl(title, vendor, kind);
+  }
+  return raw;
+}
+
+function resolveLotteryThumb(codeOrName: string): string {
+  const s = String(codeOrName || '').toLowerCase();
+  if (s.includes('trx')) return '/assets/png/wingoissue-01be2fcd.png';
+  if (s.includes('k3')) return '/assets/png/icon-k3-dabf0a83.png';
+  if (s.includes('5d')) return '/assets/png/icon-5d-dadd282e.png';
+  if (s.includes('win')) return '/assets/png/icon-wg-b65da4c5.png';
+  return makeThumbUrl(codeOrName || 'Lottery', 'ALL WIN', 'lottery');
+}
+
 function loadStaticPhpJson(action: string): any | null {
   if (STATIC_JSON_SKIP.has(action)) {
     return null;
@@ -227,29 +383,137 @@ function loadStaticPhpJson(action: string): any | null {
         parsed.data.webSiteUrl = '';
         parsed.data.eventRegionConfigList = [];
       }
+      if (action === 'GetGameCategoryList' && Array.isArray(parsed.data)) {
+        parsed.data = parsed.data.map((cat: any) => ({
+          ...cat,
+          categoryImg: rewriteExternalMediaUrl(
+            cat?.categoryImg,
+            cat?.categoryCode || cat?.categoryName || 'Games',
+            'ALL WIN',
+            'category'
+          ),
+        }));
+      }
       if (action === 'GetAllGameList' && parsed.data) {
+        const patchPopularList = (arr: any[]) =>
+          arr.map((item: any) => {
+            if (!item) return item;
+            const isAviator = item.gameCode === '800' || item.gameNameEn === 'Aviator';
+            return {
+              ...item,
+              imgUrl: isAviator
+                ? '/aviator/images/aviator-img.png'
+                : rewriteExternalMediaUrl(
+                    item.imgUrl,
+                    item.gameNameEn || item.gameCode || 'Game',
+                    item.vendorCode || 'POPULAR',
+                    'popular'
+                  ),
+            };
+          });
+
         if (Array.isArray(parsed.data.flash)) {
-          parsed.data.flash = parsed.data.flash.map((item: any) =>
-            item && (item.gameID === '800' || item.gameNameEn === 'Aviator')
-              ? { ...item, img: '/aviator/images/aviator-img.png' }
-              : item
-          );
+          parsed.data.flash = parsed.data.flash.map((item: any) => {
+            if (!item) return item;
+            const isAviator = item.gameID === '800' || item.gameNameEn === 'Aviator';
+            return {
+              ...item,
+              img: isAviator
+                ? '/aviator/images/aviator-img.png'
+                : rewriteExternalMediaUrl(
+                    item.img,
+                    item.gameNameEn || item.gameID || 'Flash',
+                    item.vendorCode || 'MINI',
+                    'flash'
+                  ),
+            };
+          });
         }
-        if (parsed.data.popular && Array.isArray(parsed.data.popular.clicksTopList)) {
-          const rest = parsed.data.popular.clicksTopList.filter((item: any) => item?.gameCode !== '800');
-          parsed.data.popular.clicksTopList = [
-            {
-              vendorId: '23',
-              vendorCode: 'TB_Chess',
-              gameCode: '800',
-              gameNameEn: 'Aviator',
-              imgUrl: '/aviator/images/aviator-img.png',
-              imgUrl2: '',
-              winOdds: 97.6,
-            },
-            ...rest,
-          ];
+        if (Array.isArray(parsed.data.fish)) {
+          parsed.data.fish = parsed.data.fish.map((item: any) => ({
+            ...item,
+            img: rewriteExternalMediaUrl(
+              item?.img,
+              item?.gameNameEn || item?.gameID || 'Fishing',
+              item?.vendorCode || 'FISH',
+              'fish'
+            ),
+          }));
         }
+        for (const catKey of ['sport', 'video', 'slot', 'chess'] as const) {
+          if (Array.isArray(parsed.data[catKey])) {
+            parsed.data[catKey] = parsed.data[catKey].map((item: any) => ({
+              ...item,
+              vendorImg: rewriteExternalMediaUrl(
+                item?.vendorImg,
+                item?.slotsName || item?.vendorCode || catKey,
+                item?.vendorCode || catKey,
+                catKey
+              ),
+            }));
+          }
+        }
+        if (Array.isArray(parsed.data.lottery)) {
+          parsed.data.lottery = parsed.data.lottery.map((item: any) => ({
+            ...item,
+            categoryImg: resolveLotteryThumb(item?.categoryCode || item?.categoryName || ''),
+          }));
+        }
+        if (parsed.data.popular && typeof parsed.data.popular === 'object') {
+          if (Array.isArray(parsed.data.popular.platformList)) {
+            parsed.data.popular.platformList = patchPopularList(parsed.data.popular.platformList);
+          }
+          if (Array.isArray(parsed.data.popular.clicksTopList)) {
+            const rest = patchPopularList(
+              parsed.data.popular.clicksTopList.filter((item: any) => item?.gameCode !== '800')
+            );
+            parsed.data.popular.clicksTopList = [
+              {
+                vendorId: '23',
+                vendorCode: 'TB_Chess',
+                gameCode: '800',
+                gameNameEn: 'Aviator',
+                imgUrl: '/aviator/images/aviator-img.png',
+                imgUrl2: '',
+                winOdds: 97.6,
+              },
+              ...rest,
+            ];
+          }
+          if (Array.isArray(parsed.data.popular.clicksVideoTopList)) {
+            parsed.data.popular.clicksVideoTopList = patchPopularList(
+              parsed.data.popular.clicksVideoTopList
+            );
+          }
+        }
+        if (Array.isArray(parsed.data.awardRecordList)) {
+          parsed.data.awardRecordList = parsed.data.awardRecordList.map((item: any) => ({
+            ...item,
+            imgUrl: rewriteExternalMediaUrl(
+              item?.imgUrl,
+              item?.gameName || 'Winner',
+              'AWARD',
+              'popular'
+            ),
+          }));
+        }
+      }
+      if ((action === 'GetElectronWithChildGame' || action === 'GetVideWithChildGame') && Array.isArray(parsed.data)) {
+        const kind = action === 'GetVideWithChildGame' ? 'video' : 'slot';
+        parsed.data = parsed.data.map((group: any) => ({
+          ...group,
+          childList: Array.isArray(group?.childList)
+            ? group.childList.map((child: any) => ({
+                ...child,
+                img: rewriteExternalMediaUrl(
+                  child?.img,
+                  child?.gameNameEn || child?.gameID || kind,
+                  child?.vendorCode || group?.vendorCode || kind,
+                  kind
+                ),
+              }))
+            : [],
+        }));
       }
       staticJsonCache.set(action, parsed);
       return { ...parsed, serviceNowTime: nowStr() };
@@ -412,8 +676,40 @@ apiRouter.all('/:action', (req, res) => {
     );
   }
 
-  if (action === 'GetThirdGameCategory' || action === 'GetThirdGameList') {
-    return res.json(failRes(1, 'Something went wrong', 0));
+  if (action === 'GetLotteryCategoryList' || action === 'GetHotLotteryList') {
+    const allGames = loadStaticPhpJson('GetAllGameList');
+    return res.json(successRes(allGames?.data?.lottery || []));
+  }
+
+  if (action === 'GetSlotGamesList') {
+    const electron = loadStaticPhpJson('GetElectronWithChildGame');
+    const reqVendor = String(body.vendorCode || body.vendorId || body.slotsTypeID || '').trim().toLowerCase();
+    const groups = Array.isArray(electron?.data) ? electron.data : [];
+    const list: any[] = [];
+    for (const grp of groups) {
+      const children = Array.isArray(grp?.childList) ? grp.childList : [];
+      for (const ch of children) {
+        if (
+          !reqVendor ||
+          String(ch.vendorCode || '').toLowerCase() === reqVendor ||
+          String(ch.vendorId || '').toLowerCase() === reqVendor
+        ) {
+          list.push(ch);
+        }
+      }
+    }
+    return res.json(successRes(list));
+  }
+
+  if (action === 'GetThirdGameCategory') {
+    const cats = loadStaticPhpJson('GetGameCategoryList');
+    return res.json(successRes(Array.isArray(cats?.data) ? cats.data : []));
+  }
+
+  if (action === 'GetThirdGameList') {
+    const allGames = loadStaticPhpJson('GetAllGameList');
+    const list = Array.isArray(allGames?.data?.flash) ? allGames.data.flash : [];
+    return res.json(successRes({ list, pageNo: 1, totalPage: 1, totalCount: list.length }));
   }
 
   if (action === 'GetGameUrl') {
@@ -1968,7 +2264,8 @@ app.get(['/pay/checkout', '/pay/pkpay.php', '/pay/usdt', '/pay/usdtuu'], (_req, 
   res.sendFile(PAY_CHECKOUT_HTML);
 });
 
-app.get('/api/deposit/qr-image', (_req, res) => {
+app.get('/api/deposit/qr-image', async (_req, res) => {
+  await ensureDepositQrLoaded();
   const custom = readDepositQrBinary();
   res.setHeader('Cache-Control', 'no-store');
   if (custom) {
@@ -2251,12 +2548,12 @@ app.use((req, res, next) => {
   const resolved = assetResolver.resolveMissingAsset(req.path);
   if (!resolved) return next();
   if (resolved.kind === 'file' && resolved.filePath) {
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
     return res.sendFile(resolved.filePath);
   }
   if (resolved.kind === 'svg' && resolved.svg) {
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
     return res.send(resolved.svg);
   }
   return next();
@@ -2264,26 +2561,29 @@ app.use((req, res, next) => {
 
 // Serve the new All Win brand logo & icon even if any legacy bundle path requests /99logo.png or /99headlogo.png
 app.get('/99logo.png', (_req, res) => {
-  res.sendFile(path.resolve(__dirname, ALLWIN_LOGO.slice(1)));
+  res.sendFile(path.resolve(ASSET_ROOT_DIR, ALLWIN_LOGO.slice(1)));
 });
 app.get('/99headlogo.png', (_req, res) => {
-  res.sendFile(path.resolve(__dirname, ALLWIN_ICON.slice(1)));
+  res.sendFile(path.resolve(ASSET_ROOT_DIR, ALLWIN_ICON.slice(1)));
 });
 
 // Serve the All Win SPA entry at root BEFORE express.static so root index.html (Vite template) is not served raw
-const APP_ENTRY_HTML = path.resolve(__dirname, 'public/index.html');
+const APP_ENTRY_HTML = resolveExistingPath(
+  path.resolve(__dirname, 'public/index.html'),
+  path.resolve(process.cwd(), 'public/index.html')
+);
 app.get(['/', '/index.html'], (_req, res) => {
   res.sendFile(APP_ENTRY_HTML);
 });
 
 // Serve all imported static assets, scripts, stylesheets, images, manifests, and data.json
 app.use(
-  express.static(path.resolve(__dirname, 'public'), {
+  express.static(path.resolve(ASSET_ROOT_DIR, 'public'), {
     index: false,
   })
 );
 app.use(
-  express.static(path.resolve(__dirname), {
+  express.static(path.resolve(ASSET_ROOT_DIR), {
     index: false,
   })
 );

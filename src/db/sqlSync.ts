@@ -54,11 +54,12 @@ export interface SqlStoreBridge {
 let bridge: SqlStoreBridge | null = null;
 let hydrated = false;
 let lastHydratedAt = 0;
+let loadedQrVersion = '';
 let hydrationPromise: Promise<void> | null = null;
 let syncInFlight: Promise<void> | null = null;
 let pendingResync = false;
 
-const HYDRATE_TTL_MS = 1500;
+const HYDRATE_TTL_MS = 4000;
 
 export function registerSqlStoreBridge(nextBridge: SqlStoreBridge) {
   bridge = nextBridge;
@@ -98,7 +99,36 @@ async function performSqlHydration(): Promise<void> {
       db.select().from(redeemedGifts),
       db.select().from(supportTicketsTable),
       db.select().from(vipRewardTiersTable),
-      db.select().from(siteSettingsTable),
+      db
+        .select({
+          id: siteSettingsTable.id,
+          siteName: siteSettingsTable.siteName,
+          usdtRate: siteSettingsTable.usdtRate,
+          minDeposit: siteSettingsTable.minDeposit,
+          maxDeposit: siteSettingsTable.maxDeposit,
+          minWithdraw: siteSettingsTable.minWithdraw,
+          maxWithdraw: siteSettingsTable.maxWithdraw,
+          aviatorMinBet: siteSettingsTable.aviatorMinBet,
+          aviatorMaxBet: siteSettingsTable.aviatorMaxBet,
+          lotteryMinBet: siteSettingsTable.lotteryMinBet,
+          lotteryMaxBet: siteSettingsTable.lotteryMaxBet,
+          wingoEnabled: siteSettingsTable.wingoEnabled,
+          k3Enabled: siteSettingsTable.k3Enabled,
+          d5Enabled: siteSettingsTable.d5Enabled,
+          trxEnabled: siteSettingsTable.trxEnabled,
+          maintenanceMode: siteSettingsTable.maintenanceMode,
+          telegramLink: siteSettingsTable.telegramLink,
+          upiId: siteSettingsTable.upiId,
+          usdtAddress: siteSettingsTable.usdtAddress,
+          depositQrLabel: siteSettingsTable.depositQrLabel,
+          depositQrNote: siteSettingsTable.depositQrNote,
+          depositQrMime: siteSettingsTable.depositQrMime,
+          depositQrHasCustom: siteSettingsTable.depositQrHasCustom,
+          depositQrUpdatedAt: siteSettingsTable.depositQrUpdatedAt,
+          welcomeBonusAmount: siteSettingsTable.welcomeBonusAmount,
+          welcomeBonusRequiresDeposit: siteSettingsTable.welcomeBonusRequiresDeposit,
+        })
+        .from(siteSettingsTable),
       db.select().from(wingoOverridesTable),
       db.select().from(aviatorState),
     ]);
@@ -270,7 +300,6 @@ async function performSqlHydration(): Promise<void> {
       supportTickets: hydratedTickets,
       vipRewardTiers: hydratedVip.length > 0 ? hydratedVip : undefined,
       siteSettings: hydratedSettings as SiteSettings | undefined,
-      depositQrBase64: sRow?.depositQrBase64 || '',
       wingoOverrides: overrideRows.map((o) => [o.overrideKey, o.resultNumber]),
       aviatorState: avRow
         ? {
@@ -311,6 +340,34 @@ export async function ensureSqlHydrated(forceRefresh = false): Promise<void> {
   await hydrationPromise;
 }
 
+export async function ensureDepositQrLoaded(): Promise<void> {
+  if (!isSqlConfigured() || !bridge) return;
+  const snap = bridge.getSnapshot();
+  if (!snap.siteSettings.depositQrHasCustom) {
+    loadedQrVersion = '';
+    return;
+  }
+  const currentVersion = snap.siteSettings.depositQrUpdatedAt || '';
+  if (snap.depositQrBase64 && loadedQrVersion === currentVersion) {
+    return;
+  }
+  try {
+    const rows = await db
+      .select({
+        depositQrBase64: siteSettingsTable.depositQrBase64,
+        depositQrUpdatedAt: siteSettingsTable.depositQrUpdatedAt,
+      })
+      .from(siteSettingsTable);
+    const row = rows[0];
+    if (row?.depositQrBase64) {
+      loadedQrVersion = row.depositQrUpdatedAt || currentVersion;
+      bridge.applyHydratedSnapshot({ depositQrBase64: row.depositQrBase64 });
+    }
+  } catch (err) {
+    console.error('Failed to load deposit QR blob from Cloud SQL:', err);
+  }
+}
+
 async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
   if (!isSqlConfigured()) return;
 
@@ -338,7 +395,39 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           },
         });
 
-      // 2. Site Settings + persistent Deposit QR binary (base64)
+      // 2. Site Settings + persistent Deposit QR binary (preserve existing QR blob when omitted)
+      const siteSetUpdate: Record<string, unknown> = {
+        siteName: sql`excluded.site_name`,
+        usdtRate: sql`excluded.usdt_rate`,
+        minDeposit: sql`excluded.min_deposit`,
+        maxDeposit: sql`excluded.max_deposit`,
+        minWithdraw: sql`excluded.min_withdraw`,
+        maxWithdraw: sql`excluded.max_withdraw`,
+        aviatorMinBet: sql`excluded.aviator_min_bet`,
+        aviatorMaxBet: sql`excluded.aviator_max_bet`,
+        lotteryMinBet: sql`excluded.lottery_min_bet`,
+        lotteryMaxBet: sql`excluded.lottery_max_bet`,
+        wingoEnabled: sql`excluded.wingo_enabled`,
+        k3Enabled: sql`excluded.k3_enabled`,
+        d5Enabled: sql`excluded.d5_enabled`,
+        trxEnabled: sql`excluded.trx_enabled`,
+        maintenanceMode: sql`excluded.maintenance_mode`,
+        telegramLink: sql`excluded.telegram_link`,
+        upiId: sql`excluded.upi_id`,
+        usdtAddress: sql`excluded.usdt_address`,
+        depositQrLabel: sql`excluded.deposit_qr_label`,
+        depositQrNote: sql`excluded.deposit_qr_note`,
+        depositQrMime: sql`excluded.deposit_qr_mime`,
+        depositQrHasCustom: sql`excluded.deposit_qr_has_custom`,
+        depositQrUpdatedAt: sql`excluded.deposit_qr_updated_at`,
+        welcomeBonusAmount: sql`excluded.welcome_bonus_amount`,
+        welcomeBonusRequiresDeposit: sql`excluded.welcome_bonus_requires_deposit`,
+        updatedAt: new Date(),
+      };
+      if (snap.depositQrBase64 || !snap.siteSettings.depositQrHasCustom) {
+        siteSetUpdate.depositQrBase64 = sql`excluded.deposit_qr_base64`;
+        loadedQrVersion = snap.siteSettings.depositQrUpdatedAt || '';
+      }
       await tx
         .insert(siteSettingsTable)
         .values({
@@ -373,35 +462,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
         })
         .onConflictDoUpdate({
           target: siteSettingsTable.id,
-          set: {
-            siteName: sql`excluded.site_name`,
-            usdtRate: sql`excluded.usdt_rate`,
-            minDeposit: sql`excluded.min_deposit`,
-            maxDeposit: sql`excluded.max_deposit`,
-            minWithdraw: sql`excluded.min_withdraw`,
-            maxWithdraw: sql`excluded.max_withdraw`,
-            aviatorMinBet: sql`excluded.aviator_min_bet`,
-            aviatorMaxBet: sql`excluded.aviator_max_bet`,
-            lotteryMinBet: sql`excluded.lottery_min_bet`,
-            lotteryMaxBet: sql`excluded.lottery_max_bet`,
-            wingoEnabled: sql`excluded.wingo_enabled`,
-            k3Enabled: sql`excluded.k3_enabled`,
-            d5Enabled: sql`excluded.d5_enabled`,
-            trxEnabled: sql`excluded.trx_enabled`,
-            maintenanceMode: sql`excluded.maintenance_mode`,
-            telegramLink: sql`excluded.telegram_link`,
-            upiId: sql`excluded.upi_id`,
-            usdtAddress: sql`excluded.usdt_address`,
-            depositQrLabel: sql`excluded.deposit_qr_label`,
-            depositQrNote: sql`excluded.deposit_qr_note`,
-            depositQrMime: sql`excluded.deposit_qr_mime`,
-            depositQrHasCustom: sql`excluded.deposit_qr_has_custom`,
-            depositQrUpdatedAt: sql`excluded.deposit_qr_updated_at`,
-            depositQrBase64: sql`excluded.deposit_qr_base64`,
-            welcomeBonusAmount: sql`excluded.welcome_bonus_amount`,
-            welcomeBonusRequiresDeposit: sql`excluded.welcome_bonus_requires_deposit`,
-            updatedAt: new Date(),
-          },
+          set: siteSetUpdate,
         });
 
       // 3. Users

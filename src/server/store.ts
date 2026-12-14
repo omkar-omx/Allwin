@@ -332,6 +332,14 @@ export const vipRewardTiers: VipRewardTier[] = cloneDefaultVipTiers();
 
 let cachedDepositQrBase64 = '';
 
+export function getCachedDepositQrBase64(): string {
+  return cachedDepositQrBase64;
+}
+
+export function setCachedDepositQrBase64(base64: string) {
+  cachedDepositQrBase64 = base64;
+}
+
 export function saveDepositQrBinary(
   buffer: Buffer,
   mime: 'image/png' | 'image/jpeg' | 'image/webp',
@@ -566,7 +574,11 @@ function applyStoreSnapshot(parsed: Partial<StoreSnapshot>) {
     siteSettings.trxEnabled = siteSettings.trxEnabled !== false;
   }
   if (typeof parsed.depositQrBase64 === 'string') {
-    cachedDepositQrBase64 = parsed.depositQrBase64;
+    if (parsed.depositQrBase64.length > 0 || parsed.siteSettings?.depositQrHasCustom === false) {
+      cachedDepositQrBase64 = parsed.depositQrBase64;
+    }
+  } else if (parsed.siteSettings?.depositQrHasCustom === false) {
+    cachedDepositQrBase64 = '';
   }
   if (Array.isArray(parsed.vipRewardTiers) && parsed.vipRewardTiers.length > 0) {
     vipRewardTiers.splice(0, vipRewardTiers.length, ...parsed.vipRewardTiers);

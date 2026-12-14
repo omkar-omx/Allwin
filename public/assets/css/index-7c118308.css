@@ -522,10 +522,6 @@ input[type="number"]::-webkit-outer-spin-button {
   font-weight: 500;
   src: url(/assets/woff2/bahnschrift-610d57ac.woff2);
 }
-@font-face {
-  font-family: digitalDreamFat;
-  src: url(/assets/ttf/digitalDreamFat-7e51cfaf.ttf) format("truetype");
-}
 html,
 div,
 span,
@@ -1184,10 +1180,6 @@ textarea {
   font-family: bahnschrift;
   font-weight: 500;
   src: url(/assets/woff2/bahnschrift-610d57ac.woff2);
-}
-@font-face {
-  font-family: digitalDreamFat;
-  src: url(/assets/ttf/digitalDreamFat-7e51cfaf.ttf) format("truetype");
 }
 * {
   box-sizing: border-box;

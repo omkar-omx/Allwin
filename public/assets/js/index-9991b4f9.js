@@ -838,7 +838,7 @@ const Is = E(Cs, [
         ),
         setTimeout(() => {
           n.value = !1;
-        }, 2e3);
+        }, 120);
       const T = h(!1),
         U = $e();
       U.$subscribe((S, x) => {

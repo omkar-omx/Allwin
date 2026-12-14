@@ -3,7 +3,11 @@ admin/
 vendors/
 _DataURI/
 dkh/api.zip
-*.php
+dkh/api/.recycle/
+dkh/api/webapi/devil/
+/*.php
+/dkh/*.php
+/dkh/api/*.php
 .env
 .env.*
 !.env.example
