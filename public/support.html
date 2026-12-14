@@ -61,12 +61,12 @@
     .hero p { font-size: 13px; opacity: 0.92; margin-top: 4px; line-height: 1.45; }
 
     .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      display: flex;
       background: #ffffff;
       border-bottom: 1px solid #e2e8f0;
     }
     .tab-btn {
+      flex: 1;
       padding: 13px 10px;
       border: none;
       background: transparent;
@@ -75,10 +75,26 @@
       color: #64748b;
       cursor: pointer;
       border-bottom: 3px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     .tab-btn.active {
       color: #059669;
       border-bottom-color: #059669;
+    }
+    .tab-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #10b981;
+      display: inline-block;
+      animation: lcPulse 1.4s infinite;
+    }
+    @keyframes lcPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
     }
 
     .content {
@@ -280,6 +296,190 @@
       color: #64748b;
       font-size: 13px;
     }
+
+    /* Live Chat UI */
+    .lc-banner {
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 14px;
+      border: 1.5px solid #34d399;
+      background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+    }
+    .lc-banner-warn {
+      border-color: #fb923c;
+      background: linear-gradient(135deg, #fff7ed 0%, #fffbeb 100%);
+    }
+    .lc-timer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #9a3412;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .lc-room-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 10px;
+    }
+    .lc-thread {
+      height: 330px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 4px 2px 8px;
+      margin-bottom: 10px;
+    }
+    .lc-bubble {
+      max-width: 86%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .lc-bubble-user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+    .lc-bubble-admin {
+      align-self: flex-start;
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
+      border-bottom-left-radius: 4px;
+    }
+    .lc-bubble-system {
+      align-self: center;
+      max-width: 96%;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: center;
+      padding: 6px 11px;
+      border-radius: 999px;
+    }
+    .lc-msg-img {
+      display: block;
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 8px;
+      margin-top: 6px;
+      cursor: zoom-in;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      background: #ffffff;
+    }
+    .lc-preview-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #334155;
+    }
+    .lc-preview-bar img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
+    .lc-composer {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+    .lc-composer input[type="text"] {
+      flex: 1;
+      height: 40px;
+      padding: 0 11px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 13.5px;
+      min-width: 0;
+    }
+    .lc-icon-btn {
+      height: 40px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .lc-icon-btn:hover { background: #f8fafc; border-color: #059669; }
+    .lc-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      backdrop-filter: blur(2px);
+    }
+    .lc-modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 22px 48px rgba(15, 23, 42, 0.35);
+      border: 1px solid #e2e8f0;
+    }
+    .lc-spinner {
+      width: 48px;
+      height: 48px;
+      border-radius: 999px;
+      border: 4px solid #d1fae5;
+      border-top-color: #059669;
+      margin: 0 auto 12px;
+      animation: lcSpin 0.9s linear infinite;
+    }
+    @keyframes lcSpin {
+      to { transform: rotate(360deg); }
+    }
+    .lc-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(0, 0, 0, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      cursor: zoom-out;
+    }
+    .lc-lightbox img {
+      max-width: 100%;
+      max-height: 92vh;
+      border-radius: 10px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    }
   </style>
 </head>
 <body>
@@ -296,11 +496,13 @@
     <div class="tabs" role="tablist">
       <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
       <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
+      <button type="button" class="tab-btn hidden" id="tabLiveChat" role="tab" aria-selected="false">Live Chat <span id="liveChatTabDot" class="tab-dot hidden"></span></button>
     </div>
 
     <main class="content">
       <div id="withdrawLockNotice" class="alert alert-error" role="status"></div>
       <div id="statusAlert" class="alert" role="alert"></div>
+      <div id="liveChatInlineAlert" class="hidden"></div>
 
       <!-- Tab 1: New Ticket -->
       <section id="panelNew">
@@ -352,8 +554,17 @@
           <div id="ticketsContainer"></div>
         </div>
       </section>
+
+      <!-- Tab 3: Live Chat (visible once Admin allows Live Chat or an invite/session exists) -->
+      <section id="panelLiveChat" class="hidden">
+        <div id="liveChatContent"></div>
+      </section>
     </main>
   </div>
+
+  <!-- Live Chat Modals (Assigning Executive & 5-Min Admin Invite Popup + Image Lightbox) -->
+  <div id="lcModalRoot"></div>
+  <div id="lcLightboxRoot"></div>
 
   <script>
     const urlParams = new URLSearchParams(window.location.search);
@@ -391,20 +602,110 @@
       return headers;
     }
 
+    let liveChatState = {
+      authenticated: false,
+      allowed: false,
+      pendingInvite: null,
+      waitingSession: null,
+      activeSession: null,
+      sessions: [],
+    };
+    let lcActiveTab = 'new';
+    let lcDraftImageDataUrl = '';
+    let lcDraftImageLabel = '';
+    let lcDismissedWaitModal = false;
+    let lcLastMessageCount = 0;
+    let lcLastActiveId = '';
+    let lcPollTimer = null;
+    let lcCountdownTimer = null;
+    let containerLastKey = '';
+
+    function formatMmSs(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function openImageLightbox(url) {
+      const root = document.getElementById('lcLightboxRoot');
+      if (!url || !root) return;
+      root.innerHTML = `<div class="lc-lightbox" id="lcLightboxOverlay"><img src="${escapeHtml(url)}" alt="Shared screenshot" /></div>`;
+      document.getElementById('lcLightboxOverlay').addEventListener('click', () => {
+        root.innerHTML = '';
+      });
+    }
+
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
+          reject(new Error('Please choose a PNG, JPG, or WEBP screenshot/photo.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read the selected image.'));
+        reader.onload = () => {
+          const rawUrl = String(reader.result || '');
+          const img = new Image();
+          img.onerror = () => reject(new Error('Unsupported or damaged image file.'));
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.naturalWidth || img.width || 800;
+            let h = img.naturalHeight || img.height || 800;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            } else if (file.size <= 900 * 1024 && (file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/webp')) {
+              resolve({ dataUrl: rawUrl, sizeKb: Math.max(1, Math.round(file.size / 1024)) });
+              return;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve({ dataUrl: rawUrl, sizeKb: Math.max(1, Math.round(file.size / 1024)) });
+              return;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            let out = canvas.toDataURL('image/jpeg', 0.84);
+            if (out.length > 2600000) {
+              out = canvas.toDataURL('image/jpeg', 0.68);
+            }
+            const approxKb = Math.max(1, Math.round((out.length * 0.75) / 1024));
+            resolve({ dataUrl: out, sizeKb: approxKb });
+          };
+          img.src = rawUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     function switchTab(which) {
       clearAlert();
+      lcActiveTab = which;
       const isNew = which === 'new';
+      const isMine = which === 'mine';
+      const isLive = which === 'livechat';
       document.getElementById('tabNew').classList.toggle('active', isNew);
       document.getElementById('tabNew').setAttribute('aria-selected', String(isNew));
-      document.getElementById('tabMine').classList.toggle('active', !isNew);
-      document.getElementById('tabMine').setAttribute('aria-selected', String(!isNew));
+      document.getElementById('tabMine').classList.toggle('active', isMine);
+      document.getElementById('tabMine').setAttribute('aria-selected', String(isMine));
+      document.getElementById('tabLiveChat').classList.toggle('active', isLive);
+      document.getElementById('tabLiveChat').setAttribute('aria-selected', String(isLive));
       document.getElementById('panelNew').classList.toggle('hidden', !isNew);
-      document.getElementById('panelMine').classList.toggle('hidden', isNew);
-      if (!isNew) loadMyTickets();
+      document.getElementById('panelMine').classList.toggle('hidden', !isMine);
+      document.getElementById('panelLiveChat').classList.toggle('hidden', !isLive);
+      if (isMine) loadMyTickets();
+      if (isLive) loadLiveChatStatus({ markRead: true, renderForce: true });
     }
 
     document.getElementById('tabNew').addEventListener('click', () => switchTab('new'));
     document.getElementById('tabMine').addEventListener('click', () => switchTab('mine'));
+    document.getElementById('tabLiveChat').addEventListener('click', () => switchTab('livechat'));
 
     const presetCategory = urlParams.get('category');
     if (presetCategory && ['deposit', 'withdrawal', 'game', 'account', 'other'].includes(presetCategory)) {
@@ -603,7 +904,565 @@
       }
     });
 
-    loadCurrentProfile();
+    loadCurrentProfile().then(async () => {
+      await loadLiveChatStatus({ renderForce: true });
+      const wantLiveChat = urlParams.get('tab') === 'livechat';
+      if (
+        liveChatState.activeSession ||
+        liveChatState.pendingInvite ||
+        (wantLiveChat && (liveChatState.allowed || liveChatState.waitingSession || liveChatState.sessions.length > 0))
+      ) {
+        switchTab('livechat');
+      }
+      if (!lcPollTimer) {
+        lcPollTimer = setInterval(() => {
+          loadLiveChatStatus({ markRead: lcActiveTab === 'livechat' });
+        }, 2500);
+      }
+      if (!lcCountdownTimer) {
+        lcCountdownTimer = setInterval(tickLiveChatCountdowns, 1000);
+      }
+    });
+
+    function computeRemainingSec(sess) {
+      if (!sess || !sess.expiresAtMs) return Number(sess && sess.remainingSeconds) || 0;
+      return Math.max(0, Math.ceil((Number(sess.expiresAtMs) - Date.now()) / 1000));
+    }
+
+    function tickLiveChatCountdowns() {
+      const invite = liveChatState.pendingInvite;
+      if (invite) {
+        const sec = computeRemainingSec(invite);
+        const text = formatMmSs(sec);
+        document.querySelectorAll('[data-lc-invite-timer]').forEach((el) => {
+          el.textContent = text;
+        });
+        if (sec <= 0) {
+          loadLiveChatStatus({ renderForce: true });
+        }
+      }
+      const waiting = liveChatState.waitingSession;
+      if (waiting) {
+        const startedMs = new Date(String(waiting.createdAt || '').replace(' ', 'T')).getTime();
+        const elapsed = Number.isFinite(startedMs) ? Math.max(0, Math.floor((Date.now() - startedMs) / 1000)) : 0;
+        const text = 'Waiting ' + formatMmSs(elapsed);
+        document.querySelectorAll('[data-lc-wait-elapsed]').forEach((el) => {
+          el.textContent = text;
+        });
+      }
+    }
+
+    async function acceptLiveChatInvite(sessionId) {
+      clearAlert();
+      try {
+        const res = await fetch('/api/live-chat/' + encodeURIComponent(sessionId) + '/accept', {
+          method: 'POST',
+          headers: authHeaders(),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not accept invitation.');
+        }
+        lcDismissedWaitModal = false;
+        showAlert('Live Chat connected with ' + escapeHtml(data.session.executiveName || 'Support') + '!', false);
+        await loadLiveChatStatus({ markRead: true, renderForce: true });
+        switchTab('livechat');
+      } catch (err) {
+        showAlert(err.message, true);
+        await loadLiveChatStatus({ renderForce: true });
+      }
+    }
+
+    async function declineOrCancelLiveChat(sessionId) {
+      clearAlert();
+      try {
+        const res = await fetch('/api/live-chat/' + encodeURIComponent(sessionId) + '/decline', {
+          method: 'POST',
+          headers: authHeaders(),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Action failed.');
+        }
+        lcDismissedWaitModal = false;
+        await loadLiveChatStatus({ renderForce: true });
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function endActiveLiveChat(sessionId) {
+      clearAlert();
+      try {
+        const res = await fetch('/api/live-chat/' + encodeURIComponent(sessionId) + '/end', {
+          method: 'POST',
+          headers: authHeaders(),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not close live chat.');
+        }
+        lcDraftImageDataUrl = '';
+        lcDraftImageLabel = '';
+        await loadLiveChatStatus({ renderForce: true });
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function startUserLiveChatRequest(subject, message) {
+      clearAlert();
+      try {
+        const res = await fetch('/api/live-chat/request', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ subject, message }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not start live chat.');
+        }
+        lcDismissedWaitModal = false;
+        await loadLiveChatStatus({ renderForce: true });
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    function renderMessagesHtml(messages) {
+      return (messages || [])
+        .map((m) => {
+          const isSys = m.sender === 'system';
+          const cls = isSys ? 'lc-bubble lc-bubble-system' : m.sender === 'user' ? 'lc-bubble lc-bubble-user' : 'lc-bubble lc-bubble-admin';
+          const imgHtml = m.imageUrl
+            ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat screenshot" class="lc-msg-img" data-lightbox-url="${escapeHtml(m.imageUrl)}" />`
+            : '';
+          if (isSys) {
+            return `<div class="${cls}">${escapeHtml(m.text)}<div style="font-size:10px;opacity:0.75;margin-top:2px;">${escapeHtml(m.createdAt)}</div></div>`;
+          }
+          return `
+            <div class="${cls}">
+              <div class="msg-meta">${escapeHtml(m.senderName || m.sender)} &bull; ${escapeHtml(m.createdAt)}</div>
+              ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
+              ${imgHtml}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderLiveChatModalsAndBanners() {
+      const inlineEl = document.getElementById('liveChatInlineAlert');
+      const modalRoot = document.getElementById('lcModalRoot');
+      const invite = liveChatState.pendingInvite;
+      const waiting = liveChatState.waitingSession;
+
+      // Top inline alert if user receives an Admin invite while still on Ticket tabs
+      if (invite && lcActiveTab !== 'livechat') {
+        const sec = computeRemainingSec(invite);
+        inlineEl.className = 'lc-banner lc-banner-warn';
+        inlineEl.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:14px;color:#9a3412;">Live Chat Invite from ${escapeHtml(invite.executiveName)}</strong>
+            <span class="lc-timer-badge" data-lc-invite-timer>${formatMmSs(sec)}</span>
+          </div>
+          <div style="font-size:12.5px;color:#7c2d12;margin-bottom:10px;">
+            Topic: <strong>${escapeHtml(invite.subject)}</strong>. Accept within 5 minutes to connect immediately.
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="lcBannerAcceptBtn">Accept &amp; Chat Now</button>
+            <button type="button" class="btn btn-outline btn-sm" id="lcBannerDeclineBtn">Decline</button>
+          </div>
+        `;
+        document.getElementById('lcBannerAcceptBtn').addEventListener('click', () => acceptLiveChatInvite(invite.id));
+        document.getElementById('lcBannerDeclineBtn').addEventListener('click', () => declineOrCancelLiveChat(invite.id));
+      } else {
+        inlineEl.className = 'hidden';
+        inlineEl.innerHTML = '';
+      }
+
+      // Modal for "Assigning Customer Executive..." (when waiting) OR urgent 5-min Admin invite popup on LiveChat tab
+      if (waiting && !lcDismissedWaitModal) {
+        modalRoot.innerHTML = `
+          <div class="lc-modal-backdrop" role="dialog" aria-modal="true">
+            <div class="lc-modal-card">
+              <div class="lc-spinner"></div>
+              <h3 style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:6px;">Assigning Customer Executive...</h3>
+              <p style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:12px;">
+                Please hold on while a Customer Support Executive accepts your live chat request for <strong>${escapeHtml(waiting.subject)}</strong>.
+              </p>
+              <div style="margin-bottom:14px;">
+                <span class="lc-timer-badge" style="background:#059669;" data-lc-wait-elapsed>Waiting 00:00</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-outline" id="lcMinimizeWaitBtn" style="flex:1;height:40px;">Keep Waiting</button>
+                <button type="button" class="btn btn-outline" id="lcCancelWaitModalBtn" style="flex:1;height:40px;color:#b91c1c;border-color:#fecaca;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('lcMinimizeWaitBtn').addEventListener('click', () => {
+          lcDismissedWaitModal = true;
+          renderLiveChatModalsAndBanners();
+        });
+        document.getElementById('lcCancelWaitModalBtn').addEventListener('click', () => declineOrCancelLiveChat(waiting.id));
+        tickLiveChatCountdowns();
+        return;
+      }
+
+      if (invite && lcActiveTab === 'livechat') {
+        const sec = computeRemainingSec(invite);
+        modalRoot.innerHTML = `
+          <div class="lc-modal-backdrop" role="dialog" aria-modal="true">
+            <div class="lc-modal-card">
+              <div style="width:48px;height:48px;margin:0 auto 10px;border-radius:999px;background:#fff7ed;border:2px solid #fb923c;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#ea580c;">!</div>
+              <h3 style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:6px;">Live Chat Request from Support</h3>
+              <p style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:10px;">
+                <strong>${escapeHtml(invite.executiveName)}</strong> invited you to a live chat regarding <strong>${escapeHtml(invite.subject)}</strong>.
+              </p>
+              <div style="margin-bottom:14px;">
+                <span class="lc-timer-badge" data-lc-invite-timer>${formatMmSs(sec)}</span>
+                <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Accept within 5 minutes to join</div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-primary" id="lcModalAcceptBtn" style="flex:1;height:42px;">Accept &amp; Join</button>
+                <button type="button" class="btn btn-outline" id="lcModalDeclineBtn" style="flex:1;height:42px;">Decline</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('lcModalAcceptBtn').addEventListener('click', () => acceptLiveChatInvite(invite.id));
+        document.getElementById('lcModalDeclineBtn').addEventListener('click', () => declineOrCancelLiveChat(invite.id));
+        tickLiveChatCountdowns();
+        return;
+      }
+
+      modalRoot.innerHTML = '';
+    }
+
+    function renderLiveChatPanel(forceRebuild) {
+      const container = document.getElementById('liveChatContent');
+      const { authenticated, allowed, pendingInvite, waitingSession, activeSession, sessions } = liveChatState;
+
+      if (!authenticated) {
+        container.innerHTML = `
+          <div class="card">
+            <h2>Live Chat</h2>
+            <div class="empty-box">Please log in on the All Win app first to use Customer Live Chat.</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeSession) {
+        const msgCount = (activeSession.messages || []).length;
+        const alreadyMounted =
+          !forceRebuild &&
+          document.getElementById('lcThread') &&
+          lcLastActiveId === activeSession.id;
+
+        if (alreadyMounted) {
+          if (msgCount !== lcLastMessageCount) {
+            const thread = document.getElementById('lcThread');
+            const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
+            thread.innerHTML = renderMessagesHtml(activeSession.messages);
+            if (nearBottom) thread.scrollTop = thread.scrollHeight;
+            lcLastMessageCount = msgCount;
+          }
+          return;
+        }
+
+        lcLastActiveId = activeSession.id;
+        lcLastMessageCount = msgCount;
+        container.innerHTML = `
+          <div class="card">
+            <div class="lc-room-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="tab-dot"></span>
+                  <strong style="font-size:15px;color:#0f172a;">${escapeHtml(activeSession.executiveName || 'Customer Executive')}</strong>
+                </div>
+                <div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(activeSession.id)} &bull; ${escapeHtml(activeSession.subject)}</div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="lcEndChatBtn" style="color:#b91c1c;border-color:#fecaca;">End Chat</button>
+            </div>
+            <div class="lc-thread" id="lcThread">${renderMessagesHtml(activeSession.messages)}</div>
+            <div id="lcDraftPreviewSlot"></div>
+            <form class="lc-composer" id="lcSendForm">
+              <input type="file" id="lcPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              <button type="button" class="lc-icon-btn" id="lcPickPhotoBtn" title="Attach screenshot or photo">&#128247; Photo</button>
+              <input type="text" id="lcMsgInput" maxlength="2000" placeholder="Type message or paste screenshot..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm" id="lcSendMsgBtn">Send</button>
+            </form>
+          </div>
+        `;
+        const thread = document.getElementById('lcThread');
+        thread.scrollTop = thread.scrollHeight;
+        thread.addEventListener('click', (e) => {
+          const img = e.target.closest('[data-lightbox-url]');
+          if (img) openImageLightbox(img.dataset.lightboxUrl);
+        });
+
+        const renderDraftPreview = () => {
+          const slot = document.getElementById('lcDraftPreviewSlot');
+          if (!slot) return;
+          if (!lcDraftImageDataUrl) {
+            slot.innerHTML = '';
+            return;
+          }
+          slot.innerHTML = `
+            <div class="lc-preview-bar">
+              <img src="${escapeHtml(lcDraftImageDataUrl)}" alt="Preview" />
+              <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Screenshot ready (${escapeHtml(lcDraftImageLabel)})</div>
+              <button type="button" class="btn btn-outline btn-sm" id="lcClearPhotoBtn" style="height:28px;padding:0 10px;font-size:12px;">Remove</button>
+            </div>
+          `;
+          document.getElementById('lcClearPhotoBtn').addEventListener('click', () => {
+            lcDraftImageDataUrl = '';
+            lcDraftImageLabel = '';
+            document.getElementById('lcPhotoInput').value = '';
+            renderDraftPreview();
+          });
+        };
+        renderDraftPreview();
+
+        document.getElementById('lcEndChatBtn').addEventListener('click', () => endActiveLiveChat(activeSession.id));
+        document.getElementById('lcPickPhotoBtn').addEventListener('click', () => {
+          document.getElementById('lcPhotoInput').click();
+        });
+        const handleSelectedImage = async (file) => {
+          try {
+            const compressed = await compressImageFile(file);
+            lcDraftImageDataUrl = compressed.dataUrl;
+            lcDraftImageLabel = compressed.sizeKb + ' KB';
+            renderDraftPreview();
+          } catch (err) {
+            showAlert(err.message, true);
+          }
+        };
+        document.getElementById('lcPhotoInput').addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (f) handleSelectedImage(f);
+        });
+        document.getElementById('lcMsgInput').addEventListener('paste', (e) => {
+          const items = (e.clipboardData && e.clipboardData.items) || [];
+          for (let i = 0; i < items.length; i++) {
+            if (items[i].type && items[i].type.startsWith('image/')) {
+              const f = items[i].getAsFile();
+              if (f) {
+                e.preventDefault();
+                handleSelectedImage(f);
+                return;
+              }
+            }
+          }
+        });
+        document.getElementById('lcSendForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const input = document.getElementById('lcMsgInput');
+          const text = input.value.trim();
+          const imgData = lcDraftImageDataUrl;
+          if (!text && !imgData) return;
+          const sendBtn = document.getElementById('lcSendMsgBtn');
+          sendBtn.disabled = true;
+          try {
+            const res = await fetch('/api/live-chat/' + encodeURIComponent(activeSession.id) + '/message', {
+              method: 'POST',
+              headers: authHeaders(),
+              body: JSON.stringify({ text, imageDataUrl: imgData }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Could not send message.');
+            input.value = '';
+            lcDraftImageDataUrl = '';
+            lcDraftImageLabel = '';
+            document.getElementById('lcPhotoInput').value = '';
+            renderDraftPreview();
+            liveChatState.activeSession = data.session;
+            const thr = document.getElementById('lcThread');
+            thr.innerHTML = renderMessagesHtml(data.session.messages);
+            thr.scrollTop = thr.scrollHeight;
+            lcLastMessageCount = (data.session.messages || []).length;
+          } catch (err) {
+            showAlert(err.message, true);
+          } finally {
+            sendBtn.disabled = false;
+          }
+        });
+        return;
+      }
+
+      lcLastActiveId = '';
+      let html = '';
+
+      if (waitingSession) {
+        html += `
+          <div class="card" style="text-align:center;">
+            <div class="lc-spinner"></div>
+            <h2 style="margin-bottom:6px;">Assigning Customer Executive...</h2>
+            <p style="font-size:13px;color:#475569;margin-bottom:12px;">
+              Waiting for support executive acceptance for <strong>${escapeHtml(waitingSession.subject)}</strong>.
+            </p>
+            <div style="margin-bottom:12px;"><span class="lc-timer-badge" style="background:#059669;" data-lc-wait-elapsed>Waiting 00:00</span></div>
+            <div style="display:flex;gap:8px;justify-content:center;">
+              <button type="button" class="btn btn-primary btn-sm" id="lcShowWaitPopupBtn">Open Popup</button>
+              <button type="button" class="btn btn-outline btn-sm" id="lcCancelWaitBtn" style="color:#b91c1c;border-color:#fecaca;">Cancel Request</button>
+            </div>
+          </div>
+        `;
+      } else if (pendingInvite) {
+        const sec = computeRemainingSec(pendingInvite);
+        html += `
+          <div class="lc-banner lc-banner-warn">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong>Live Chat Invitation Ready</strong>
+              <span class="lc-timer-badge" data-lc-invite-timer>${formatMmSs(sec)}</span>
+            </div>
+            <p style="font-size:13px;color:#7c2d12;margin-bottom:10px;">
+              <strong>${escapeHtml(pendingInvite.executiveName)}</strong> is ready to assist with <strong>${escapeHtml(pendingInvite.subject)}</strong>.
+            </p>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="lcCardAcceptBtn">Accept &amp; Join</button>
+              <button type="button" class="btn btn-outline btn-sm" id="lcCardDeclineBtn">Decline</button>
+            </div>
+          </div>
+        `;
+      } else if (allowed) {
+        html += `
+          <div class="card">
+            <h2>Start Live Chat with Support Executive</h2>
+            <p style="font-size:12.5px;color:#475569;margin-bottom:12px;">
+              Live Chat is enabled for your account. Start a request below — you will receive a popup while we assign an executive. Once accepted, you can share text messages and screenshots.
+            </p>
+            <form id="lcStartForm">
+              <div class="field">
+                <label for="lcReqSubject">Topic / Issue</label>
+                <input id="lcReqSubject" type="text" maxlength="140" placeholder="e.g. Withdrawal lock verification / Deposit UTR" />
+              </div>
+              <div class="field">
+                <label for="lcReqMsg">Brief Message (Optional)</label>
+                <textarea id="lcReqMsg" style="min-height:74px;" maxlength="1000" placeholder="Tell the executive what help you need..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" id="lcStartBtn">Start Live Chat</button>
+            </form>
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="card">
+            <h2>Live Chat</h2>
+            <div class="empty-box">Live Chat unlocks once an administrator allows Live Chat for your account or invites you directly.</div>
+          </div>
+        `;
+      }
+
+      const past = (sessions || []).filter((s) => s.status !== 'active' && s.status !== 'pending_admin' && s.status !== 'pending_user');
+      if (past.length > 0) {
+        html += `<div class="card"><h2>Previous Live Chats</h2>`;
+        html += past
+          .map((s) => `
+            <div class="ticket-item" style="margin-bottom:10px;">
+              <div class="ticket-head">
+                <span class="ticket-id">${escapeHtml(s.id)}</span>
+                <span class="status-pill st-closed">${escapeHtml(s.status)}</span>
+              </div>
+              <div class="ticket-subject">${escapeHtml(s.subject)}</div>
+              <div class="ticket-meta">Updated ${escapeHtml(s.updatedAt)} &bull; Executive: ${escapeHtml(s.executiveName || 'Support')}</div>
+              <div class="thread">${renderMessagesHtml(s.messages)}</div>
+            </div>
+          `)
+          .join('');
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+      container.querySelectorAll('[data-lightbox-url]').forEach((img) => {
+        img.addEventListener('click', () => openImageLightbox(img.dataset.lightboxUrl));
+      });
+      const showPopBtn = document.getElementById('lcShowWaitPopupBtn');
+      if (showPopBtn) {
+        showPopBtn.addEventListener('click', () => {
+          lcDismissedWaitModal = false;
+          renderLiveChatModalsAndBanners();
+        });
+      }
+      const cancelWaitBtn = document.getElementById('lcCancelWaitBtn');
+      if (cancelWaitBtn && waitingSession) {
+        cancelWaitBtn.addEventListener('click', () => declineOrCancelLiveChat(waitingSession.id));
+      }
+      const accBtn = document.getElementById('lcCardAcceptBtn');
+      if (accBtn && pendingInvite) accBtn.addEventListener('click', () => acceptLiveChatInvite(pendingInvite.id));
+      const decBtn = document.getElementById('lcCardDeclineBtn');
+      if (decBtn && pendingInvite) decBtn.addEventListener('click', () => declineOrCancelLiveChat(pendingInvite.id));
+
+      const startForm = document.getElementById('lcStartForm');
+      if (startForm) {
+        startForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById('lcStartBtn');
+          btn.disabled = true;
+          await startUserLiveChatRequest(
+            document.getElementById('lcReqSubject').value.trim(),
+            document.getElementById('lcReqMsg').value.trim()
+          );
+          btn.disabled = false;
+        });
+      }
+      tickLiveChatCountdowns();
+    }
+
+    async function loadLiveChatStatus(opts = {}) {
+      try {
+        const qs = opts.markRead ? '?markRead=1' : '';
+        const res = await fetch('/api/live-chat/status' + qs, {
+          headers: authHeaders(),
+          cache: 'no-store',
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) return;
+
+        const prevStatusHadWait = Boolean(liveChatState.waitingSession);
+        const nowActive = Boolean(data.activeSession);
+        if (!data.waitingSession) lcDismissedWaitModal = false;
+        liveChatState = data;
+
+        const hasAccessOrHistory = Boolean(
+          data.allowed ||
+          data.pendingInvite ||
+          data.waitingSession ||
+          data.activeSession ||
+          (data.sessions && data.sessions.length > 0) ||
+          urlParams.get('tab') === 'livechat'
+        );
+        const tabBtn = document.getElementById('tabLiveChat');
+        tabBtn.classList.toggle('hidden', !hasAccessOrHistory);
+        const hasUnreadOrLive = Boolean(data.pendingInvite || data.waitingSession || data.activeSession);
+        document.getElementById('liveChatTabDot').classList.toggle('hidden', !hasUnreadOrLive);
+
+        // If user was waiting on Assigning Executive modal and admin just accepted, jump straight into chat!
+        if (prevStatusHadWait && nowActive && lcActiveTab !== 'livechat') {
+          lcDismissedWaitModal = false;
+          switchTab('livechat');
+          return;
+        }
+
+        renderLiveChatModalsAndBanners();
+        if (lcActiveTab === 'livechat' || opts.renderForce) {
+          const stateKey = [
+            data.allowed ? '1' : '0',
+            data.pendingInvite ? data.pendingInvite.id : '',
+            data.waitingSession ? data.waitingSession.id : '',
+            data.activeSession ? data.activeSession.id : '',
+            (data.sessions || []).length,
+          ].join('|');
+          const rebuild = Boolean(opts.renderForce) || stateKey !== containerLastKey;
+          containerLastKey = stateKey;
+          renderLiveChatPanel(rebuild);
+        }
+      } catch (_err) {
+        // ignore transient poll errors
+      }
+    }
   </script>
 </body>
 </html>

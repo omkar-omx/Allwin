@@ -6,6 +6,8 @@ import {
   aviatorState,
   bankCards,
   giftCodes as giftCodesTable,
+  liveChatImages as liveChatImagesTable,
+  liveChatSessions as liveChatSessionsTable,
   lotteryBets,
   redeemedGifts,
   siteSettingsTable,
@@ -21,6 +23,7 @@ import type {
   AviatorPersistedState,
   BankCardRecord,
   GiftCodeRecord,
+  LiveChatSessionRecord,
   SiteSettings,
   SupportTicketRecord,
   TransactionRecord,
@@ -32,6 +35,7 @@ export interface StoreSnapshot {
   nextTxSeq: number;
   nextBankId: number;
   nextTicketSeq: number;
+  nextLiveChatSeq: number;
   users: UserAccount[];
   bets: Array<[number, BetRecord[]]>;
   bankCards: Array<[number, BankCardRecord[]]>;
@@ -40,6 +44,7 @@ export interface StoreSnapshot {
   transactions: TransactionRecord[];
   giftCodes: GiftCodeRecord[];
   supportTickets: SupportTicketRecord[];
+  liveChatSessions: LiveChatSessionRecord[];
   siteSettings: SiteSettings;
   depositQrBase64: string;
   vipRewardTiers: VipRewardTier[];
@@ -89,6 +94,7 @@ async function performSqlHydration(): Promise<void> {
       settingsRows,
       overrideRows,
       aviatorRows,
+      liveChatRows,
     ] = await Promise.all([
       db.select().from(appSequences),
       db.select().from(usersTable),
@@ -127,10 +133,12 @@ async function performSqlHydration(): Promise<void> {
           depositQrUpdatedAt: siteSettingsTable.depositQrUpdatedAt,
           welcomeBonusAmount: siteSettingsTable.welcomeBonusAmount,
           welcomeBonusRequiresDeposit: siteSettingsTable.welcomeBonusRequiresDeposit,
+          liveChatEnabled: siteSettingsTable.liveChatEnabled,
         })
         .from(siteSettingsTable),
       db.select().from(wingoOverridesTable),
       db.select().from(aviatorState),
+      db.select().from(liveChatSessionsTable),
     ]);
 
     if (userRows.length === 0) {
@@ -158,6 +166,7 @@ async function performSqlHydration(): Promise<void> {
       status: row.status === 0 ? 0 : 1,
       withdrawLocked: Boolean(row.withdrawLocked),
       withdrawLockReason: row.withdrawLockReason || '',
+      liveChatAllowed: Boolean(row.liveChatAllowed),
       createdate: row.createdate || '',
       lastLogin: row.lastLogin || '',
       token: row.token || '',
@@ -237,6 +246,25 @@ async function performSqlHydration(): Promise<void> {
       updatedAt: t.updatedAt,
     }));
 
+    const hydratedLiveChats: LiveChatSessionRecord[] = liveChatRows.map((c) => ({
+      id: c.id,
+      userId: Number(c.userId),
+      mobile: c.mobile,
+      nickName: c.nickName,
+      initiatedBy: c.initiatedBy === 'admin' ? 'admin' : 'user',
+      status: c.status as LiveChatSessionRecord['status'],
+      executiveName: c.executiveName || '',
+      subject: c.subject || '',
+      expiresAtMs: Number(c.expiresAtMs || 0),
+      acceptedAt: c.acceptedAt || '',
+      endedAt: c.endedAt || '',
+      unreadByAdmin: Boolean(c.unreadByAdmin),
+      unreadByUser: Boolean(c.unreadByUser),
+      messages: Array.isArray(c.messages) ? c.messages : [],
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    }));
+
     const hydratedVip: VipRewardTier[] = vipRows
       .map((v) => ({
         level: v.level,
@@ -278,6 +306,7 @@ async function performSqlHydration(): Promise<void> {
           depositQrUpdatedAt: sRow.depositQrUpdatedAt,
           welcomeBonusAmount: Number(sRow.welcomeBonusAmount),
           welcomeBonusRequiresDeposit: Boolean(sRow.welcomeBonusRequiresDeposit),
+          liveChatEnabled: Boolean(sRow.liveChatEnabled),
         }
       : undefined;
 
@@ -291,6 +320,7 @@ async function performSqlHydration(): Promise<void> {
       nextTxSeq: Math.max(seq?.nextTxSeq ?? 1005, hydratedTransactions.length + 1001),
       nextBankId: Math.max(seq?.nextBankId ?? 2002, maxBankId + 1),
       nextTicketSeq: Math.max(seq?.nextTicketSeq ?? 1002, hydratedTickets.length + 1001),
+      nextLiveChatSeq: Math.max(seq?.nextLiveChatSeq ?? 1001, hydratedLiveChats.length + 1001),
       users: hydratedUsers,
       bankCards: Array.from(bankMap.entries()),
       transactions: hydratedTransactions,
@@ -298,6 +328,7 @@ async function performSqlHydration(): Promise<void> {
       giftCodes: hydratedGifts,
       redeemedGifts: Array.from(redeemedMap.entries()),
       supportTickets: hydratedTickets,
+      liveChatSessions: hydratedLiveChats,
       vipRewardTiers: hydratedVip.length > 0 ? hydratedVip : undefined,
       siteSettings: hydratedSettings as SiteSettings | undefined,
       wingoOverrides: overrideRows.map((o) => [o.overrideKey, o.resultNumber]),
@@ -382,6 +413,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           nextTxSeq: snap.nextTxSeq,
           nextBankId: snap.nextBankId,
           nextTicketSeq: snap.nextTicketSeq,
+          nextLiveChatSeq: snap.nextLiveChatSeq,
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -391,6 +423,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
             nextTxSeq: sql`excluded.next_tx_seq`,
             nextBankId: sql`excluded.next_bank_id`,
             nextTicketSeq: sql`excluded.next_ticket_seq`,
+            nextLiveChatSeq: sql`excluded.next_live_chat_seq`,
             updatedAt: new Date(),
           },
         });
@@ -422,6 +455,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
         depositQrUpdatedAt: sql`excluded.deposit_qr_updated_at`,
         welcomeBonusAmount: sql`excluded.welcome_bonus_amount`,
         welcomeBonusRequiresDeposit: sql`excluded.welcome_bonus_requires_deposit`,
+        liveChatEnabled: sql`excluded.live_chat_enabled`,
         updatedAt: new Date(),
       };
       if (snap.depositQrBase64 || !snap.siteSettings.depositQrHasCustom) {
@@ -458,6 +492,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           depositQrBase64: snap.depositQrBase64 || '',
           welcomeBonusAmount: snap.siteSettings.welcomeBonusAmount,
           welcomeBonusRequiresDeposit: snap.siteSettings.welcomeBonusRequiresDeposit,
+          liveChatEnabled: Boolean(snap.siteSettings.liveChatEnabled),
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -488,6 +523,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
               status: u.status,
               withdrawLocked: Boolean(u.withdrawLocked),
               withdrawLockReason: String(u.withdrawLockReason || ''),
+              liveChatAllowed: Boolean(u.liveChatAllowed),
               createdate: u.createdate,
               lastLogin: u.lastLogin,
               token: u.token,
@@ -511,6 +547,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
               status: sql`excluded.status`,
               withdrawLocked: sql`excluded.withdraw_locked`,
               withdrawLockReason: sql`excluded.withdraw_lock_reason`,
+              liveChatAllowed: sql`excluded.live_chat_allowed`,
               lastLogin: sql`excluded.last_login`,
               token: sql`excluded.token`,
               updatedAt: new Date(),
@@ -687,6 +724,47 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           });
       }
 
+      // 8b. Live Chat Sessions
+      if (snap.liveChatSessions.length > 0) {
+        await tx
+          .insert(liveChatSessionsTable)
+          .values(
+            snap.liveChatSessions.map((c) => ({
+              id: c.id,
+              userId: c.userId,
+              mobile: c.mobile,
+              nickName: c.nickName,
+              initiatedBy: c.initiatedBy,
+              status: c.status,
+              executiveName: c.executiveName,
+              subject: c.subject,
+              expiresAtMs: c.expiresAtMs,
+              acceptedAt: c.acceptedAt,
+              endedAt: c.endedAt,
+              unreadByAdmin: c.unreadByAdmin,
+              unreadByUser: c.unreadByUser,
+              messages: c.messages,
+              createdAt: c.createdAt,
+              updatedAt: c.updatedAt,
+            }))
+          )
+          .onConflictDoUpdate({
+            target: liveChatSessionsTable.id,
+            set: {
+              status: sql`excluded.status`,
+              executiveName: sql`excluded.executive_name`,
+              subject: sql`excluded.subject`,
+              expiresAtMs: sql`excluded.expires_at_ms`,
+              acceptedAt: sql`excluded.accepted_at`,
+              endedAt: sql`excluded.ended_at`,
+              unreadByAdmin: sql`excluded.unread_by_admin`,
+              unreadByUser: sql`excluded.unread_by_user`,
+              messages: sql`excluded.messages`,
+              updatedAt: sql`excluded.updated_at`,
+            },
+          });
+      }
+
       // 9. VIP Reward Tiers
       if (snap.vipRewardTiers.length > 0) {
         await tx
@@ -831,6 +909,89 @@ export function scheduleAviatorStateSync(): void {
     });
   if (process.env.VERCEL) {
     waitUntil(p);
+  }
+}
+
+export async function saveLiveChatSessionToSql(session: LiveChatSessionRecord): Promise<void> {
+  if (!isSqlConfigured()) return;
+  try {
+    await db
+      .insert(liveChatSessionsTable)
+      .values({
+        id: session.id,
+        userId: session.userId,
+        mobile: session.mobile,
+        nickName: session.nickName,
+        initiatedBy: session.initiatedBy,
+        status: session.status,
+        executiveName: session.executiveName,
+        subject: session.subject,
+        expiresAtMs: session.expiresAtMs,
+        acceptedAt: session.acceptedAt,
+        endedAt: session.endedAt,
+        unreadByAdmin: session.unreadByAdmin,
+        unreadByUser: session.unreadByUser,
+        messages: session.messages,
+        createdAt: session.createdAt,
+        updatedAt: session.updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: liveChatSessionsTable.id,
+        set: {
+          status: sql`excluded.status`,
+          executiveName: sql`excluded.executive_name`,
+          subject: sql`excluded.subject`,
+          expiresAtMs: sql`excluded.expires_at_ms`,
+          acceptedAt: sql`excluded.accepted_at`,
+          endedAt: sql`excluded.ended_at`,
+          unreadByAdmin: sql`excluded.unread_by_admin`,
+          unreadByUser: sql`excluded.unread_by_user`,
+          messages: sql`excluded.messages`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      });
+    lastHydratedAt = Date.now();
+  } catch (err) {
+    console.error('Failed to persist live chat session to Cloud SQL:', err);
+  }
+}
+
+export async function saveLiveChatImageToSql(img: {
+  id: string;
+  sessionId: string;
+  mime: string;
+  dataBase64: string;
+  createdAt: string;
+}): Promise<void> {
+  if (!isSqlConfigured()) return;
+  try {
+    await db
+      .insert(liveChatImagesTable)
+      .values(img)
+      .onConflictDoNothing();
+  } catch (err) {
+    console.error('Failed to save live chat image to Cloud SQL:', err);
+  }
+}
+
+export async function loadLiveChatImageFromSql(imageId: string): Promise<{
+  id: string;
+  sessionId: string;
+  mime: string;
+  dataBase64: string;
+  createdAt: string;
+} | null> {
+  if (!isSqlConfigured()) return null;
+  try {
+    const rows = await db
+      .select()
+      .from(liveChatImagesTable)
+      .where(sql`${liveChatImagesTable.id} = ${imageId}`)
+      .limit(1);
+    return rows[0] || null;
+  } catch (err) {
+    console.error('Failed to load live chat image from Cloud SQL:', err);
+    return null;
   }
 }
 

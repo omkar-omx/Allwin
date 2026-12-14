@@ -955,6 +955,110 @@
       gap: 10px;
     }
 
+    .lc-session-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      background: #ffffff;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .lc-session-card:hover {
+      border-color: var(--primary);
+      background: #f8fbff;
+    }
+    .lc-session-card.selected {
+      border-color: var(--primary);
+      background: #eef6ff;
+      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.16);
+    }
+    .lc-session-card.waiting-highlight {
+      border-left: 4px solid #f59e0b;
+    }
+    .lc-admin-thread {
+      max-height: 360px;
+      min-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .lc-msg-bubble {
+      padding: 9px 12px;
+      border-radius: 10px;
+      max-width: 85%;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .lc-msg-bubble.user {
+      align-self: flex-start;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .lc-msg-bubble.admin {
+      align-self: flex-end;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #064e3b;
+    }
+    .lc-msg-bubble.system {
+      align-self: center;
+      max-width: 96%;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .lc-admin-img {
+      display: block;
+      max-width: 240px;
+      max-height: 200px;
+      border-radius: 8px;
+      margin-top: 6px;
+      cursor: zoom-in;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: #ffffff;
+    }
+    .lc-preview-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .lc-preview-chip img {
+      width: 42px;
+      height: 42px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+    .lc-toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
     @media (max-width: 900px) {
       .sidebar {
         position: fixed;
@@ -1025,6 +1129,7 @@
           <li><button type="button" class="nav-btn" data-section="finance"><span>Deposits &amp; Withdrawals</span><span id="pendingBadge" class="nav-badge hidden">0</span></button></li>
           <li><button type="button" class="nav-btn" data-section="depositqr"><span>Deposit QR</span></button></li>
           <li><button type="button" class="nav-btn" data-section="tickets"><span>Support Tickets</span><span id="ticketsBadge" class="nav-badge hidden">0</span></button></li>
+          <li><button type="button" class="nav-btn" data-section="livechat"><span>Live Chat</span><span id="liveChatBadge" class="nav-badge hidden">0</span></button></li>
           <li><button type="button" class="nav-btn" data-section="viprewards"><span>VIP Rewards &amp; Bonus</span></button></li>
           <li><button type="button" class="nav-btn" data-section="giftcodes"><span>Gift Codes</span></button></li>
           <li><button type="button" class="nav-btn" data-section="settings"><span>Site &amp; Password</span></button></li>
@@ -1615,6 +1720,72 @@
           </div>
         </section>
 
+        <!-- Section: Live Chat -->
+        <section id="sec-livechat" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Live Chat Access &amp; Direct Invite</h2>
+                <p style="font-size:12px;color:var(--muted);margin-top:2px;">Enable Live Chat globally or invite any user (customer must accept within 5 minutes). Users allowed to Live Chat can request an executive anytime.</p>
+              </div>
+              <div class="inline-actions">
+                <label class="lc-toggle-pill" for="lcGlobalEnableToggle">
+                  <input id="lcGlobalEnableToggle" type="checkbox" />
+                  <span>Allow Live Chat for All Users</span>
+                </label>
+                <span id="lcGlobalStatusTag" class="status-tag tag-closed">Per-User Approval Only</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <form id="lcQuickInviteForm" class="form-grid" novalidate>
+                <div class="field" style="margin:0;">
+                  <label for="lcInviteTargetInput">User ID or Mobile (+91)</label>
+                  <input id="lcInviteTargetInput" type="text" placeholder="e.g. 10002 or 9876543210" required />
+                </div>
+                <div class="field" style="margin:0;grid-column:span 2;">
+                  <label for="lcInviteSubjectInput">Topic / Reason (shown in 5-min popup)</label>
+                  <input id="lcInviteSubjectInput" type="text" maxlength="140" value="Account &amp; Withdrawal Verification Support" />
+                </div>
+                <div>
+                  <button type="submit" id="lcQuickInviteBtn" class="btn btn-primary btn-full">Send 5-Min Live Chat Invite</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="ticket-toolbar" style="margin-bottom:14px;">
+            <div class="tabs" style="margin:0;" role="tablist" aria-label="Live chat session filter">
+              <button type="button" class="tab-btn active" data-lcfilter="all">All (<span id="lcCountAll">0</span>)</button>
+              <button type="button" class="tab-btn" data-lcfilter="pending_admin">Waiting Admin (<span id="lcCountPendingAdmin">0</span>)</button>
+              <button type="button" class="tab-btn" data-lcfilter="active">Live Active (<span id="lcCountActive">0</span>)</button>
+              <button type="button" class="tab-btn" data-lcfilter="pending_user">5-Min Invited (<span id="lcCountPendingUser">0</span>)</button>
+            </div>
+            <button type="button" id="lcRefreshListBtn" class="btn btn-outline btn-sm">Refresh Sessions</button>
+          </div>
+
+          <div class="ticket-split">
+            <div class="card" style="margin:0;">
+              <div class="card-header">
+                <h2 class="card-title">Live Chat Queue</h2>
+                <span id="lcUnreadSummary" style="font-size:12px;font-weight:700;color:var(--danger);"></span>
+              </div>
+              <div class="card-body" style="padding:12px;">
+                <div id="lcSessionListCol" class="ticket-list"></div>
+              </div>
+            </div>
+
+            <div class="card" style="margin:0;">
+              <div class="card-header">
+                <h2 class="card-title" id="lcRoomHeading">Select a Live Chat Session</h2>
+                <span id="lcRoomStatusTag" class="status-tag hidden"></span>
+              </div>
+              <div class="card-body" id="lcRoomDetailCol">
+                <p style="font-size:13px;color:var(--muted);">Select a waiting request to accept &amp; start live chat, view an active chat room, or send a 5-minute invite above.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Section: VIP Rewards & Welcome Bonus -->
         <section id="sec-viprewards" class="hidden">
           <div class="card">
@@ -1829,6 +2000,8 @@
     </div>
   </div>
 
+  <div id="adminLightboxRoot" class="hidden" style="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;padding:18px;cursor:zoom-out;"></div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script>
@@ -1847,6 +2020,16 @@
       ticketFilter: 'all',
       ticketsCache: [],
       selectedTicketId: null,
+      liveChatFilter: 'all',
+      liveChatCache: [],
+      liveChatGlobalEnabled: false,
+      selectedLiveChatId: null,
+      lcPendingImageDataUrl: '',
+      lcPendingImageLabel: '',
+      lcRenderedRoomKey: '',
+      lcRenderedMsgCount: 0,
+      liveChatPollTimer: null,
+      liveChatClockTimer: null,
       pendingQrDataUrl: '',
       countdownTimer: null,
       aviatorTimer: null,
@@ -1860,6 +2043,7 @@
       finance: 'Deposits & Withdrawals',
       depositqr: 'Deposit QR Manager',
       tickets: 'Customer Support Tickets',
+      livechat: 'Customer Live Chat',
       viprewards: 'VIP Rewards & Welcome Bonus',
       giftcodes: 'Gift Codes',
       settings: 'Platform & Payment Settings',
@@ -1914,6 +2098,8 @@
       state.admin = null;
       clearInterval(state.countdownTimer);
       clearInterval(state.aviatorTimer);
+      clearInterval(state.liveChatPollTimer);
+      clearInterval(state.liveChatClockTimer);
       document.getElementById('adminShell').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
       const errEl = document.getElementById('loginError');
@@ -1935,6 +2121,7 @@
       switchSection(state.section);
       startCountdownLoop();
       startAviatorPollLoop();
+      startLiveChatLoops();
     }
 
     function switchSection(section) {
@@ -1966,6 +2153,7 @@
         else if (state.section === 'finance') await loadTransactions();
         else if (state.section === 'depositqr') await loadDepositQr();
         else if (state.section === 'tickets') await loadTickets();
+        else if (state.section === 'livechat') await loadLiveChatSessions();
         else if (state.section === 'viprewards') await loadVipRewards();
         else if (state.section === 'giftcodes') await loadGiftCodes();
         else if (state.section === 'settings') await loadSettings();
@@ -1988,6 +2176,13 @@
         tBadge.classList.toggle('hidden', ticketAlertCount === 0);
       }
 
+      const lcBadgeCount = Number(stats.liveChatUnreadCount || stats.liveChatPendingCount || 0);
+      const lcBadge = document.getElementById('liveChatBadge');
+      if (lcBadge) {
+        lcBadge.textContent = String(lcBadgeCount);
+        lcBadge.classList.toggle('hidden', lcBadgeCount === 0);
+      }
+
       const cards = [
         { label: 'Total Users', value: String(stats.totalUsers), sub: `${stats.todayUsers} joined today`, blue: true },
         { label: 'Total User Balance', value: formatRs(stats.totalUserBalance), sub: 'Live across all accounts', blue: true },
@@ -1995,7 +2190,7 @@
         { label: 'Withdrawal Paid', value: formatRs(stats.totalWithdrawal), sub: `Pending: ${formatRs(stats.pendingWithdrawal)}`, blue: true },
         { label: "Today's Total Bet", value: formatRs(stats.totalBet), sub: `${stats.activeBetsCount} active round bets`, blue: false },
         { label: "Today's Total Win", value: formatRs(stats.totalWin), sub: 'Settled player payouts', blue: false },
-        { label: 'Support Tickets', value: String(stats.openTicketsCount || 0), sub: `${stats.unreadTicketsCount || 0} unread · QR ${stats.hasCustomQr ? 'Custom' : 'Default'}`, blue: false },
+        { label: 'Support & Live Chat', value: `${stats.openTicketsCount || 0} / ${stats.liveChatActiveCount || 0}`, sub: `${stats.liveChatPendingCount || 0} waiting live chat · ${stats.unreadTicketsCount || 0} unread tickets`, blue: false },
         { label: 'Pending Approvals', value: String(totalPending), sub: `${stats.pendingRechargeCount} deposits · ${stats.pendingWithdrawalCount} withdrawals`, blue: false },
       ];
 
@@ -2440,6 +2635,11 @@
                   ? `<div style="margin-top:4px;"><span class="status-tag tag-pending" title="${escapeHtml(u.withdrawLockReason || '')}" style="font-size:11px;">Withdraw Locked</span></div>`
                   : ''
               }
+              ${
+                u.liveChatEffectiveAllowed
+                  ? `<div style="margin-top:4px;"><span class="status-tag tag-active" style="font-size:11px;">${u.liveChatAllowed ? 'Live Chat Allowed' : 'Live Chat Global'}</span></div>`
+                  : ''
+              }
             </td>
             <td>
               <div class="inline-actions">
@@ -2449,6 +2649,10 @@
                 <button type="button" class="btn ${u.withdrawLocked ? 'btn-primary' : 'btn-outline'} btn-sm" data-wlock-user="${u.id}" data-wlock-locked="${u.withdrawLocked ? '1' : '0'}" data-wlock-reason="${escapeHtml(u.withdrawLockReason || '')}">
                   ${u.withdrawLocked ? 'Unlock WDR' : 'Lock WDR'}
                 </button>
+                <button type="button" class="btn ${u.liveChatAllowed ? 'btn-primary' : 'btn-outline'} btn-sm" data-lc-allow-user="${u.id}" data-lc-allowed="${u.liveChatAllowed ? '1' : '0'}">
+                  ${u.liveChatAllowed ? 'Live Chat ON' : 'Allow Live Chat'}
+                </button>
+                <button type="button" class="btn btn-success btn-sm" data-lc-invite-user="${u.id}">Invite Chat</button>
                 <button type="button" class="btn ${u.status === 1 ? 'btn-danger' : 'btn-primary'} btn-sm" data-toggle-user="${u.id}" data-next-status="${u.status === 1 ? 0 : 1}">
                   ${u.status === 1 ? 'Ban' : 'Unban'}
                 </button>
@@ -2646,6 +2850,12 @@
           ${
             ticket.userId && ticket.userWithdrawLocked
               ? `<button type="button" class="btn btn-primary btn-sm" data-ticket-unlock-user="${ticket.userId}">Unlock User Withdrawal</button>`
+              : ''
+          }
+          ${
+            ticket.userId
+              ? `<button type="button" class="btn ${ticket.userLiveChatAllowed ? 'btn-primary' : 'btn-outline'} btn-sm" data-ticket-lc-allow="${ticket.userId}" data-ticket-lc-allowed="${ticket.userLiveChatAllowed ? '1' : '0'}">${ticket.userLiveChatAllowed ? 'Live Chat Allowed' : 'Allow Live Chat'}</button>
+                 <button type="button" class="btn btn-success btn-sm" data-ticket-lc-invite="${ticket.userId}" data-ticket-lc-subject="${escapeHtml(ticket.subject)}">Invite Live Chat</button>`
               : ''
           }
         </div>
@@ -3148,6 +3358,28 @@
         }
         return;
       }
+      const lcAllowBtn = e.target.closest('[data-lc-allow-user]');
+      if (lcAllowBtn) {
+        const uid = Number(lcAllowBtn.dataset.lcAllowUser);
+        const nextAllowed = lcAllowBtn.dataset.lcAllowed !== '1';
+        try {
+          await api(`/users/${uid}/live-chat-allow`, {
+            method: 'POST',
+            body: JSON.stringify({ allowed: nextAllowed }),
+          });
+          showToast(nextAllowed ? `Live Chat allowed for user #${uid}` : `Live Chat disabled for user #${uid}`);
+          await loadUsers();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const lcInviteBtn = e.target.closest('[data-lc-invite-user]');
+      if (lcInviteBtn) {
+        const uid = Number(lcInviteBtn.dataset.lcInviteUser);
+        await inviteUserToLiveChat({ userId: uid, subject: 'Account & Withdrawal Verification Support' });
+        return;
+      }
       const statusBtn = e.target.closest('[data-toggle-user]');
       if (statusBtn) {
         const uid = Number(statusBtn.dataset.toggleUser);
@@ -3407,6 +3639,29 @@
         }
         return;
       }
+      const tLcAllowBtn = e.target.closest('[data-ticket-lc-allow]');
+      if (tLcAllowBtn) {
+        const uid = Number(tLcAllowBtn.dataset.ticketLcAllow);
+        const nextAllowed = tLcAllowBtn.dataset.ticketLcAllowed !== '1';
+        try {
+          await api(`/users/${uid}/live-chat-allow`, {
+            method: 'POST',
+            body: JSON.stringify({ allowed: nextAllowed }),
+          });
+          showToast(nextAllowed ? `Live Chat enabled for user #${uid}` : `Live Chat disabled for user #${uid}`);
+          await loadTickets();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const tLcInviteBtn = e.target.closest('[data-ticket-lc-invite]');
+      if (tLcInviteBtn) {
+        const uid = Number(tLcInviteBtn.dataset.ticketLcInvite);
+        const subj = tLcInviteBtn.dataset.ticketLcSubject || 'Ticket Live Support';
+        await inviteUserToLiveChat({ userId: uid, subject: subj });
+        return;
+      }
       const btn = e.target.closest('[data-ticket-status]');
       if (!btn || !state.selectedTicketId) return;
       const status = btn.dataset.ticketStatus;
@@ -3573,6 +3828,540 @@
         showLogin(params.get('err') ? 'Invalid username or password.' : '');
       }
     })();
+
+    // Live Chat Admin Management
+    function formatAdminMmSs(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function openAdminLightbox(url) {
+      const root = document.getElementById('adminLightboxRoot');
+      if (!url || !root) return;
+      root.innerHTML = `<img src="${escapeHtml(url)}" alt="Live chat screenshot" style="max-width:94vw;max-height:90vh;border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,0.5);" />`;
+      root.classList.remove('hidden');
+    }
+
+    document.getElementById('adminLightboxRoot').addEventListener('click', () => {
+      const root = document.getElementById('adminLightboxRoot');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    });
+
+    function compressAdminChatImage(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
+          reject(new Error('Please select a PNG, JPG, or WEBP image.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image file.'));
+        reader.onload = () => {
+          const rawUrl = String(reader.result || '');
+          const img = new Image();
+          img.onerror = () => reject(new Error('Unsupported or corrupted image.'));
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.naturalWidth || img.width || 800;
+            let h = img.naturalHeight || img.height || 800;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            } else if (file.size <= 900 * 1024 && (file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/webp')) {
+              resolve({ dataUrl: rawUrl, sizeKb: Math.max(1, Math.round(file.size / 1024)) });
+              return;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve({ dataUrl: rawUrl, sizeKb: Math.max(1, Math.round(file.size / 1024)) });
+              return;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            let out = canvas.toDataURL('image/jpeg', 0.84);
+            if (out.length > 2600000) out = canvas.toDataURL('image/jpeg', 0.68);
+            resolve({ dataUrl: out, sizeKb: Math.max(1, Math.round((out.length * 0.75) / 1024)) });
+          };
+          img.src = rawUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function lcStatusLabel(status) {
+      if (status === 'pending_admin') return 'WAITING ADMIN';
+      if (status === 'pending_user') return '5-MIN INVITED';
+      if (status === 'active') return 'LIVE ACTIVE';
+      if (status === 'expired') return 'EXPIRED';
+      if (status === 'rejected') return 'DECLINED';
+      return 'CLOSED';
+    }
+
+    function lcStatusTagClass(status) {
+      if (status === 'active') return 'tag-active';
+      if (status === 'pending_admin' || status === 'pending_user') return 'tag-pending';
+      if (status === 'rejected' || status === 'expired') return 'tag-banned';
+      return 'tag-closed';
+    }
+
+    function tickAdminLiveChatCountdowns() {
+      document.querySelectorAll('[data-lc-admin-expires]').forEach((el) => {
+        const expMs = Number(el.dataset.lcAdminExpires || 0);
+        const rem = expMs ? Math.max(0, Math.ceil((expMs - Date.now()) / 1000)) : 0;
+        el.textContent = formatAdminMmSs(rem);
+      });
+    }
+
+    function startLiveChatLoops() {
+      clearInterval(state.liveChatPollTimer);
+      clearInterval(state.liveChatClockTimer);
+      loadLiveChatSessions({ badgeOnly: state.section !== 'livechat' }).catch(() => {});
+      state.liveChatPollTimer = setInterval(() => {
+        if (!state.admin) return;
+        loadLiveChatSessions({ badgeOnly: state.section !== 'livechat' }).catch(() => {});
+      }, 3000);
+      state.liveChatClockTimer = setInterval(tickAdminLiveChatCountdowns, 1000);
+    }
+
+    async function inviteUserToLiveChat({ userId, mobile, subject }) {
+      try {
+        const res = await api('/live-chat/invite', {
+          method: 'POST',
+          body: JSON.stringify({ userId, mobile, subject }),
+        });
+        state.selectedLiveChatId = res.session.id;
+        state.liveChatFilter = 'all';
+        document.querySelectorAll('[data-lcfilter]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.lcfilter === 'all');
+        });
+        if (state.section !== 'livechat') {
+          switchSection('livechat');
+        } else {
+          await loadLiveChatSessions();
+        }
+        showToast(
+          res.acceptedWaitingRequest
+            ? `Joined waiting live chat ${res.session.id}!`
+            : res.alreadyActive
+              ? `Opened existing live chat ${res.session.id}`
+              : `Sent 5-minute Live Chat invitation (${res.session.id})`
+        );
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderAdminLcMessagesHtml(messages) {
+      return (messages || [])
+        .map((m) => {
+          const role = m.sender === 'system' ? 'system' : m.sender === 'admin' ? 'admin' : 'user';
+          const imgHtml = m.imageUrl
+            ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat image" class="lc-admin-img" data-admin-lightbox="${escapeHtml(m.imageUrl)}" />`
+            : '';
+          if (role === 'system') {
+            return `<div class="lc-msg-bubble system">${escapeHtml(m.text)} · <span style="opacity:0.7;">${escapeHtml(m.createdAt)}</span></div>`;
+          }
+          return `
+            <div class="lc-msg-bubble ${role}">
+              <div class="ticket-msg-head">${escapeHtml(m.senderName || role)} · ${escapeHtml(m.createdAt || '')}</div>
+              ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
+              ${imgHtml}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderLiveChatRoom(session) {
+      const heading = document.getElementById('lcRoomHeading');
+      const statusTag = document.getElementById('lcRoomStatusTag');
+      const col = document.getElementById('lcRoomDetailCol');
+
+      if (!session) {
+        state.lcRenderedRoomKey = '';
+        state.lcRenderedMsgCount = 0;
+        heading.textContent = 'Select a Live Chat Session';
+        statusTag.classList.add('hidden');
+        col.innerHTML =
+          '<p style="font-size:13px;color:var(--muted);">Select a waiting request to accept &amp; start live chat, view an active chat room, or send a 5-minute invite above.</p>';
+        return;
+      }
+
+      heading.textContent = `${session.id} — ${session.nickName} (+91 ${session.mobile})`;
+      statusTag.textContent = lcStatusLabel(session.status);
+      statusTag.className = 'status-tag ' + lcStatusTagClass(session.status);
+
+      const roomKey = `${session.id}:${session.status}`;
+      const msgCount = (session.messages || []).length;
+      if (session.status === 'active' && state.lcRenderedRoomKey === roomKey && document.getElementById('lcAdminThread')) {
+        if (msgCount !== state.lcRenderedMsgCount) {
+          const thread = document.getElementById('lcAdminThread');
+          const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
+          thread.innerHTML = renderAdminLcMessagesHtml(session.messages);
+          if (nearBottom) thread.scrollTop = thread.scrollHeight;
+          state.lcRenderedMsgCount = msgCount;
+        }
+        return;
+      }
+
+      state.lcRenderedRoomKey = roomKey;
+      state.lcRenderedMsgCount = msgCount;
+
+      let actionBar = '';
+      if (session.status === 'pending_admin') {
+        actionBar = `
+          <div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="font-size:13px;color:#9a3412;">
+              <strong>Customer Waiting for Executive Assignment</strong><br/>
+              Click <em>Accept &amp; Start Live Chat</em> to connect immediately.
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-success btn-sm" data-lc-accept="${escapeHtml(session.id)}">Accept &amp; Start Live Chat</button>
+              <button type="button" class="btn btn-danger btn-sm" data-lc-decline="${escapeHtml(session.id)}">Decline</button>
+            </div>
+          </div>
+        `;
+      } else if (session.status === 'pending_user') {
+        actionBar = `
+          <div style="background:#eef6ff;border:1px solid #93c5fd;border-radius:10px;padding:12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="font-size:13px;color:#1e3a8a;">
+              <strong>Waiting for Customer to Accept (5-Min Limit)</strong> · Remaining: <strong data-lc-admin-expires="${Number(session.expiresAtMs || 0)}">${formatAdminMmSs(session.remainingSeconds)}</strong>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-lc-reinvite-uid="${session.userId}" data-lc-reinvite-subj="${escapeHtml(session.subject)}">Reset 5-Min Invite</button>
+              <button type="button" class="btn btn-outline btn-sm" data-lc-end="${escapeHtml(session.id)}">Cancel Invite</button>
+            </div>
+          </div>
+        `;
+      } else if (session.status === 'active') {
+        actionBar = `
+          <div class="inline-actions" style="justify-content:space-between;margin-bottom:10px;">
+            <span style="font-size:12.5px;color:var(--muted);">Executive: <strong>${escapeHtml(session.executiveName)}</strong> · Topic: <strong>${escapeHtml(session.subject)}</strong></span>
+            <button type="button" class="btn btn-danger btn-sm" data-lc-end="${escapeHtml(session.id)}">End Live Chat</button>
+          </div>
+        `;
+      } else {
+        actionBar = `
+          <div class="inline-actions" style="justify-content:space-between;margin-bottom:10px;">
+            <span style="font-size:12.5px;color:var(--muted);">Session ${escapeHtml(session.status)} (${escapeHtml(session.updatedAt)})</span>
+            <button type="button" class="btn btn-primary btn-sm" data-lc-reinvite-uid="${session.userId}" data-lc-reinvite-subj="${escapeHtml(session.subject)}">Send New 5-Min Invite</button>
+          </div>
+        `;
+      }
+
+      const composerHtml =
+        session.status === 'active'
+          ? `
+            <div id="lcAdminPreviewSlot"></div>
+            <form id="lcAdminReplyForm" novalidate style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="file" id="lcAdminPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              <button type="button" id="lcAdminPickPhotoBtn" class="btn btn-outline btn-sm">&#128247; Photo / Screenshot</button>
+              <input type="text" id="lcAdminMsgInput" maxlength="2000" placeholder="Reply to customer or paste screenshot (Ctrl+V)..." style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;" />
+              <button type="submit" id="lcAdminSendBtn" class="btn btn-primary btn-sm">Send Message</button>
+            </form>
+          `
+          : '';
+
+      col.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+          <span><strong>User ID:</strong> #${session.userId}</span>
+          <span><strong>Mobile:</strong> +91 ${escapeHtml(session.mobile)}</span>
+          <span><strong>Initiated By:</strong> ${session.initiatedBy === 'admin' ? 'Admin Invite' : 'Customer Request'}</span>
+          ${session.userWithdrawLocked ? `<span class="status-tag tag-pending">Withdraw Locked</span>` : ''}
+        </div>
+        ${actionBar}
+        <div id="lcAdminThread" class="lc-admin-thread">${renderAdminLcMessagesHtml(session.messages)}</div>
+        ${composerHtml}
+      `;
+
+      const thread = document.getElementById('lcAdminThread');
+      if (thread) thread.scrollTop = thread.scrollHeight;
+      tickAdminLiveChatCountdowns();
+      renderAdminPendingPhotoPreview();
+    }
+
+    function renderAdminPendingPhotoPreview() {
+      const slot = document.getElementById('lcAdminPreviewSlot');
+      if (!slot) return;
+      if (!state.lcPendingImageDataUrl) {
+        slot.innerHTML = '';
+        return;
+      }
+      slot.innerHTML = `
+        <div class="lc-preview-chip">
+          <img src="${escapeHtml(state.lcPendingImageDataUrl)}" alt="Upload preview" />
+          <div style="flex:1;">Photo ready to send (${escapeHtml(state.lcPendingImageLabel)})</div>
+          <button type="button" id="lcAdminClearPhotoBtn" class="btn btn-outline btn-sm">Remove</button>
+        </div>
+      `;
+    }
+
+    async function loadLiveChatSessions(opts = {}) {
+      const { globalEnabled, counts, sessions } = await api('/live-chat');
+      state.liveChatCache = sessions || [];
+      state.liveChatGlobalEnabled = Boolean(globalEnabled);
+
+      const badgeCount = Number((counts && counts.unread) || (counts && counts.pendingAdmin) || 0);
+      const badgeEl = document.getElementById('liveChatBadge');
+      if (badgeEl) {
+        badgeEl.textContent = String(badgeCount);
+        badgeEl.classList.toggle('hidden', badgeCount === 0);
+      }
+
+      if (opts.badgeOnly) return;
+
+      const globalChk = document.getElementById('lcGlobalEnableToggle');
+      const globalTag = document.getElementById('lcGlobalStatusTag');
+      if (globalChk) globalChk.checked = state.liveChatGlobalEnabled;
+      if (globalTag) {
+        globalTag.textContent = state.liveChatGlobalEnabled ? 'Enabled for All Users' : 'Per-User Approval Only';
+        globalTag.className = 'status-tag ' + (state.liveChatGlobalEnabled ? 'tag-active' : 'tag-closed');
+      }
+
+      document.getElementById('lcCountAll').textContent = String(sessions.length);
+      document.getElementById('lcCountPendingAdmin').textContent = String(counts.pendingAdmin || 0);
+      document.getElementById('lcCountActive').textContent = String(counts.active || 0);
+      document.getElementById('lcCountPendingUser').textContent = String(counts.pendingUser || 0);
+      const unreadEl = document.getElementById('lcUnreadSummary');
+      if (unreadEl) {
+        unreadEl.textContent = badgeCount > 0 ? `${badgeCount} needing attention` : '';
+      }
+
+      const filtered =
+        state.liveChatFilter === 'all'
+          ? sessions
+          : sessions.filter((s) => s.status === state.liveChatFilter);
+
+      if (!state.selectedLiveChatId || !filtered.some((s) => s.id === state.selectedLiveChatId)) {
+        state.selectedLiveChatId = filtered[0] ? filtered[0].id : null;
+      }
+
+      const listCol = document.getElementById('lcSessionListCol');
+      if (!filtered.length) {
+        listCol.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px;">No live chat sessions in this filter.</div>';
+      } else {
+        listCol.innerHTML = filtered
+          .map(
+            (s) => `
+            <div class="lc-session-card ${s.id === state.selectedLiveChatId ? 'selected' : ''} ${s.status === 'pending_admin' ? 'waiting-highlight' : ''}" data-lc-select="${escapeHtml(s.id)}">
+              <div class="ticket-card-head">
+                <strong style="font-size:12px;color:var(--primary);">${escapeHtml(s.id)} · #${s.userId}</strong>
+                <span class="status-tag ${lcStatusTagClass(s.status)}">${lcStatusLabel(s.status)}${s.status === 'pending_user' ? ` (<span data-lc-admin-expires="${Number(s.expiresAtMs || 0)}">${formatAdminMmSs(s.remainingSeconds)}</span>)` : ''}</span>
+              </div>
+              <div style="font-weight:700;font-size:13.5px;margin-bottom:3px;">${escapeHtml(s.nickName)} (+91 ${escapeHtml(s.mobile)})</div>
+              <div style="font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.subject)}</div>
+            </div>`
+          )
+          .join('');
+      }
+
+      const selected = sessions.find((s) => s.id === state.selectedLiveChatId) || null;
+      renderLiveChatRoom(selected);
+    }
+
+    document.getElementById('lcGlobalEnableToggle').addEventListener('change', async (e) => {
+      const enabled = Boolean(e.target.checked);
+      try {
+        await api('/live-chat/settings', {
+          method: 'POST',
+          body: JSON.stringify({ enabled }),
+        });
+        showToast(enabled ? 'Live Chat enabled for all users' : 'Switched to per-user Live Chat approval');
+        await loadLiveChatSessions();
+      } catch (err) {
+        e.target.checked = !enabled;
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('lcQuickInviteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const target = document.getElementById('lcInviteTargetInput').value.trim();
+      const subject = document.getElementById('lcInviteSubjectInput').value.trim();
+      if (!target) {
+        showToast('Enter a User ID or mobile number.', true);
+        return;
+      }
+      const btn = document.getElementById('lcQuickInviteBtn');
+      btn.disabled = true;
+      const numeric = /^\d{1,6}$/.test(target) ? Number(target) : null;
+      await inviteUserToLiveChat({
+        userId: numeric,
+        mobile: numeric ? '' : target,
+        subject,
+      });
+      btn.disabled = false;
+    });
+
+    document.querySelectorAll('[data-lcfilter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-lcfilter]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.liveChatFilter = btn.dataset.lcfilter;
+        loadLiveChatSessions().catch((err) => showToast(err.message, true));
+      });
+    });
+
+    document.getElementById('lcRefreshListBtn').addEventListener('click', () => {
+      loadLiveChatSessions().catch((err) => showToast(err.message, true));
+    });
+
+    document.getElementById('lcSessionListCol').addEventListener('click', async (e) => {
+      const card = e.target.closest('[data-lc-select]');
+      if (!card) return;
+      state.selectedLiveChatId = card.dataset.lcSelect;
+      state.lcPendingImageDataUrl = '';
+      state.lcPendingImageLabel = '';
+      try {
+        const res = await api('/live-chat/' + encodeURIComponent(state.selectedLiveChatId));
+        const idx = state.liveChatCache.findIndex((s) => s.id === res.session.id);
+        if (idx >= 0) state.liveChatCache[idx] = res.session;
+        document.querySelectorAll('.lc-session-card').forEach((c) => {
+          c.classList.toggle('selected', c.dataset.lcSelect === state.selectedLiveChatId);
+        });
+        renderLiveChatRoom(res.session);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function stageAdminChatFile(file) {
+      try {
+        const compressed = await compressAdminChatImage(file);
+        state.lcPendingImageDataUrl = compressed.dataUrl;
+        state.lcPendingImageLabel = compressed.sizeKb + ' KB';
+        renderAdminPendingPhotoPreview();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    const lcDetailColEl = document.getElementById('lcRoomDetailCol');
+    lcDetailColEl.addEventListener('click', async (e) => {
+      const lbImg = e.target.closest('[data-admin-lightbox]');
+      if (lbImg) {
+        openAdminLightbox(lbImg.dataset.adminLightbox);
+        return;
+      }
+      if (e.target.id === 'lcAdminPickPhotoBtn') {
+        document.getElementById('lcAdminPhotoInput')?.click();
+        return;
+      }
+      if (e.target.id === 'lcAdminClearPhotoBtn') {
+        state.lcPendingImageDataUrl = '';
+        state.lcPendingImageLabel = '';
+        const inp = document.getElementById('lcAdminPhotoInput');
+        if (inp) inp.value = '';
+        renderAdminPendingPhotoPreview();
+        return;
+      }
+      const accBtn = e.target.closest('[data-lc-accept]');
+      if (accBtn) {
+        try {
+          await api(`/live-chat/${encodeURIComponent(accBtn.dataset.lcAccept)}/accept`, { method: 'POST' });
+          showToast('Live chat accepted and connected!');
+          await loadLiveChatSessions();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const decBtn = e.target.closest('[data-lc-decline]');
+      if (decBtn) {
+        try {
+          await api(`/live-chat/${encodeURIComponent(decBtn.dataset.lcDecline)}/decline`, { method: 'POST' });
+          showToast('Live chat request declined');
+          await loadLiveChatSessions();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const endBtn = e.target.closest('[data-lc-end]');
+      if (endBtn) {
+        try {
+          await api(`/live-chat/${encodeURIComponent(endBtn.dataset.lcEnd)}/end`, { method: 'POST' });
+          state.lcPendingImageDataUrl = '';
+          state.lcPendingImageLabel = '';
+          showToast('Live chat closed');
+          await loadLiveChatSessions();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const reBtn = e.target.closest('[data-lc-reinvite-uid]');
+      if (reBtn) {
+        await inviteUserToLiveChat({
+          userId: Number(reBtn.dataset.lcReinviteUid),
+          subject: reBtn.dataset.lcReinviteSubj || 'Account Support',
+        });
+      }
+    });
+
+    lcDetailColEl.addEventListener('change', (e) => {
+      if (e.target.id === 'lcAdminPhotoInput' && e.target.files && e.target.files[0]) {
+        stageAdminChatFile(e.target.files[0]);
+      }
+    });
+
+    lcDetailColEl.addEventListener('paste', (e) => {
+      if (e.target.id !== 'lcAdminMsgInput') return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith('image/')) {
+          const f = items[i].getAsFile();
+          if (f) {
+            e.preventDefault();
+            stageAdminChatFile(f);
+            return;
+          }
+        }
+      }
+    });
+
+    lcDetailColEl.addEventListener('submit', async (e) => {
+      if (e.target.id !== 'lcAdminReplyForm' || !state.selectedLiveChatId) return;
+      e.preventDefault();
+      const input = document.getElementById('lcAdminMsgInput');
+      const sendBtn = document.getElementById('lcAdminSendBtn');
+      const text = (input?.value || '').trim();
+      const imageDataUrl = state.lcPendingImageDataUrl;
+      if (!text && !imageDataUrl) {
+        showToast('Enter a message or attach a screenshot.', true);
+        return;
+      }
+      sendBtn.disabled = true;
+      try {
+        const res = await api(`/live-chat/${encodeURIComponent(state.selectedLiveChatId)}/message`, {
+          method: 'POST',
+          body: JSON.stringify({ text, imageDataUrl }),
+        });
+        if (input) input.value = '';
+        state.lcPendingImageDataUrl = '';
+        state.lcPendingImageLabel = '';
+        const fileInp = document.getElementById('lcAdminPhotoInput');
+        if (fileInp) fileInp.value = '';
+        renderAdminPendingPhotoPreview();
+        const thread = document.getElementById('lcAdminThread');
+        if (thread) {
+          thread.innerHTML = renderAdminLcMessagesHtml(res.session.messages);
+          thread.scrollTop = thread.scrollHeight;
+          state.lcRenderedMsgCount = (res.session.messages || []).length;
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    });
   </script>
 
   <script type="module">

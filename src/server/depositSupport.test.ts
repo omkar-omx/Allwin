@@ -8,6 +8,8 @@ import {
   getRemainingSeconds,
   isAllowedThirdPartyGame,
   isDepositSessionExpired,
+  LIVE_CHAT_INVITE_TTL_MS,
+  validateLiveChatImageDataUrl,
   validateQrImageDataUrl,
   validateSupportTicketInput,
   validateUtrNumber,
@@ -100,5 +102,17 @@ test('isAllowedThirdPartyGame permits only Aviator and ARLottery and blocks othe
   assert.equal(isAllowedThirdPartyGame('510', 'V8Card'), false);
   assert.equal(isAllowedThirdPartyGame('LightningBac0001', 'EVO_Video'), false);
   assert.equal(isAllowedThirdPartyGame('', 'JILI'), false);
+});
+
+test('validateLiveChatImageDataUrl accepts JPEG/PNG screenshots and rejects non-images', () => {
+  const validJpegBuf = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(48, 0x02)]);
+  const okRes = validateLiveChatImageDataUrl(`data:image/jpeg;base64,${validJpegBuf.toString('base64')}`);
+  assert.equal(okRes.ok, true);
+  if (okRes.ok) assert.equal(okRes.mime, 'image/jpeg');
+
+  const badRes = validateLiveChatImageDataUrl('data:text/html;base64,PGgxPmhpPC9oMT4=');
+  assert.equal(badRes.ok, false);
+
+  assert.equal(LIVE_CHAT_INVITE_TTL_MS, 5 * 60 * 1000);
 });
 

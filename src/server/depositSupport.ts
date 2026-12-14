@@ -1,5 +1,7 @@
 export const DEPOSIT_SESSION_TTL_MS = 5 * 60 * 1000; // 5 minutes
+export const LIVE_CHAT_INVITE_TTL_MS = 5 * 60 * 1000; // 5 minutes for user to accept admin invite
 export const MAX_QR_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_CHAT_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export type TicketCategory =
   | 'deposit'
@@ -73,16 +75,18 @@ export interface ValidatedQrImage {
   buffer: Buffer;
 }
 
-export function validateQrImageDataUrl(
-  dataUrl: unknown
+export function validateImageDataUrl(
+  dataUrl: unknown,
+  label = 'image',
+  maxBytes = MAX_QR_IMAGE_BYTES
 ): ValidatedQrImage | { ok: false; error: string } {
   if (typeof dataUrl !== 'string') {
-    return { ok: false, error: 'Please choose a valid QR code image (PNG, JPG, or WEBP).' };
+    return { ok: false, error: `Please choose a valid ${label} (PNG, JPG, or WEBP).` };
   }
   const trimmed = dataUrl.trim();
   const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(trimmed);
   if (!match) {
-    return { ok: false, error: 'Only PNG, JPG, and WEBP image uploads are supported for Deposit QR.' };
+    return { ok: false, error: `Only PNG, JPG, and WEBP image uploads are supported for ${label}.` };
   }
 
   const rawMime = match[1].toLowerCase();
@@ -92,10 +96,11 @@ export function validateQrImageDataUrl(
   const buffer = Buffer.from(b64, 'base64');
 
   if (buffer.length < 32) {
-    return { ok: false, error: 'Uploaded QR image appears empty or corrupted.' };
+    return { ok: false, error: `Uploaded ${label} appears empty or corrupted.` };
   }
-  if (buffer.length > MAX_QR_IMAGE_BYTES) {
-    return { ok: false, error: 'QR image is too large. Please upload an image under 2 MB.' };
+  if (buffer.length > maxBytes) {
+    const mb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+    return { ok: false, error: `${label} is too large. Please upload an image under ${mb} MB.` };
   }
 
   // Verify magic bytes match claimed MIME type (blocks disguised scripts/HTML)
@@ -120,6 +125,18 @@ export function validateQrImageDataUrl(
   }
 
   return { ok: true, mime, buffer };
+}
+
+export function validateQrImageDataUrl(
+  dataUrl: unknown
+): ValidatedQrImage | { ok: false; error: string } {
+  return validateImageDataUrl(dataUrl, 'Deposit QR', MAX_QR_IMAGE_BYTES);
+}
+
+export function validateLiveChatImageDataUrl(
+  dataUrl: unknown
+): ValidatedQrImage | { ok: false; error: string } {
+  return validateImageDataUrl(dataUrl, 'Screenshot / Photo', MAX_CHAT_IMAGE_BYTES);
 }
 
 export interface SupportTicketInput {

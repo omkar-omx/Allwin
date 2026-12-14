@@ -21,14 +21,23 @@ import { aviatorEngine } from './aviatorStore.ts';
 import {
   type AdminAccount,
   admins,
+  allocateLiveChatId,
   allocateUserId,
+  appendLiveChatMessage,
   betsByUser,
   clearDepositQrBinary,
+  createAdminLiveChatInviteWindow,
+  expireStaleLiveChatSessions,
   giftCodes,
   type GiftCodeRecord,
+  isUserLiveChatAllowed,
+  liveChatSessions,
+  type LiveChatSessionRecord,
   nowStr,
+  persistLiveChatSessionNow,
   persistStoreToDisk,
   saveDepositQrBinary,
+  serializeLiveChatSession,
   settleAllPendingBets,
   siteSettings,
   supportTickets,
@@ -40,6 +49,7 @@ import {
   vipRewardTiers,
   wingoOverrides,
 } from './store.ts';
+import { flushSqlSync } from '../db/sqlSync.ts';
 import {
   ALLOWED_TICKET_STATUSES,
   type TicketStatus,
@@ -221,8 +231,12 @@ export function createAdminRouter(): express.Router {
       }
     }
 
+    if (expireStaleLiveChatSessions()) persistStoreToDisk();
     const openTicketsCount = supportTickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
     const unreadTicketsCount = supportTickets.filter((t) => t.unreadByAdmin).length;
+    const liveChatPendingCount = liveChatSessions.filter((s) => s.status === 'pending_admin').length;
+    const liveChatActiveCount = liveChatSessions.filter((s) => s.status === 'active').length;
+    const liveChatUnreadCount = liveChatSessions.filter((s) => s.unreadByAdmin || s.status === 'pending_admin').length;
 
     return res.json({
       ok: true,
@@ -242,6 +256,10 @@ export function createAdminRouter(): express.Router {
         activeBetsCount,
         openTicketsCount,
         unreadTicketsCount,
+        liveChatPendingCount,
+        liveChatActiveCount,
+        liveChatUnreadCount,
+        liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
         hasCustomQr: Boolean(siteSettings.depositQrHasCustom),
       },
       serverTime: nowStr(),
@@ -267,6 +285,8 @@ export function createAdminRouter(): express.Router {
       status: u.status,
       withdrawLocked: Boolean(u.withdrawLocked),
       withdrawLockReason: u.withdrawLockReason || '',
+      liveChatAllowed: Boolean(u.liveChatAllowed),
+      liveChatEffectiveAllowed: isUserLiveChatAllowed(u),
       createdate: u.createdate,
       lastLogin: u.lastLogin,
       betsCount: (betsByUser.get(u.id) || []).length,
@@ -313,6 +333,7 @@ export function createAdminRouter(): express.Router {
       status: 1,
       withdrawLocked: false,
       withdrawLockReason: '',
+      liveChatAllowed: false,
       createdate: nowStr(),
       lastLogin: nowStr(),
       token: '',
@@ -366,6 +387,21 @@ export function createAdminRouter(): express.Router {
       id: user.id,
       withdrawLocked: user.withdrawLocked,
       withdrawLockReason: user.withdrawLockReason,
+    });
+  });
+
+  router.post('/api/users/:id/live-chat-allow', requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const user = usersById.get(id);
+    if (!user) return res.status(404).json({ ok: false, error: 'User not found.' });
+    user.liveChatAllowed = Boolean(req.body?.allowed);
+    persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
+    return res.json({
+      ok: true,
+      id: user.id,
+      liveChatAllowed: Boolean(user.liveChatAllowed),
+      liveChatEffectiveAllowed: isUserLiveChatAllowed(user),
     });
   });
 
@@ -837,6 +873,7 @@ export function createAdminRouter(): express.Router {
         ...t,
         userWithdrawLocked: Boolean(u?.withdrawLocked),
         userWithdrawLockReason: u?.withdrawLockReason || '',
+        userLiveChatAllowed: isUserLiveChatAllowed(u),
       };
     });
 
@@ -886,6 +923,253 @@ export function createAdminRouter(): express.Router {
     ticket.updatedAt = nowStr();
     persistStoreToDisk();
     return res.json({ ok: true, ticket });
+  });
+
+  // Live Chat Management
+  const liveChatStatusRank: Record<string, number> = {
+    pending_admin: 0,
+    active: 1,
+    pending_user: 2,
+    closed: 3,
+    rejected: 4,
+    expired: 5,
+  };
+
+  router.get('/api/live-chat', requireAdmin, (_req, res) => {
+    if (expireStaleLiveChatSessions()) persistStoreToDisk();
+    const ordered = [...liveChatSessions].sort((a, b) => {
+      const ra = liveChatStatusRank[a.status] ?? 9;
+      const rb = liveChatStatusRank[b.status] ?? 9;
+      if (ra !== rb) return ra - rb;
+      return String(b.updatedAt).localeCompare(String(a.updatedAt));
+    });
+    const counts = {
+      pendingAdmin: liveChatSessions.filter((s) => s.status === 'pending_admin').length,
+      pendingUser: liveChatSessions.filter((s) => s.status === 'pending_user').length,
+      active: liveChatSessions.filter((s) => s.status === 'active').length,
+      unread: liveChatSessions.filter((s) => s.unreadByAdmin || s.status === 'pending_admin').length,
+    };
+    return res.json({
+      ok: true,
+      globalEnabled: Boolean(siteSettings.liveChatEnabled),
+      counts,
+      sessions: ordered.slice(0, 120).map(serializeLiveChatSession),
+    });
+  });
+
+  router.get('/api/live-chat/:id', requireAdmin, async (req, res) => {
+    if (expireStaleLiveChatSessions()) persistStoreToDisk();
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    if (session.unreadByAdmin && req.query.markRead !== '0') {
+      session.unreadByAdmin = false;
+      await persistLiveChatSessionNow(session);
+      persistStoreToDisk();
+    }
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  });
+
+  router.post('/api/live-chat/settings', requireAdmin, async (req, res) => {
+    siteSettings.liveChatEnabled = Boolean(req.body?.enabled);
+    persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
+    return res.json({ ok: true, globalEnabled: Boolean(siteSettings.liveChatEnabled) });
+  });
+
+  router.post('/api/live-chat/invite', requireAdmin, async (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    if (expireStaleLiveChatSessions()) persistStoreToDisk();
+
+    const rawUserId = Number(req.body?.userId);
+    const rawMobile = String(req.body?.mobile || '').trim();
+    const user =
+      Number.isFinite(rawUserId) && rawUserId > 0
+        ? usersById.get(rawUserId)
+        : rawMobile
+          ? usersByMobile.get(rawMobile) || Array.from(usersById.values()).find((u) => u.mobile.endsWith(rawMobile))
+          : undefined;
+    if (!user) return res.status(404).json({ ok: false, error: 'User not found.' });
+
+    const executiveName = admin.displayName || 'Customer Executive';
+    const subject =
+      String(req.body?.subject || '').trim().slice(0, 140) || 'Account & Withdrawal Verification Support';
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+
+    // Inviting a user automatically allows live chat access for that user
+    user.liveChatAllowed = true;
+
+    const existingActive = liveChatSessions.find((s) => s.userId === user.id && s.status === 'active');
+    if (existingActive) {
+      persistStoreToDisk();
+      await flushSqlSync().catch(() => {});
+      return res.json({ ok: true, alreadyActive: true, session: serializeLiveChatSession(existingActive) });
+    }
+
+    const waitingUserReq = liveChatSessions.find((s) => s.userId === user.id && s.status === 'pending_admin');
+    if (waitingUserReq) {
+      const now = nowStr();
+      waitingUserReq.status = 'active';
+      waitingUserReq.executiveName = executiveName;
+      waitingUserReq.acceptedAt = now;
+      waitingUserReq.unreadByAdmin = false;
+      waitingUserReq.unreadByUser = true;
+      waitingUserReq.updatedAt = now;
+      waitingUserReq.messages.push({
+        id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        sender: 'system',
+        senderName: executiveName,
+        text: `${executiveName} joined the live chat. You can now chat and share screenshots.`,
+        createdAt: now,
+      });
+      await persistLiveChatSessionNow(waitingUserReq);
+      persistStoreToDisk();
+      await flushSqlSync().catch(() => {});
+      return res.json({ ok: true, acceptedWaitingRequest: true, session: serializeLiveChatSession(waitingUserReq) });
+    }
+
+    const now = nowStr();
+    for (const s of liveChatSessions) {
+      if (s.userId === user.id && s.status === 'pending_user') {
+        s.status = 'expired';
+        s.endedAt = now;
+        s.updatedAt = now;
+        await persistLiveChatSessionNow(s);
+      }
+    }
+
+    const expiresAtMs = createAdminLiveChatInviteWindow();
+    const session: LiveChatSessionRecord = {
+      id: allocateLiveChatId(),
+      userId: user.id,
+      mobile: user.mobile,
+      nickName: user.nickName,
+      initiatedBy: 'admin',
+      status: 'pending_user',
+      executiveName,
+      subject,
+      expiresAtMs,
+      acceptedAt: '',
+      endedAt: '',
+      unreadByAdmin: false,
+      unreadByUser: true,
+      messages: [
+        {
+          id: `LCM-${Date.now()}`,
+          sender: 'system',
+          senderName: executiveName,
+          text:
+            note ||
+            `${executiveName} invited you to a Live Support Chat regarding "${subject}". Please accept within 5 minutes.`,
+          createdAt: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+    liveChatSessions.unshift(session);
+    await persistLiveChatSessionNow(session);
+    persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  });
+
+  router.post('/api/live-chat/:id/accept', requireAdmin, async (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    if (expireStaleLiveChatSessions()) persistStoreToDisk();
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    if (session.status === 'active') {
+      return res.json({ ok: true, session: serializeLiveChatSession(session) });
+    }
+    if (session.status !== 'pending_admin') {
+      return res.status(409).json({ ok: false, error: `Cannot accept session in "${session.status}" state.` });
+    }
+    const now = nowStr();
+    const executiveName = admin.displayName || 'Customer Executive';
+    session.status = 'active';
+    session.executiveName = executiveName;
+    session.acceptedAt = now;
+    session.unreadByAdmin = false;
+    session.unreadByUser = true;
+    session.updatedAt = now;
+    session.messages.push({
+      id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      sender: 'system',
+      senderName: executiveName,
+      text: `${executiveName} accepted your request and joined the live chat.`,
+      createdAt: now,
+    });
+    await persistLiveChatSessionNow(session);
+    persistStoreToDisk();
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  });
+
+  router.post('/api/live-chat/:id/decline', requireAdmin, async (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    if (session.status !== 'pending_admin' && session.status !== 'pending_user') {
+      return res.status(409).json({ ok: false, error: `Cannot decline session in "${session.status}" state.` });
+    }
+    const now = nowStr();
+    const executiveName = admin.displayName || 'Customer Executive';
+    session.status = 'rejected';
+    session.endedAt = now;
+    session.unreadByAdmin = false;
+    session.unreadByUser = true;
+    session.updatedAt = now;
+    session.messages.push({
+      id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      sender: 'system',
+      senderName: executiveName,
+      text: `${executiveName} is currently unavailable and declined the live chat request.`,
+      createdAt: now,
+    });
+    await persistLiveChatSessionNow(session);
+    persistStoreToDisk();
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  });
+
+  router.post('/api/live-chat/:id/message', requireAdmin, async (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    const result = await appendLiveChatMessage(session, {
+      sender: 'admin',
+      senderName: admin.displayName || 'Customer Executive',
+      text: req.body?.text ?? req.body?.message,
+      imageDataUrl: req.body?.imageDataUrl,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.json({ ok: true, session: serializeLiveChatSession(result.session) });
+  });
+
+  router.post('/api/live-chat/:id/end', requireAdmin, async (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    if (session.status === 'closed' || session.status === 'rejected' || session.status === 'expired') {
+      return res.json({ ok: true, session: serializeLiveChatSession(session) });
+    }
+    const now = nowStr();
+    const executiveName = admin.displayName || 'Customer Executive';
+    session.status = 'closed';
+    session.endedAt = now;
+    session.unreadByAdmin = false;
+    session.unreadByUser = false;
+    session.updatedAt = now;
+    session.messages.push({
+      id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      sender: 'system',
+      senderName: executiveName,
+      text: `Live chat closed by ${executiveName}.`,
+      createdAt: now,
+    });
+    await persistLiveChatSessionNow(session);
+    persistStoreToDisk();
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
   });
 
   // VIP Rewards & Welcome Bonus Configuration

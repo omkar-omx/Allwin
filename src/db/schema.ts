@@ -29,6 +29,16 @@ export interface StoredSupportMessage {
   createdAt: string;
 }
 
+export interface StoredLiveChatMessage {
+  id: string;
+  sender: 'user' | 'admin' | 'system';
+  senderName: string;
+  text: string;
+  imageId?: string;
+  imageMime?: string;
+  createdAt: string;
+}
+
 export const users = pgTable('users', {
   id: integer('id').primaryKey(),
   uid: text('uid').unique(),
@@ -49,6 +59,7 @@ export const users = pgTable('users', {
   status: integer('status').notNull().default(1),
   withdrawLocked: boolean('withdraw_locked').notNull().default(false),
   withdrawLockReason: text('withdraw_lock_reason').notNull().default(''),
+  liveChatAllowed: boolean('live_chat_allowed').notNull().default(false),
   createdate: text('createdate').notNull().default(''),
   lastLogin: text('last_login').notNull().default(''),
   token: text('token').notNull().default(''),
@@ -180,6 +191,7 @@ export const siteSettingsTable = pgTable('site_settings', {
   depositQrBase64: text('deposit_qr_base64').notNull().default(''),
   welcomeBonusAmount: doublePrecision('welcome_bonus_amount').notNull().default(30),
   welcomeBonusRequiresDeposit: boolean('welcome_bonus_requires_deposit').notNull().default(true),
+  liveChatEnabled: boolean('live_chat_enabled').notNull().default(false),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
@@ -203,7 +215,39 @@ export const appSequences = pgTable('app_sequences', {
   nextTxSeq: integer('next_tx_seq').notNull().default(1005),
   nextBankId: integer('next_bank_id').notNull().default(2002),
   nextTicketSeq: integer('next_ticket_seq').notNull().default(1002),
+  nextLiveChatSeq: integer('next_live_chat_seq').notNull().default(1001),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const liveChatSessions = pgTable('live_chat_sessions', {
+  id: text('id').primaryKey(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mobile: text('mobile').notNull(),
+  nickName: text('nick_name').notNull(),
+  initiatedBy: text('initiated_by').notNull(),
+  status: text('status').notNull().default('pending_admin'),
+  executiveName: text('executive_name').notNull().default(''),
+  subject: text('subject').notNull().default(''),
+  expiresAtMs: bigint('expires_at_ms', { mode: 'number' }).notNull().default(0),
+  acceptedAt: text('accepted_at').notNull().default(''),
+  endedAt: text('ended_at').notNull().default(''),
+  unreadByAdmin: boolean('unread_by_admin').notNull().default(false),
+  unreadByUser: boolean('unread_by_user').notNull().default(false),
+  messages: jsonb('messages').$type<StoredLiveChatMessage[]>().notNull().default([]),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const liveChatImages = pgTable('live_chat_images', {
+  id: text('id').primaryKey(),
+  sessionId: text('session_id')
+    .notNull()
+    .references(() => liveChatSessions.id, { onDelete: 'cascade' }),
+  mime: text('mime').notNull(),
+  dataBase64: text('data_base64').notNull(),
+  createdAt: text('created_at').notNull(),
 });
 
 export const usersRelations = relations(users, ({ many }) => ({

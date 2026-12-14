@@ -14516,6 +14516,202 @@
         window.addEventListener('hashchange', handleHashRoutes);
         window.addEventListener('popstate', handleHashRoutes);
         handleHashRoutes();
+
+        // Live Chat Invite (5-min countdown) & Executive Assignment Popup Watcher
+        var liveChatPopupTimer = null;
+        var liveChatClockTimer = null;
+        var currentInviteData = null;
+        var wasWaitingOnHome = false;
+
+        function formatLiveMmSs(sec) {
+          var s = Math.max(0, Math.floor(Number(sec) || 0));
+          var m = Math.floor(s / 60);
+          var r = s % 60;
+          return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+        }
+
+        function removeLiveChatHomeModal() {
+          var m = document.getElementById('allwin-livechat-home-modal');
+          if (m) m.remove();
+        }
+
+        function removeLiveChatHomePill() {
+          var p = document.getElementById('allwin-livechat-home-pill');
+          if (p) p.remove();
+        }
+
+        function updateLiveChatInviteClock() {
+          var badge = document.getElementById('allwin-livechat-countdown');
+          if (!badge || !currentInviteData) return;
+          var rem = Math.max(0, Math.ceil((Number(currentInviteData.expiresAtMs || 0) - Date.now()) / 1000));
+          badge.textContent = formatLiveMmSs(rem);
+          if (rem <= 0) {
+            removeLiveChatHomeModal();
+            currentInviteData = null;
+            pollLiveChatHomeStatus();
+          }
+        }
+
+        function renderLiveChatInviteModal(invite) {
+          if (!invite || !invite.id) {
+            currentInviteData = null;
+            removeLiveChatHomeModal();
+            return;
+          }
+          var sameId = currentInviteData && currentInviteData.id === invite.id;
+          currentInviteData = invite;
+          if (sameId && document.getElementById('allwin-livechat-home-modal')) {
+            updateLiveChatInviteClock();
+            return;
+          }
+          removeLiveChatHomeModal();
+
+          var backdrop = document.createElement('div');
+          backdrop.id = 'allwin-livechat-home-modal';
+          backdrop.setAttribute('role', 'dialog');
+          backdrop.setAttribute('aria-modal', 'true');
+          backdrop.style.cssText =
+            'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:18px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;';
+
+          var card = document.createElement('div');
+          card.style.cssText =
+            'width:100%;max-width:360px;background:#ffffff;border-radius:18px;padding:20px;text-align:center;box-shadow:0 22px 48px rgba(15,23,42,0.38);border:1.5px solid #fb923c;';
+
+          var badge = document.createElement('div');
+          badge.id = 'allwin-livechat-countdown';
+          badge.style.cssText =
+            'display:inline-block;padding:5px 14px;border-radius:999px;background:#9a3412;color:#ffffff;font-size:13px;font-weight:800;margin-bottom:10px;font-variant-numeric:tabular-nums;';
+
+          var title = document.createElement('div');
+          title.textContent = 'Live Chat Request from Customer Support';
+          title.style.cssText = 'font-size:16px;font-weight:800;color:#0f172a;margin-bottom:6px;';
+
+          var desc = document.createElement('div');
+          desc.textContent =
+            (invite.executiveName || 'Customer Executive') +
+            ' wants to live chat with you regarding "' +
+            (invite.subject || 'Support') +
+            '". Accept within 5 minutes to connect.';
+          desc.style.cssText = 'font-size:13px;line-height:1.45;color:#475569;margin-bottom:16px;';
+
+          var actions = document.createElement('div');
+          actions.style.cssText = 'display:flex;gap:8px;';
+
+          var acceptBtn = document.createElement('button');
+          acceptBtn.type = 'button';
+          acceptBtn.textContent = 'Accept & Start Chat';
+          acceptBtn.style.cssText =
+            'flex:1;border:none;border-radius:10px;padding:11px 12px;background:#059669;color:#ffffff;font-size:13px;font-weight:800;cursor:pointer;';
+          acceptBtn.onclick = function () {
+            acceptBtn.disabled = true;
+            acceptBtn.textContent = 'Connecting...';
+            var tok = getStoredToken();
+            fetch('/api/live-chat/' + encodeURIComponent(invite.id) + '/accept', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: tok.indexOf('Bearer ') === 0 ? tok : 'Bearer ' + tok,
+              },
+            })
+              .then(function (r) {
+                return r.json();
+              })
+              .then(function (res) {
+                if (!res || !res.ok) {
+                  throw new Error((res && res.error) || 'Could not accept invitation.');
+                }
+                removeLiveChatHomeModal();
+                window.location.href = '/support?tab=livechat';
+              })
+              .catch(function (err) {
+                acceptBtn.disabled = false;
+                acceptBtn.textContent = 'Accept & Start Chat';
+                desc.textContent = err.message || 'Invitation expired.';
+                setTimeout(pollLiveChatHomeStatus, 1000);
+              });
+          };
+
+          var declineBtn = document.createElement('button');
+          declineBtn.type = 'button';
+          declineBtn.textContent = 'Decline';
+          declineBtn.style.cssText =
+            'border:1px solid #cbd5e1;border-radius:10px;padding:11px 14px;background:#f8fafc;color:#334155;font-size:13px;font-weight:700;cursor:pointer;';
+          declineBtn.onclick = function () {
+            var tok = getStoredToken();
+            fetch('/api/live-chat/' + encodeURIComponent(invite.id) + '/decline', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: tok.indexOf('Bearer ') === 0 ? tok : 'Bearer ' + tok,
+              },
+            }).finally(function () {
+              currentInviteData = null;
+              removeLiveChatHomeModal();
+            });
+          };
+
+          actions.appendChild(acceptBtn);
+          actions.appendChild(declineBtn);
+          card.appendChild(badge);
+          card.appendChild(title);
+          card.appendChild(desc);
+          card.appendChild(actions);
+          backdrop.appendChild(card);
+          document.body.appendChild(backdrop);
+          updateLiveChatInviteClock();
+        }
+
+        function renderLiveChatHomePill(waitingSess, activeSess) {
+          removeLiveChatHomePill();
+          if (!waitingSess && !(activeSess && (wasWaitingOnHome || activeSess.unreadByUser))) {
+            return;
+          }
+          var pill = document.createElement('button');
+          pill.id = 'allwin-livechat-home-pill';
+          pill.type = 'button';
+          pill.style.cssText =
+            'position:fixed;bottom:76px;right:14px;z-index:99997;border:none;border-radius:999px;padding:10px 15px;font-size:12.5px;font-weight:800;color:#ffffff;box-shadow:0 10px 26px rgba(5,150,105,0.38);cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;background:' +
+            (activeSess ? '#059669' : '#0284c7') +
+            ';';
+          pill.textContent = activeSess
+            ? 'Live Chat Active - Open Support'
+            : 'Assigning Customer Executive...';
+          pill.onclick = function () {
+            window.location.href = '/support?tab=livechat';
+          };
+          document.body.appendChild(pill);
+        }
+
+        function pollLiveChatHomeStatus() {
+          var token = getStoredToken();
+          if (!token) {
+            currentInviteData = null;
+            wasWaitingOnHome = false;
+            removeLiveChatHomeModal();
+            removeLiveChatHomePill();
+            return;
+          }
+          fetch('/api/live-chat/status', {
+            headers: {
+              Authorization: token.indexOf('Bearer ') === 0 ? token : 'Bearer ' + token,
+            },
+            cache: 'no-store',
+          })
+            .then(function (r) {
+              return r.ok ? r.json() : null;
+            })
+            .then(function (data) {
+              if (!data || !data.ok || !data.authenticated) return;
+              renderLiveChatInviteModal(data.pendingInvite);
+              renderLiveChatHomePill(data.waitingSession, data.activeSession);
+              wasWaitingOnHome = Boolean(data.waitingSession);
+            })
+            .catch(function () {});
+        }
+
+        pollLiveChatHomeStatus();
+        liveChatPopupTimer = setInterval(pollLiveChatHomeStatus, 4000);
+        liveChatClockTimer = setInterval(updateLiveChatInviteClock, 1000);
       })();
     </script>
   </body>

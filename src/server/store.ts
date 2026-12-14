@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import {
   type BetRecord,
@@ -8,7 +9,12 @@ import {
   generateWinGoResult,
   md5Hash,
 } from './gameEngine.ts';
-import type { TicketCategory, TicketStatus } from './depositSupport.ts';
+import {
+  LIVE_CHAT_INVITE_TTL_MS,
+  type TicketCategory,
+  type TicketStatus,
+  validateLiveChatImageDataUrl,
+} from './depositSupport.ts';
 import {
   cloneDefaultVipTiers,
   DEFAULT_WELCOME_BONUS,
@@ -16,8 +22,12 @@ import {
 } from './bonusVip.ts';
 import { DEFAULT_PLATFORM_LIMITS } from './platformConfig.ts';
 import { isSqlConfigured } from '../db/index.ts';
+import type { StoredLiveChatMessage } from '../db/schema.ts';
 import {
+  loadLiveChatImageFromSql,
   registerSqlStoreBridge,
+  saveLiveChatImageToSql,
+  saveLiveChatSessionToSql,
   scheduleSqlSync,
   type StoreSnapshot,
 } from '../db/sqlSync.ts';
@@ -50,6 +60,7 @@ export interface UserAccount {
   status: 1 | 0; // 1 = active, 0 = banned
   withdrawLocked?: boolean;
   withdrawLockReason?: string;
+  liveChatAllowed?: boolean;
   createdate: string;
   lastLogin: string;
   token: string;
@@ -133,6 +144,43 @@ export interface SupportTicketRecord {
   updatedAt: string;
 }
 
+export type LiveChatStatus =
+  | 'pending_user'
+  | 'pending_admin'
+  | 'active'
+  | 'rejected'
+  | 'expired'
+  | 'closed';
+
+export type LiveChatMessage = StoredLiveChatMessage;
+
+export interface LiveChatSessionRecord {
+  id: string;
+  userId: number;
+  mobile: string;
+  nickName: string;
+  initiatedBy: 'user' | 'admin';
+  status: LiveChatStatus;
+  executiveName: string;
+  subject: string;
+  expiresAtMs: number;
+  acceptedAt: string;
+  endedAt: string;
+  unreadByAdmin: boolean;
+  unreadByUser: boolean;
+  messages: LiveChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LiveChatImageRecord {
+  id: string;
+  sessionId: string;
+  mime: string;
+  dataBase64: string;
+  createdAt: string;
+}
+
 export interface SiteSettings {
   siteName: string;
   usdtRate: number;
@@ -159,6 +207,7 @@ export interface SiteSettings {
   depositQrUpdatedAt: string;
   welcomeBonusAmount: number;
   welcomeBonusRequiresDeposit: boolean;
+  liveChatEnabled: boolean;
 }
 
 export function nowStr(): string {
@@ -167,11 +216,13 @@ export function nowStr(): string {
 
 const PERSIST_PATH = '/tmp/allwin_db.json';
 const DEPOSIT_QR_BIN_PATH = '/tmp/allwin_deposit_qr.bin';
+const LIVE_CHAT_IMGS_PATH = '/tmp/allwin_lc_imgs.json';
 
 let nextUserId = 10004;
 let nextTxSeq = 1005;
 let nextBankId = 2002;
 let nextTicketSeq = 1002;
+let nextLiveChatSeq = 1001;
 
 export const usersByMobile = new Map<string, UserAccount>();
 export const usersById = new Map<number, UserAccount>();
@@ -180,6 +231,8 @@ export const bankCardsByUser = new Map<number, BankCardRecord[]>();
 export const redeemedGiftsByUser = new Map<number, string[]>();
 export const wingoOverrides = new Map<string, number>();
 export const depositSessions = new Map<string, DepositSessionRecord>();
+export const liveChatSessions: LiveChatSessionRecord[] = [];
+const liveChatImagesCache = new Map<string, LiveChatImageRecord>();
 
 export const supportTickets: SupportTicketRecord[] = [
   {
@@ -326,6 +379,7 @@ export const siteSettings: SiteSettings = {
   depositQrUpdatedAt: '',
   welcomeBonusAmount: DEFAULT_WELCOME_BONUS,
   welcomeBonusRequiresDeposit: true,
+  liveChatEnabled: false,
 };
 
 export const vipRewardTiers: VipRewardTier[] = cloneDefaultVipTiers();
@@ -424,6 +478,9 @@ function seedUser(
     vipRecords: [],
     userPhoto: String((id % 5) + 1),
     status: 1,
+    withdrawLocked: false,
+    withdrawLockReason: '',
+    liveChatAllowed: false,
     createdate: id === 10001 ? '2025-01-15 10:00:00' : nowStr(),
     lastLogin: nowStr(),
     token: '',
@@ -466,6 +523,7 @@ function buildStoreSnapshot(): StoreSnapshot {
     nextTxSeq,
     nextBankId,
     nextTicketSeq,
+    nextLiveChatSeq,
     users: Array.from(usersById.values()),
     bets: Array.from(betsByUser.entries()),
     bankCards: Array.from(bankCardsByUser.entries()),
@@ -474,6 +532,7 @@ function buildStoreSnapshot(): StoreSnapshot {
     transactions: [...transactions],
     giftCodes: [...giftCodes],
     supportTickets: [...supportTickets],
+    liveChatSessions: [...liveChatSessions],
     siteSettings: { ...siteSettings },
     depositQrBase64: cachedDepositQrBase64,
     vipRewardTiers: [...vipRewardTiers],
@@ -486,6 +545,7 @@ function applyStoreSnapshot(parsed: Partial<StoreSnapshot>) {
   if (typeof parsed.nextTxSeq === 'number') nextTxSeq = Math.max(nextTxSeq, parsed.nextTxSeq);
   if (typeof parsed.nextBankId === 'number') nextBankId = Math.max(nextBankId, parsed.nextBankId);
   if (typeof parsed.nextTicketSeq === 'number') nextTicketSeq = Math.max(nextTicketSeq, parsed.nextTicketSeq);
+  if (typeof parsed.nextLiveChatSeq === 'number') nextLiveChatSeq = Math.max(nextLiveChatSeq, parsed.nextLiveChatSeq);
 
   if (Array.isArray(parsed.users) && parsed.users.length > 0) {
     usersById.clear();
@@ -498,6 +558,7 @@ function applyStoreSnapshot(parsed: Partial<StoreSnapshot>) {
         u.vipRecords = Array.isArray(u.vipRecords) ? u.vipRecords : [];
         u.withdrawLocked = Boolean(u.withdrawLocked);
         u.withdrawLockReason = typeof u.withdrawLockReason === 'string' ? u.withdrawLockReason : '';
+        u.liveChatAllowed = Boolean(u.liveChatAllowed);
         if (u.id === demoUser.id) {
           Object.assign(demoUser, u);
           usersById.set(demoUser.id, demoUser);
@@ -542,6 +603,9 @@ function applyStoreSnapshot(parsed: Partial<StoreSnapshot>) {
   if (Array.isArray(parsed.supportTickets)) {
     supportTickets.splice(0, supportTickets.length, ...parsed.supportTickets);
   }
+  if (Array.isArray(parsed.liveChatSessions)) {
+    liveChatSessions.splice(0, liveChatSessions.length, ...parsed.liveChatSessions);
+  }
   if (parsed.siteSettings && typeof parsed.siteSettings === 'object') {
     Object.assign(siteSettings, parsed.siteSettings);
     if (typeof siteSettings.welcomeBonusAmount !== 'number' || !Number.isFinite(siteSettings.welcomeBonusAmount)) {
@@ -549,6 +613,9 @@ function applyStoreSnapshot(parsed: Partial<StoreSnapshot>) {
     }
     if (typeof siteSettings.welcomeBonusRequiresDeposit !== 'boolean') {
       siteSettings.welcomeBonusRequiresDeposit = true;
+    }
+    if (typeof siteSettings.liveChatEnabled !== 'boolean') {
+      siteSettings.liveChatEnabled = false;
     }
     if (!Number.isFinite(Number(siteSettings.maxDeposit)) || siteSettings.maxDeposit < siteSettings.minDeposit) {
       siteSettings.maxDeposit = Math.max(siteSettings.minDeposit, DEFAULT_PLATFORM_LIMITS.maxDeposit);
@@ -647,6 +714,223 @@ export function allocateTicketId(): string {
   const id = `TKT-${nextTicketSeq++}`;
   persistStoreToDisk();
   return id;
+}
+
+export function allocateLiveChatId(): string {
+  const id = `LC-${nextLiveChatSeq++}`;
+  persistStoreToDisk();
+  return id;
+}
+
+export function isUserLiveChatAllowed(user?: UserAccount | null): boolean {
+  return Boolean(siteSettings.liveChatEnabled || user?.liveChatAllowed);
+}
+
+function getLiveChatHmacSecret(): Buffer {
+  return crypto
+    .createHash('sha256')
+    .update(process.env['DATABASE_URL'] || process.env['JWT_SECRET'] || 'allwin-live-chat-secret-v1')
+    .digest();
+}
+
+export function signLiveChatImageToken(imageId: string, sessionId: string): string {
+  return crypto
+    .createHmac('sha256', getLiveChatHmacSecret())
+    .update(`${imageId}:${sessionId}`)
+    .digest('hex')
+    .slice(0, 32);
+}
+
+export function buildSignedLiveChatImageUrl(imageId: string, sessionId: string): string {
+  const sig = signLiveChatImageToken(imageId, sessionId);
+  return `/api/live-chat/image/${encodeURIComponent(imageId)}?s=${encodeURIComponent(sessionId)}&sig=${sig}`;
+}
+
+export function verifyLiveChatImageToken(imageId: string, sessionId: string, sig: string): boolean {
+  if (!imageId || !sessionId || !sig || sig.length !== 32) return false;
+  const expected = signLiveChatImageToken(imageId, sessionId);
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function serializeLiveChatSession(session: LiveChatSessionRecord) {
+  const user = usersById.get(session.userId);
+  const nowMs = Date.now();
+  const remainingSeconds =
+    session.status === 'pending_user' && session.expiresAtMs > nowMs
+      ? Math.ceil((session.expiresAtMs - nowMs) / 1000)
+      : 0;
+  return {
+    ...session,
+    remainingSeconds,
+    userWithdrawLocked: Boolean(user?.withdrawLocked),
+    userWithdrawLockReason: user?.withdrawLockReason || '',
+    userLiveChatAllowed: isUserLiveChatAllowed(user),
+    messages: (session.messages || []).map((m) => ({
+      ...m,
+      imageUrl: m.imageId ? buildSignedLiveChatImageUrl(m.imageId, session.id) : undefined,
+    })),
+  };
+}
+
+export function expireStaleLiveChatSessions(nowMs = Date.now()): boolean {
+  let changed = false;
+  for (const s of liveChatSessions) {
+    if (s.status === 'pending_user' && s.expiresAtMs > 0 && nowMs >= s.expiresAtMs) {
+      const now = nowStr();
+      s.status = 'expired';
+      s.endedAt = now;
+      s.updatedAt = now;
+      s.unreadByUser = false;
+      s.messages.push({
+        id: `LCM-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+        sender: 'system',
+        senderName: 'All Win Support',
+        text: 'Live chat invitation expired after 5 minutes without acceptance.',
+        createdAt: now,
+      });
+      changed = true;
+      if (isSqlConfigured()) {
+        saveLiveChatSessionToSql(s).catch(() => {});
+      }
+    }
+  }
+  if (changed) {
+    persistStoreToDisk();
+  }
+  return changed;
+}
+
+export async function persistLiveChatSessionNow(session: LiveChatSessionRecord): Promise<void> {
+  if (isSqlConfigured()) {
+    await saveLiveChatSessionToSql(session);
+  }
+  persistStoreToDisk();
+}
+
+function loadLiveChatImgsDiskMap(): Record<string, LiveChatImageRecord> {
+  try {
+    if (!fs.existsSync(LIVE_CHAT_IMGS_PATH)) return {};
+    return JSON.parse(fs.readFileSync(LIVE_CHAT_IMGS_PATH, 'utf8')) || {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveLiveChatImage(
+  sessionId: string,
+  mime: 'image/png' | 'image/jpeg' | 'image/webp',
+  buffer: Buffer
+): Promise<LiveChatImageRecord> {
+  const id = `LCI-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  const rec: LiveChatImageRecord = {
+    id,
+    sessionId,
+    mime,
+    dataBase64: buffer.toString('base64'),
+    createdAt: nowStr(),
+  };
+  liveChatImagesCache.set(id, rec);
+  if (isSqlConfigured()) {
+    await saveLiveChatImageToSql(rec);
+  } else {
+    try {
+      const disk = loadLiveChatImgsDiskMap();
+      disk[id] = rec;
+      fs.writeFileSync(LIVE_CHAT_IMGS_PATH, JSON.stringify(disk), 'utf8');
+    } catch {
+      // ignore ephemeral disk errors
+    }
+  }
+  return rec;
+}
+
+export async function readLiveChatImage(
+  imageId: string,
+  sessionId: string
+): Promise<{ mime: string; buffer: Buffer } | null> {
+  let rec = liveChatImagesCache.get(imageId) || null;
+  if (!rec && isSqlConfigured()) {
+    rec = await loadLiveChatImageFromSql(imageId);
+    if (rec) liveChatImagesCache.set(imageId, rec);
+  }
+  if (!rec && !isSqlConfigured()) {
+    const disk = loadLiveChatImgsDiskMap();
+    rec = disk[imageId] || null;
+    if (rec) liveChatImagesCache.set(imageId, rec);
+  }
+  if (!rec || rec.sessionId !== sessionId || !rec.dataBase64) return null;
+  return {
+    mime: rec.mime || 'image/png',
+    buffer: Buffer.from(rec.dataBase64, 'base64'),
+  };
+}
+
+export async function appendLiveChatMessage(
+  session: LiveChatSessionRecord,
+  opts: {
+    sender: 'user' | 'admin';
+    senderName: string;
+    text?: unknown;
+    imageDataUrl?: unknown;
+  }
+): Promise<{ ok: true; session: ReturnType<typeof serializeLiveChatSession> } | { ok: false; status: number; error: string }> {
+  if (session.status !== 'active') {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        session.status === 'pending_admin'
+          ? 'Waiting for a customer executive to accept this live chat request.'
+          : session.status === 'pending_user'
+            ? 'Waiting for the user to accept the live chat invitation.'
+            : 'This live chat session is closed or expired.',
+    };
+  }
+
+  const text = String(opts.text ?? '').trim().slice(0, 2000);
+  const rawImg = typeof opts.imageDataUrl === 'string' ? opts.imageDataUrl.trim() : '';
+  if (!text && !rawImg) {
+    return { ok: false, status: 400, error: 'Please enter a message or attach a screenshot/photo.' };
+  }
+
+  let imageId: string | undefined;
+  let imageMime: string | undefined;
+  if (rawImg) {
+    const validated = validateLiveChatImageDataUrl(rawImg);
+    if (!validated.ok) {
+      return { ok: false, status: 400, error: validated.error };
+    }
+    const saved = await saveLiveChatImage(session.id, validated.mime, validated.buffer);
+    imageId = saved.id;
+    imageMime = saved.mime;
+  }
+
+  const now = nowStr();
+  session.messages.push({
+    id: `LCM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    sender: opts.sender,
+    senderName: opts.senderName,
+    text,
+    ...(imageId ? { imageId, imageMime } : {}),
+    createdAt: now,
+  });
+  session.updatedAt = now;
+  if (opts.sender === 'user') {
+    session.unreadByAdmin = true;
+    session.unreadByUser = false;
+  } else {
+    session.unreadByUser = true;
+    session.unreadByAdmin = false;
+  }
+  await persistLiveChatSessionNow(session);
+  return { ok: true, session: serializeLiveChatSession(session) };
+}
+
+export function createAdminLiveChatInviteWindow(nowMs = Date.now()): number {
+  return nowMs + LIVE_CHAT_INVITE_TTL_MS;
 }
 
 export function maskAccount(input: string): string {

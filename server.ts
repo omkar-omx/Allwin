@@ -18,20 +18,29 @@ import {
 } from './src/server/gameEngine.ts';
 import {
   allocateBankId,
+  allocateLiveChatId,
   allocateTicketId,
   allocateTxId,
   allocateUserId,
+  appendLiveChatMessage,
   bankCardsByUser,
   type BankCardRecord,
   betsByUser,
   demoUser,
   depositSessions,
+  expireStaleLiveChatSessions,
   giftCodes,
+  isUserLiveChatAllowed,
+  liveChatSessions,
+  type LiveChatSessionRecord,
   maskAccount,
   nowStr,
+  persistLiveChatSessionNow,
   persistStoreToDisk,
   readDepositQrBinary,
+  readLiveChatImage,
   redeemedGiftsByUser,
+  serializeLiveChatSession,
   settleUserBets,
   siteSettings,
   supportTickets,
@@ -41,6 +50,7 @@ import {
   type UserAccount,
   usersById,
   usersByMobile,
+  verifyLiveChatImageToken,
   vipRewardTiers,
   wingoOverrides,
 } from './src/server/store.ts';
@@ -145,7 +155,7 @@ const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '8mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // CORS headers (avoid wildcard '*' when credentials are enabled)
@@ -241,7 +251,7 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
   try {
     const cleanPath = req.originalUrl.split('?')[0];
 
-    if (cleanPath === '/api/game-thumb') {
+    if (cleanPath === '/api/game-thumb' || cleanPath.startsWith('/api/live-chat/image/')) {
       return next();
     }
     if (cleanPath === '/admin' || cleanPath === '/admin/' || cleanPath.endsWith('.html')) {
@@ -253,7 +263,12 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
     ) {
       return next();
     }
-    if ((cleanPath === '/api/user/access-status' || cleanPath === '/api/support/me') && !req.headers.authorization) {
+    if (
+      (cleanPath === '/api/user/access-status' ||
+        cleanPath === '/api/support/me' ||
+        cleanPath === '/api/live-chat/status') &&
+      !req.headers.authorization
+    ) {
       return next();
     }
 
@@ -265,6 +280,7 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
 
     const forceRefresh =
       cleanPath.startsWith('/admin/api') ||
+      cleanPath.startsWith('/api/live-chat/') ||
       (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
       (req.method === 'POST' &&
         (cleanPath.startsWith('/api/aviator/') || cleanPath.startsWith('/api/deposit/submit')));
@@ -2441,7 +2457,14 @@ app.get(['/support', '/support/', '/live-chat-help.html'], (_req, res) => {
 
 app.get('/api/support/me', (req, res) => {
   const active = getAuthUser(req);
-  if (!active) return res.json({ ok: true, user: null });
+  if (!active) {
+    return res.json({
+      ok: true,
+      user: null,
+      liveChatAllowed: false,
+      liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
+    });
+  }
   return res.json({
     ok: true,
     user: {
@@ -2450,7 +2473,11 @@ app.get('/api/support/me', (req, res) => {
       nickName: active.nickName,
       withdrawLocked: Boolean(active.withdrawLocked),
       withdrawLockReason: active.withdrawLockReason || '',
+      liveChatAllowed: isUserLiveChatAllowed(active),
+      liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
     },
+    liveChatAllowed: isUserLiveChatAllowed(active),
+    liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
   });
 });
 
@@ -2548,6 +2575,258 @@ app.post('/api/support/tickets/:id/reply', (req, res) => {
   persistStoreToDisk();
 
   return res.json({ ok: true, ticket });
+});
+
+function resolveOwnedLiveChatSession(
+  req: express.Request,
+  res: express.Response
+): { active: UserAccount; session: LiveChatSessionRecord } | null {
+  const active = getAuthUser(req);
+  if (!active) {
+    res.status(401).json({ ok: false, error: 'Please log in first to use Live Chat.' });
+    return null;
+  }
+  if (expireStaleLiveChatSessions()) persistStoreToDisk();
+  const session = liveChatSessions.find((s) => s.id === req.params.id && s.userId === active.id);
+  if (!session) {
+    res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    return null;
+  }
+  return { active, session };
+}
+
+app.get('/api/live-chat/image/:imageId', async (req, res) => {
+  const imageId = String(req.params.imageId || '').trim();
+  const sessionId = String(req.query.s || '').trim();
+  const sig = String(req.query.sig || '').trim();
+  if (!imageId || !sessionId || !sig || !verifyLiveChatImageToken(imageId, sessionId, sig)) {
+    return res.status(403).send('Forbidden');
+  }
+  const binary = await readLiveChatImage(imageId, sessionId);
+  if (!binary) {
+    return res.status(404).send('Not found');
+  }
+  res.setHeader('Content-Type', binary.mime);
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.send(binary.buffer);
+});
+
+app.get('/api/live-chat/status', async (req, res) => {
+  if (expireStaleLiveChatSessions()) persistStoreToDisk();
+  const active = getAuthUser(req);
+  const globalEnabled = Boolean(siteSettings.liveChatEnabled);
+  if (!active) {
+    return res.json({
+      ok: true,
+      authenticated: false,
+      allowed: false,
+      globalEnabled,
+      pendingInvite: null,
+      waitingSession: null,
+      activeSession: null,
+      sessions: [],
+    });
+  }
+
+  const userSessions = liveChatSessions.filter((s) => s.userId === active.id);
+  const pendingInvite = userSessions.find((s) => s.status === 'pending_user') || null;
+  const waitingSession = userSessions.find((s) => s.status === 'pending_admin') || null;
+  const activeSession = userSessions.find((s) => s.status === 'active') || null;
+
+  if (req.query.markRead === '1' && activeSession && activeSession.unreadByUser) {
+    activeSession.unreadByUser = false;
+    await persistLiveChatSessionNow(activeSession);
+    persistStoreToDisk();
+  }
+
+  return res.json({
+    ok: true,
+    authenticated: true,
+    userId: active.id,
+    allowed: isUserLiveChatAllowed(active),
+    globalEnabled,
+    pendingInvite: pendingInvite ? serializeLiveChatSession(pendingInvite) : null,
+    waitingSession: waitingSession ? serializeLiveChatSession(waitingSession) : null,
+    activeSession: activeSession ? serializeLiveChatSession(activeSession) : null,
+    sessions: userSessions.slice(0, 15).map(serializeLiveChatSession),
+  });
+});
+
+app.post('/api/live-chat/request', async (req, res) => {
+  const active = getAuthUser(req);
+  if (!active) {
+    return res.status(401).json({ ok: false, error: 'Please log in first to start Live Chat.' });
+  }
+  if (expireStaleLiveChatSessions()) persistStoreToDisk();
+
+  const existing = liveChatSessions.find(
+    (s) =>
+      s.userId === active.id &&
+      (s.status === 'active' || s.status === 'pending_admin' || s.status === 'pending_user')
+  );
+  if (existing) {
+    return res.json({ ok: true, reused: true, session: serializeLiveChatSession(existing) });
+  }
+
+  if (!isUserLiveChatAllowed(active)) {
+    return res.status(403).json({
+      ok: false,
+      error: 'Live Chat will unlock after an administrator allows Live Chat for you or globally.',
+    });
+  }
+
+  const subject = String(req.body?.subject || '').trim().slice(0, 140) || 'Customer Live Support';
+  const initialMessage = String(req.body?.message || '').trim().slice(0, 1000);
+  const now = nowStr();
+  const messages: LiveChatSessionRecord['messages'] = [
+    {
+      id: `LCM-${Date.now()}`,
+      sender: 'system',
+      senderName: 'All Win Support',
+      text: 'Assigning a customer executive... Please wait while our support executive accepts your request.',
+      createdAt: now,
+    },
+  ];
+  if (initialMessage) {
+    messages.push({
+      id: `LCM-${Date.now()}-1`,
+      sender: 'user',
+      senderName: active.nickName || active.mobile,
+      text: initialMessage,
+      createdAt: now,
+    });
+  }
+
+  const session: LiveChatSessionRecord = {
+    id: allocateLiveChatId(),
+    userId: active.id,
+    mobile: active.mobile,
+    nickName: active.nickName,
+    initiatedBy: 'user',
+    status: 'pending_admin',
+    executiveName: 'Customer Executive',
+    subject,
+    expiresAtMs: 0,
+    acceptedAt: '',
+    endedAt: '',
+    unreadByAdmin: true,
+    unreadByUser: false,
+    messages,
+    createdAt: now,
+    updatedAt: now,
+  };
+  liveChatSessions.unshift(session);
+  await persistLiveChatSessionNow(session);
+  persistStoreToDisk();
+  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+});
+
+app.post('/api/live-chat/:id/accept', async (req, res) => {
+  const ctx = resolveOwnedLiveChatSession(req, res);
+  if (!ctx) return;
+  const { active, session } = ctx;
+
+  if (session.status === 'expired') {
+    return res.status(410).json({
+      ok: false,
+      expired: true,
+      error: 'This live chat invitation expired after 5 minutes. Please wait for a new executive invite.',
+    });
+  }
+  if (session.status === 'active') {
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  }
+  if (session.status !== 'pending_user') {
+    return res.status(409).json({ ok: false, error: `Invitation cannot be accepted in "${session.status}" state.` });
+  }
+
+  const now = nowStr();
+  session.status = 'active';
+  session.acceptedAt = now;
+  session.unreadByAdmin = true;
+  session.unreadByUser = false;
+  session.updatedAt = now;
+  session.messages.push({
+    id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    sender: 'system',
+    senderName: 'All Win Support',
+    text: `${active.nickName || active.mobile} accepted the invitation. Live chat session started.`,
+    createdAt: now,
+  });
+  await persistLiveChatSessionNow(session);
+  persistStoreToDisk();
+  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+});
+
+app.post('/api/live-chat/:id/decline', async (req, res) => {
+  const ctx = resolveOwnedLiveChatSession(req, res);
+  if (!ctx) return;
+  const { active, session } = ctx;
+
+  if (session.status !== 'pending_user' && session.status !== 'pending_admin') {
+    return res.status(409).json({ ok: false, error: `Cannot cancel or decline in "${session.status}" state.` });
+  }
+  const now = nowStr();
+  const wasWaitingAdmin = session.status === 'pending_admin';
+  session.status = wasWaitingAdmin ? 'closed' : 'rejected';
+  session.endedAt = now;
+  session.unreadByUser = false;
+  session.unreadByAdmin = !wasWaitingAdmin;
+  session.updatedAt = now;
+  session.messages.push({
+    id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    sender: 'system',
+    senderName: 'All Win Support',
+    text: wasWaitingAdmin
+      ? 'Customer cancelled the live chat request.'
+      : `${active.nickName || active.mobile} declined the live chat invitation.`,
+    createdAt: now,
+  });
+  await persistLiveChatSessionNow(session);
+  persistStoreToDisk();
+  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+});
+
+app.post('/api/live-chat/:id/message', async (req, res) => {
+  const ctx = resolveOwnedLiveChatSession(req, res);
+  if (!ctx) return;
+  const { active, session } = ctx;
+  const result = await appendLiveChatMessage(session, {
+    sender: 'user',
+    senderName: active.nickName || active.mobile,
+    text: req.body?.text ?? req.body?.message,
+    imageDataUrl: req.body?.imageDataUrl,
+  });
+  if (!result.ok) {
+    return res.status(result.status).json({ ok: false, error: result.error });
+  }
+  return res.json({ ok: true, session: serializeLiveChatSession(result.session) });
+});
+
+app.post('/api/live-chat/:id/end', async (req, res) => {
+  const ctx = resolveOwnedLiveChatSession(req, res);
+  if (!ctx) return;
+  const { session } = ctx;
+  if (session.status === 'closed' || session.status === 'rejected' || session.status === 'expired') {
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  }
+  const now = nowStr();
+  session.status = 'closed';
+  session.endedAt = now;
+  session.unreadByUser = false;
+  session.unreadByAdmin = false;
+  session.updatedAt = now;
+  session.messages.push({
+    id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    sender: 'system',
+    senderName: 'All Win Support',
+    text: 'Live chat ended by customer.',
+    createdAt: now,
+  });
+  await persistLiveChatSessionNow(session);
+  persistStoreToDisk();
+  return res.json({ ok: true, session: serializeLiveChatSession(session) });
 });
 
 // Block direct download of raw PHP source or SQL dumps via static middleware
