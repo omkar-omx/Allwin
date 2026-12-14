@@ -280,10 +280,11 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
 
     const forceRefresh =
       cleanPath.startsWith('/admin/api') ||
-      cleanPath.startsWith('/api/live-chat/') ||
       (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
       (req.method === 'POST' &&
-        (cleanPath.startsWith('/api/aviator/') || cleanPath.startsWith('/api/deposit/submit')));
+        (cleanPath.startsWith('/api/aviator/') ||
+          cleanPath.startsWith('/api/deposit/submit') ||
+          cleanPath.startsWith('/api/live-chat/')));
     await ensureSqlHydrated(forceRefresh);
     next();
   } catch (error: unknown) {

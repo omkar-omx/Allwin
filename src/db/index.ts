@@ -35,11 +35,15 @@ function buildPoolConfig(): PoolConfig {
   const useSsl = shouldUseSsl(connectionString, process.env['SQL_HOST']);
   const ssl = useSsl ? { rejectUnauthorized: false } : undefined;
 
+  const maxConns = process.env['VERCEL'] ? 2 : 5;
+
   if (connectionString) {
     return {
       connectionString,
       ssl,
-      max: 10,
+      max: maxConns,
+      idleTimeoutMillis: 5000,
+      allowExitOnIdle: true,
       connectionTimeoutMillis: 15000,
     };
   }
@@ -52,7 +56,9 @@ function buildPoolConfig(): PoolConfig {
     password: process.env['SQL_PASSWORD'],
     database: process.env['SQL_DB_NAME'],
     ssl,
-    max: 10,
+    max: maxConns,
+    idleTimeoutMillis: 5000,
+    allowExitOnIdle: true,
     connectionTimeoutMillis: 15000,
   };
 }
