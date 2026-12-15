@@ -160,7 +160,8 @@ registerAviatorStateProvider(() => {
 export async function withAviatorTransaction<T>(
   fn: (nowMs: number) => T,
   userIds?: number[],
-  shouldCommit?: (nowMs: number) => boolean
+  shouldCommit?: (nowMs: number) => boolean,
+  options?: { tryAdvisoryLock?: boolean }
 ): Promise<T> {
   if (!isSqlConfigured()) {
     return fn(Date.now());
@@ -175,6 +176,7 @@ export async function withAviatorTransaction<T>(
       let lockedNow = Date.now();
       const txRes = await mutateAviatorStateLocked({
         userIds: cleanIds,
+        tryAdvisoryLock: Boolean(options?.tryAdvisoryLock),
         onApplySqlState: (sqlState, freshUsers) => {
           applyFreshUserBalances(freshUsers);
           if (sqlState) {
@@ -204,11 +206,13 @@ export async function withAviatorTransaction<T>(
           return out;
         },
       });
-      localAviatorVersion = txRes.version;
+      if (txRes.version > localAviatorVersion) {
+        localAviatorVersion = txRes.version;
+      }
       if (!txRes.skipped) {
         hasPersistedLiveStateInDb = true;
+        lastAviatorSqlReadMs = Date.now();
       }
-      lastAviatorSqlReadMs = Date.now();
       return txRes.result;
     } finally {
       modifiedUserIdsInTx.clear();
@@ -260,7 +264,8 @@ export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId
   }
 
   let effectiveNow = Date.now();
-  if (!hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(effectiveNow)) {
+  const mustBootRow = !hasPersistedLiveStateInDb;
+  if (mustBootRow || aviatorEngine.needsStateCommit(effectiveNow)) {
     let lockedCheckedNow = effectiveNow;
     const committedNow = await withAviatorTransaction(
       (txNow) => {
@@ -272,6 +277,7 @@ export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId
         lockedCheckedNow = txNow;
         return !hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(txNow);
       },
+      { tryAdvisoryLock: !mustBootRow },
     );
     effectiveNow =
       typeof committedNow === 'number' && Number.isFinite(committedNow) ? committedNow : lockedCheckedNow;

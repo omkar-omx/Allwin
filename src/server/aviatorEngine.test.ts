@@ -216,37 +216,52 @@ test('AviatorEngine advance fast-forwards idle gaps without burning Admin nextCr
   assert.ok(engine.phaseStartMs <= start + 120_000);
 });
 
-test('AviatorEngine needsStateCommit detects exact phase boundaries and auto-cashouts', () => {
+test('AviatorEngine needsStateCommit detects exact crash boundaries and auto-cashouts without blocking normal takeoff', () => {
   const start = 1_700_000_000_000;
   const { adapter } = createTestAdapter(1000);
   const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.9, seedHistory: false });
   engine.placeBet(10001, 0, 100, 1.5, start + 500);
 
   assert.equal(engine.needsStateCommit(start + 1000), false);
-  assert.equal(engine.needsStateCommit(start + BETTING_DURATION_MS), true);
+  // Normal betting -> flying takeoff is lock-free
+  assert.equal(engine.needsStateCommit(start + BETTING_DURATION_MS + 100), false);
+  // Reached auto-cashout DOES require a commit even if Postgres row hasn't moved out of betting yet
+  assert.equal(engine.needsStateCommit(start + BETTING_DURATION_MS + elapsedMsForMultiplier(1.5) + 50), true);
 
   engine.advance(start + BETTING_DURATION_MS + 100);
   assert.equal(engine.phase, 'flying');
   assert.equal(engine.needsStateCommit(engine.flightStartMs + 500), false);
   assert.equal(engine.needsStateCommit(engine.flightStartMs + engine.crashElapsedMs), true);
+
+  // 1.00x instant crash MUST commit right at takeoff
+  const instant = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.01, seedHistory: false });
+  assert.equal(instant.crashMultiplier, 1.0);
+  assert.equal(instant.needsStateCommit(start + BETTING_DURATION_MS), true);
 });
 
-test('AviatorEngine getPublicState and getAdminState with advanceIfNeeded=false never mutate round or crashMultiplier', () => {
+test('AviatorEngine getPublicState and getAdminState with advanceIfNeeded=false derive live phase without mutating state', () => {
   const start = 1_700_000_000_000;
   const { adapter } = createTestAdapter(1000);
-  const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.4, seedHistory: false });
+  // randFn 0.7 -> crash = 3.23x (~15,632ms flight), so +3000ms is cleanly mid-flight
+  const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.7, seedHistory: false });
   const initialRound = engine.roundId;
   const initialCrash = engine.crashMultiplier;
 
-  // Query way past BETTING_DURATION_MS in read-only mode
+  // Deterministic betting -> flying does not require a DB write lock
+  assert.equal(engine.needsStateCommit(start + BETTING_DURATION_MS + 3000), false);
+  // Crash past crashElapsedMs DOES require a DB commit
+  assert.equal(engine.needsStateCommit(start + BETTING_DURATION_MS + engine.crashElapsedMs + 10), true);
+
+  // Query past BETTING_DURATION_MS in read-only mode
   const pubSnap = engine.getPublicState(10001, start + BETTING_DURATION_MS + 3000, { advanceIfNeeded: false });
   const admSnap = engine.getAdminState(start + BETTING_DURATION_MS + 3000, { advanceIfNeeded: false });
 
   assert.equal(engine.phase, 'betting');
   assert.equal(engine.roundId, initialRound);
   assert.equal(engine.crashMultiplier, initialCrash);
-  assert.equal(pubSnap.phase, 'betting');
-  assert.equal(admSnap.phase, 'betting');
+  assert.equal(pubSnap.phase, 'flying');
+  assert.equal(admSnap.phase, 'flying');
+  assert.ok(pubSnap.multiplier > 1.0 && pubSnap.multiplier < initialCrash);
 });
 
 

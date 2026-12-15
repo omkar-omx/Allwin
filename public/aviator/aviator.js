@@ -136,9 +136,11 @@
   let lastBetsTab = '';
   let lastBetsRoundId = 0;
   const slotBtnCache = [
-    { mode: '', amtText: '', curText: '' },
-    { mode: '', amtText: '', curText: '' },
+    { mode: '', amtText: '', curText: '', isSyncing: false },
+    { mode: '', amtText: '', curText: '', isSyncing: false },
   ];
+  const slotActionInFlight = [false, false];
+  const slotPendingAction = [null, null];
 
   function apiHeaders() {
     const h = { 'Content-Type': 'application/json' };
@@ -268,8 +270,16 @@
   }
 
   async function placeBet(slot) {
+    if (slotActionInFlight[slot]) return;
     const amount = getStake(slot);
     const autoCashout = getAutoCashout(slot);
+    const viewPhase = serverState?.phase || 'betting';
+    slotActionInFlight[slot] = true;
+    slotPendingAction[slot] =
+      viewPhase === 'betting'
+        ? { mode: 'cancel', title: 'Cancel', amtText: `${amount.toFixed(2)} `, curText: 'INR', expiresAt: performance.now() + 4500 }
+        : { mode: 'cancel', title: 'Cancel', amtText: 'Waiting for next round', curText: '', expiresAt: performance.now() + 4500 };
+    updateBetButtonLabels(getInterpolatedMultiplier());
     try {
       const res = await fetch('/api/aviator/bet', {
         method: 'POST',
@@ -278,17 +288,35 @@
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
+        slotPendingAction[slot] = null;
+        slotActionInFlight[slot] = false;
+        updateBetButtonLabels(getInterpolatedMultiplier());
         showError(json.error || 'Could not place bet');
         return;
       }
+      slotPendingAction[slot] = null;
+      slotActionInFlight[slot] = false;
       latestAppliedPollSeq = ++pollSeqCounter;
       applyState(json.state, 35);
     } catch {
+      slotPendingAction[slot] = null;
+      slotActionInFlight[slot] = false;
+      updateBetButtonLabels(getInterpolatedMultiplier());
       showError('Network error placing bet');
     }
   }
 
   async function cancelBet(slot) {
+    if (slotActionInFlight[slot]) return;
+    slotActionInFlight[slot] = true;
+    slotPendingAction[slot] = {
+      mode: 'bet',
+      title: 'Bet',
+      amtText: `${getStake(slot).toFixed(2)} `,
+      curText: 'INR',
+      expiresAt: performance.now() + 4500,
+    };
+    updateBetButtonLabels(getInterpolatedMultiplier());
     try {
       const res = await fetch('/api/aviator/cancel', {
         method: 'POST',
@@ -297,17 +325,35 @@
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
+        slotPendingAction[slot] = null;
+        slotActionInFlight[slot] = false;
+        updateBetButtonLabels(getInterpolatedMultiplier());
         showError(json.error || 'Could not cancel bet');
         return;
       }
+      slotPendingAction[slot] = null;
+      slotActionInFlight[slot] = false;
       latestAppliedPollSeq = ++pollSeqCounter;
       applyState(json.state, 35);
     } catch {
+      slotPendingAction[slot] = null;
+      slotActionInFlight[slot] = false;
+      updateBetButtonLabels(getInterpolatedMultiplier());
       showError('Network error cancelling bet');
     }
   }
 
   async function cashOut(slot) {
+    if (slotActionInFlight[slot]) return;
+    slotActionInFlight[slot] = true;
+    slotPendingAction[slot] = {
+      mode: 'bet',
+      title: 'Bet',
+      amtText: `${getStake(slot).toFixed(2)} `,
+      curText: 'INR',
+      expiresAt: performance.now() + 4500,
+    };
+    updateBetButtonLabels(getInterpolatedMultiplier());
     try {
       const res = await fetch('/api/aviator/cashout', {
         method: 'POST',
@@ -316,13 +362,21 @@
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
+        slotPendingAction[slot] = null;
+        slotActionInFlight[slot] = false;
+        updateBetButtonLabels(getInterpolatedMultiplier());
         showError(json.error || 'Could not cash out');
         return;
       }
+      slotPendingAction[slot] = null;
+      slotActionInFlight[slot] = false;
       showWinToast(json.multiplier, json.payout);
       latestAppliedPollSeq = ++pollSeqCounter;
       applyState(json.state, 35);
     } catch {
+      slotPendingAction[slot] = null;
+      slotActionInFlight[slot] = false;
+      updateBetButtonLabels(getInterpolatedMultiplier());
       showError('Network error cashing out');
     }
   }
@@ -617,35 +671,52 @@
 
   function updateBetButtonLabels(mult) {
     if (!serverState) return;
+    const nowPerf = performance.now();
     for (let slot = 0; slot < 2; slot++) {
       const btn = document.getElementById(`actionBtn${slot}`);
       if (!btn) continue;
-      const activeBet = (serverState.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
-      const queuedBet = (serverState.myQueuedBets || []).find((b) => b.slot === slot);
 
+      const pend = slotPendingAction[slot];
       let mode = 'bet';
       let titleText = 'Bet';
       let amtText = `${getStake(slot).toFixed(2)} `;
       let curText = 'INR';
+      let isSyncing = false;
 
-      if (serverState.phase === 'flying' && activeBet) {
-        mode = 'cashout';
-        titleText = 'Cash Out';
-        amtText = `${(activeBet.amount * mult).toFixed(2)} `;
-      } else if (queuedBet) {
-        mode = 'cancel';
-        titleText = 'Cancel';
-        amtText = 'Waiting for next round';
-        curText = '';
-      } else if (serverState.phase === 'betting' && activeBet) {
-        mode = 'cancel';
-        titleText = 'Cancel';
-        amtText = `${activeBet.amount.toFixed(2)} `;
+      if (pend && nowPerf < pend.expiresAt) {
+        mode = pend.mode;
+        titleText = pend.title;
+        amtText = pend.amtText;
+        curText = pend.curText;
+        isSyncing = true;
+      } else {
+        const activeBet = (serverState.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
+        const queuedBet = (serverState.myQueuedBets || []).find((b) => b.slot === slot);
+
+        if (serverState.phase === 'flying' && activeBet) {
+          mode = 'cashout';
+          titleText = 'Cash Out';
+          amtText = `${(activeBet.amount * mult).toFixed(2)} `;
+        } else if (queuedBet) {
+          mode = 'cancel';
+          titleText = 'Cancel';
+          amtText = 'Waiting for next round';
+          curText = '';
+        } else if (serverState.phase === 'betting' && activeBet) {
+          mode = 'cancel';
+          titleText = 'Cancel';
+          amtText = `${activeBet.amount.toFixed(2)} `;
+        }
       }
 
       const cache = slotBtnCache[slot];
-      if (cache.mode === mode && cache.amtText === amtText && cache.curText === curText) {
+      if (cache.mode === mode && cache.amtText === amtText && cache.curText === curText && cache.isSyncing === isSyncing) {
         continue;
+      }
+
+      if (cache.isSyncing !== isSyncing) {
+        btn.classList.toggle('is-syncing', isSyncing);
+        cache.isSyncing = isSyncing;
       }
 
       if (cache.mode !== mode) {
@@ -1018,8 +1089,8 @@
         nextDelay = 900;
       } else if (serverState?.phase === 'flying') {
         nextDelay = 110;
-      } else if (serverState?.phase === 'betting' && bettingRemainingSmoothMs <= 750) {
-        nextDelay = 55;
+      } else if (serverState?.phase === 'betting' && bettingRemainingSmoothMs <= 800) {
+        nextDelay = 50;
       } else if (serverState?.phase === 'crashed' && performance.now() - crashedEnteredPerfMs >= 1300) {
         nextDelay = 70;
       }

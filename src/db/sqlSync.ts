@@ -1015,6 +1015,7 @@ export async function readUsersBalancesFromSql(
 
 export async function mutateAviatorStateLocked<T>(opts: {
   userIds?: number[];
+  tryAdvisoryLock?: boolean;
   onApplySqlState: (
     row: AviatorPersistedState | null,
     freshUsers: Map<number, { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }>
@@ -1025,6 +1026,16 @@ export async function mutateAviatorStateLocked<T>(opts: {
   getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
 }): Promise<{ result: T; version: number; skipped?: boolean }> {
   return await db.transaction(async (tx) => {
+    if (opts.tryAdvisoryLock) {
+      const lockRes = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(991001) AS acquired`);
+      const row0 = (lockRes as unknown as Array<{ acquired?: boolean }>)?.[0];
+      if (row0 && row0.acquired === false) {
+        return { result: undefined as unknown as T, version: 0, skipped: true };
+      }
+    } else {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(991001)`);
+    }
+
     let avRows = await tx
       .select({
         roundId: aviatorState.roundId,
