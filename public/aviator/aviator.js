@@ -282,7 +282,7 @@
         return;
       }
       latestAppliedPollSeq = ++pollSeqCounter;
-      applyState(json.state, performance.now());
+      applyState(json.state, 35);
     } catch {
       showError('Network error placing bet');
     }
@@ -301,7 +301,7 @@
         return;
       }
       latestAppliedPollSeq = ++pollSeqCounter;
-      applyState(json.state, performance.now());
+      applyState(json.state, 35);
     } catch {
       showError('Network error cancelling bet');
     }
@@ -321,13 +321,13 @@
       }
       showWinToast(json.multiplier, json.payout);
       latestAppliedPollSeq = ++pollSeqCounter;
-      applyState(json.state, performance.now());
+      applyState(json.state, 35);
     } catch {
       showError('Network error cashing out');
     }
   }
 
-  function applyState(nextState, syncMidPerfMs = performance.now()) {
+  function applyState(nextState, sampleAgeMs = 60) {
     if (!nextState) return;
     if (nextState.user && nextState.user.requiresDeposit) {
       window.location.replace('/#/wallet/Recharge?depositRequired=1');
@@ -358,9 +358,9 @@
     serverState = nextState;
 
     const perfNow = performance.now();
-    const sampleAgeMs = Math.max(0, perfNow - syncMidPerfMs);
+    const safeAgeMs = Math.max(0, Math.min(220, Number(sampleAgeMs) || 0));
     if (nextState.phase === 'betting') {
-      const estRemaining = Math.max(0, (nextState.bettingRemainingMs ?? 0) - sampleAgeMs);
+      const estRemaining = Math.max(0, (nextState.bettingRemainingMs ?? 0) - safeAgeMs);
       if (clockRoundId !== nextState.roundId || clockPhase !== 'betting') {
         clockRoundId = nextState.roundId;
         clockPhase = 'betting';
@@ -380,7 +380,7 @@
       }
     } else if (nextState.phase === 'flying') {
       const serverElapsed = Math.max(0, nextState.elapsedMs || 0);
-      const estBuffered = Math.max(0, serverElapsed + sampleAgeMs - DISPLAY_LAG_MS);
+      const estBuffered = Math.max(0, serverElapsed + safeAgeMs - DISPLAY_LAG_MS);
       const cappedTarget = Math.min(estBuffered, Math.max(0, serverElapsed - 15));
       if (clockRoundId !== nextState.roundId || clockPhase !== 'flying') {
         clockRoundId = nextState.roundId;
@@ -399,7 +399,7 @@
         const maxSafe = Math.max(0, confirmedServerElapsedMs - 15);
         const targetNow = Math.min(estBuffered, maxSafe);
         const drift = targetNow - visualElapsedMs;
-        if (drift > 1800 || drift < -1800) {
+        if (drift > 3500 || drift < -3500) {
           visualElapsedMs = targetNow;
           pendingElapsedDriftMs = 0;
         } else {
@@ -1003,8 +1003,9 @@
         if (json.ok && mySeq > latestAppliedPollSeq) {
           latestAppliedPollSeq = mySeq;
           const rtt = Math.max(0, respEndPerfMs - reqStartPerfMs);
-          const syncMidPerfMs = reqStartPerfMs + Math.min(rtt, 500) * 0.5;
-          applyState(json, syncMidPerfMs);
+          // Only the return network leg ages the server-computed snapshot (even when a DB commit took 500-900ms)
+          const estSampleAgeMs = Math.min(180, rtt * 0.35);
+          applyState(json, estSampleAgeMs);
         }
       }
     } catch {
@@ -1012,15 +1013,15 @@
     } finally {
       if (abortTimer) clearTimeout(abortTimer);
       pollInFlight = false;
-      let nextDelay = 220;
+      let nextDelay = 200;
       if (document.hidden) {
         nextDelay = 900;
       } else if (serverState?.phase === 'flying') {
         nextDelay = 110;
       } else if (serverState?.phase === 'betting' && bettingRemainingSmoothMs <= 750) {
-        nextDelay = 60;
-      } else if (serverState?.phase === 'crashed' && performance.now() - crashedEnteredPerfMs >= 1500) {
-        nextDelay = 80;
+        nextDelay = 55;
+      } else if (serverState?.phase === 'crashed' && performance.now() - crashedEnteredPerfMs >= 1300) {
+        nextDelay = 70;
       }
       scheduleNextPoll(nextDelay);
     }

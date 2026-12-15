@@ -93,7 +93,7 @@ export interface AviatorAccountAdapter {
 }
 
 export const BETTING_DURATION_MS = 4000;
-export const CRASHED_DURATION_MS = 2200;
+export const CRASHED_DURATION_MS = 2000;
 export const MULTIPLIER_GROWTH_RATE = 0.000075;
 
 const BOT_NAMES = [
@@ -383,12 +383,13 @@ export class AviatorEngine {
         if (nowMs < takeoffAt) {
           break;
         }
+        const actualTakeoffAt = nowMs - takeoffAt <= 1200 ? nowMs : takeoffAt;
         this.phase = 'flying';
-        this.flightStartMs = takeoffAt;
-        this.phaseStartMs = takeoffAt;
+        this.flightStartMs = actualTakeoffAt;
+        this.phaseStartMs = actualTakeoffAt;
         // Handle instant 1.00x crash immediately
         if (this.crashMultiplier <= 1.0) {
-          this.handleCrash(takeoffAt);
+          this.handleCrash(actualTakeoffAt);
           continue;
         }
       }
@@ -415,7 +416,8 @@ export class AviatorEngine {
         if (nowMs < nextBettingAt) {
           break;
         }
-        this.startNextRound(nextBettingAt);
+        const actualBettingStartAt = nowMs - nextBettingAt <= 1200 ? nowMs : nextBettingAt;
+        this.startNextRound(actualBettingStartAt);
       }
     }
   }

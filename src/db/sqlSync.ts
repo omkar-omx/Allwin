@@ -1025,19 +1025,7 @@ export async function mutateAviatorStateLocked<T>(opts: {
   getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
 }): Promise<{ result: T; version: number; skipped?: boolean }> {
   return await db.transaction(async (tx) => {
-    await tx
-      .insert(aviatorState)
-      .values({
-        id: 1,
-        roundId: 10001,
-        version: 1,
-        history: [],
-        myBetHistory: [],
-        liveState: null,
-      })
-      .onConflictDoNothing();
-
-    const avRows = await tx
+    let avRows = await tx
       .select({
         roundId: aviatorState.roundId,
         version: aviatorState.version,
@@ -1048,6 +1036,31 @@ export async function mutateAviatorStateLocked<T>(opts: {
       .from(aviatorState)
       .where(sql`${aviatorState.id} = 1`)
       .for('update');
+
+    if (avRows.length === 0) {
+      await tx
+        .insert(aviatorState)
+        .values({
+          id: 1,
+          roundId: 10001,
+          version: 1,
+          history: [],
+          myBetHistory: [],
+          liveState: null,
+        })
+        .onConflictDoNothing();
+      avRows = await tx
+        .select({
+          roundId: aviatorState.roundId,
+          version: aviatorState.version,
+          history: aviatorState.history,
+          myBetHistory: aviatorState.myBetHistory,
+          liveState: aviatorState.liveState,
+        })
+        .from(aviatorState)
+        .where(sql`${aviatorState.id} = 1`)
+        .for('update');
+    }
 
     const avRow = avRows[0];
     const sqlState: AviatorPersistedState | null = avRow
