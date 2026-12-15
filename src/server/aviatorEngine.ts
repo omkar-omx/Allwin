@@ -355,6 +355,15 @@ export class AviatorEngine {
     return this.hasReachedAutoCashout(Math.max(0, nowMs - this.flightStartMs));
   }
 
+  public canDeferCrashCommit(nowMs: number = Date.now()): boolean {
+    if (this.phase === 'crashed') return false;
+    const view = this.resolveViewState(nowMs);
+    if (view.phase !== 'crashed') return false;
+    // If an active bet had auto-cashout before crash, commit synchronously so credit & win toast settle before crashed view
+    if (this.hasReachedAutoCashout(this.crashElapsedMs)) return false;
+    return true;
+  }
+
   private resolveViewState(nowMs: number): {
     phase: AviatorPhase;
     mult: number;
@@ -775,9 +784,31 @@ export class AviatorEngine {
     const totalBetAmount = Number(allBets.reduce((acc, r) => acc + r.amount, 0).toFixed(2));
     const cashedCount = allBets.filter((r) => r.cashedOut).length;
 
-    const myActiveBets = this.activeBets.filter((b) => b.userId === userId);
+    const isDeferredCrash = this.phase !== 'crashed' && view.phase === 'crashed';
+    const myActiveBets = this.activeBets
+      .filter((b) => b.userId === userId)
+      .map((b) =>
+        isDeferredCrash && b.status === 'active'
+          ? { ...b, status: 'lost' as const, cashoutMultiplier: null, payout: 0 }
+          : b
+      );
     const myQueuedBets = this.queuedBets.filter((b) => b.userId === userId);
     const myHistory = this.myBetHistory.filter((h) => h.userId === userId).slice(0, 40);
+    const publicHistory =
+      isDeferredCrash && this.history[0]?.roundId !== this.roundId
+        ? [
+            {
+              roundId: this.roundId,
+              crashMultiplier: this.crashMultiplier,
+              endedAt: new Date(
+                this.crashMultiplier <= 1.0
+                  ? this.phaseStartMs + BETTING_DURATION_MS
+                  : this.flightStartMs + this.crashElapsedMs
+              ).toISOString(),
+            },
+            ...this.history,
+          ].slice(0, 30)
+        : this.history.slice(0, 30);
 
     // Top wins list combines highest real & notable round wins
     const topWins = [...this.myBetHistory.filter((h) => h.status === 'cashed')]
@@ -796,7 +827,7 @@ export class AviatorEngine {
       balance,
       minBet: limits.minBet,
       maxBet: limits.maxBet,
-      history: this.history.slice(0, 30),
+      history: publicHistory,
       myActiveBets,
       myQueuedBets,
       allBets,

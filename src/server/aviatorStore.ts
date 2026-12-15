@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import {
   AviatorEngine,
   type AviatorAccountAdapter,
@@ -32,7 +33,33 @@ let hasPersistedLiveStateInDb = false;
 let lastAviatorSqlReadMs = 0;
 let lastUserBalanceReadMs = 0;
 let inFlightAviatorRead: Promise<void> | null = null;
+let inFlightCrashCommit: Promise<void> | null = null;
 let localTxChain: Promise<unknown> = Promise.resolve();
+
+function triggerDeferredCrashCommit(): void {
+  if (inFlightCrashCommit || inFlightAviatorTx) return;
+  const commitPromise = withAviatorTransaction(
+    (txNow) => {
+      aviatorEngine.advance(txNow);
+      return txNow;
+    },
+    undefined,
+    (txNow) => !hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(txNow),
+    { tryAdvisoryLock: true },
+  )
+    .catch((err) => {
+      console.error('Deferred Aviator crash commit failed:', err);
+    })
+    .finally(() => {
+      if (inFlightCrashCommit === commitPromise) {
+        inFlightCrashCommit = null;
+      }
+    });
+  inFlightCrashCommit = commitPromise.then(() => undefined);
+  if (process.env.VERCEL) {
+    waitUntil(inFlightCrashCommit);
+  }
+}
 
 function applyFreshUserBalances(
   freshUsers: Map<
@@ -229,49 +256,63 @@ export async function withAviatorTransaction<T>(
   return queued;
 }
 
-export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId?: number): Promise<number> {
+export async function ensureAviatorSynced(
+  nowMs: number = Date.now(),
+  authUserId?: number,
+  options?: { deferCrashCommit?: boolean }
+): Promise<number> {
   if (!isSqlConfigured()) {
     aviatorEngine.advance(nowMs);
     return nowMs;
   }
 
-  // Always read fresh authoritative Postgres state (coalescing only currently in-flight concurrent reads)
-  // Run optional auth balance refresh in parallel to eliminate sequential SQL hop latency
+  // Always read fresh authoritative Postgres state (coalescing concurrent reads),
+  // but skip overwriting local memory while an in-flight transaction is actively mutating it.
   const needBalRefresh = Boolean(authUserId && usersById.has(authUserId) && nowMs - lastUserBalanceReadMs >= 600);
   if (needBalRefresh) {
     lastUserBalanceReadMs = nowMs;
   }
 
-  if (!inFlightAviatorRead) {
-    inFlightAviatorRead = (async () => {
-      try {
-        const avState = await readAviatorStateFromSql();
-        if (avState) {
-          applyHydratedAviatorState(avState, true);
+  if (!inFlightAviatorTx) {
+    if (!inFlightAviatorRead) {
+      inFlightAviatorRead = (async () => {
+        try {
+          const avState = await readAviatorStateFromSql();
+          if (avState && !inFlightAviatorTx) {
+            applyHydratedAviatorState(avState, !hasPersistedLiveStateInDb);
+          }
+          lastAviatorSqlReadMs = Date.now();
+        } catch (err) {
+          console.error('Aviator SQL read failed:', err);
+        } finally {
+          inFlightAviatorRead = null;
         }
-        lastAviatorSqlReadMs = Date.now();
-      } catch (err) {
-        console.error('Aviator SQL read failed:', err);
-      } finally {
-        inFlightAviatorRead = null;
-      }
-    })();
-  }
+      })();
+    }
 
-  if (needBalRefresh && authUserId) {
-    await Promise.all([
-      inFlightAviatorRead,
-      readUsersBalancesFromSql([authUserId])
-        .then((fresh) => applyFreshUserBalances(fresh))
-        .catch(() => {}),
-    ]);
-  } else {
-    await inFlightAviatorRead;
+    if (needBalRefresh && authUserId) {
+      await Promise.all([
+        inFlightAviatorRead,
+        readUsersBalancesFromSql([authUserId])
+          .then((fresh) => applyFreshUserBalances(fresh))
+          .catch(() => {}),
+      ]);
+    } else {
+      await inFlightAviatorRead;
+    }
+  } else if (needBalRefresh && authUserId) {
+    await readUsersBalancesFromSql([authUserId])
+      .then((fresh) => applyFreshUserBalances(fresh))
+      .catch(() => {});
   }
 
   let effectiveNow = Date.now();
   const mustBootRow = !hasPersistedLiveStateInDb;
   if (mustBootRow || aviatorEngine.needsStateCommit(effectiveNow)) {
+    if (options?.deferCrashCommit && !mustBootRow && aviatorEngine.canDeferCrashCommit(effectiveNow)) {
+      triggerDeferredCrashCommit();
+      return effectiveNow;
+    }
     let lockedCheckedNow = effectiveNow;
     const committedNow = await withAviatorTransaction(
       (txNow) => {

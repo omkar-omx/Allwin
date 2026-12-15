@@ -2266,7 +2266,7 @@ function buildAviatorStatePayload(authUser: ReturnType<typeof getAuthUser>, sync
 app.get('/api/aviator/state', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const authUser = getAuthUser(req);
-  const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
+  const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id, { deferCrashCommit: true });
   return res.json(buildAviatorStatePayload(authUser, syncedNow));
 });
 
@@ -2290,8 +2290,9 @@ app.get('/api/aviator/stream', async (req, res) => {
   let lastStreamPhase = 'betting';
   try {
     while (!closed && Date.now() < hardDeadlineMs && (Date.now() < softDeadlineMs || lastStreamPhase === 'flying')) {
+      const tickStartedAt = Date.now();
       const authUser = getAuthUser(req);
-      const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
+      const syncedNow = await ensureAviatorSynced(tickStartedAt, authUser?.id, { deferCrashCommit: true });
       if (closed) break;
       const payload = buildAviatorStatePayload(authUser, syncedNow);
       lastStreamPhase = payload.phase;
@@ -2300,12 +2301,13 @@ app.get('/api/aviator/stream', async (req, res) => {
       if (payload.user?.requiresDeposit) {
         break;
       }
-      const waitMs =
+      const targetPeriodMs =
         payload.phase === 'flying'
-          ? 140
+          ? 125
           : payload.phase === 'betting' && payload.bettingRemainingMs <= 750
             ? 60
-            : 240;
+            : 200;
+      const waitMs = Math.max(15, targetPeriodMs - (Date.now() - tickStartedAt));
       await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
     if (!closed) {

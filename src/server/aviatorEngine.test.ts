@@ -264,5 +264,35 @@ test('AviatorEngine getPublicState and getAdminState with advanceIfNeeded=false 
   assert.ok(pubSnap.multiplier > 1.0 && pubSnap.multiplier < initialCrash);
 });
 
+test('AviatorEngine canDeferCrashCommit allows non-blocking crash views except when auto-cashout is pending', () => {
+  const start = 1_700_000_000_000;
+  const { adapter } = createTestAdapter(1000);
+  // randFn 0.7 -> crash = 3.23x
+  const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.7, seedHistory: false });
+  engine.placeBet(10001, 0, 100, null, start + 500);
+  engine.advance(start + BETTING_DURATION_MS + 100);
+  assert.equal(engine.phase, 'flying');
+
+  // Before crash time: cannot defer crash
+  assert.equal(engine.canDeferCrashCommit(engine.flightStartMs + 500), false);
+
+  // At/after crash time with no uncredited auto-cashout: can defer crash DB commit!
+  const afterCrashMs = engine.flightStartMs + engine.crashElapsedMs + 25;
+  assert.equal(engine.canDeferCrashCommit(afterCrashMs), true);
+  const view = engine.getPublicState(10001, afterCrashMs, { advanceIfNeeded: false });
+  assert.equal(engine.phase, 'flying');
+  assert.equal(view.phase, 'crashed');
+  assert.equal(view.crashedAt, engine.crashMultiplier);
+  assert.equal(view.history[0]?.roundId, engine.roundId);
+  assert.equal(view.myActiveBets[0]?.status, 'lost');
+
+  // When an uncredited auto-cashout exists before crash, commit synchronously instead of deferring
+  const autoEngine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.7, seedHistory: false });
+  autoEngine.placeBet(10001, 0, 100, 1.5, start + 500);
+  autoEngine.advance(start + BETTING_DURATION_MS + 100);
+  assert.equal(autoEngine.canDeferCrashCommit(autoEngine.flightStartMs + autoEngine.crashElapsedMs + 25), false);
+});
+
+
 
 
