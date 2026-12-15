@@ -960,8 +960,8 @@ export async function readAviatorStateFromSql(): Promise<AviatorPersistedState |
     .select({
       roundId: aviatorState.roundId,
       version: aviatorState.version,
-      history: aviatorState.history,
-      myBetHistory: aviatorState.myBetHistory,
+      history: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.history} ELSE '[]'::jsonb END`,
+      myBetHistory: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.myBetHistory} ELSE '[]'::jsonb END`,
       liveState: aviatorState.liveState,
     })
     .from(aviatorState)

@@ -98,6 +98,7 @@
 
   // App State
   const PHASE_ORDER = { betting: 0, flying: 1, crashed: 2 };
+  const DISPLAY_LAG_MS = 260;
   let serverState = null;
   let lastPhase = 'betting';
   let lastRoundId = 0;
@@ -118,13 +119,13 @@
   let clockRoundId = 0;
   let clockPhase = 'betting';
   let visualElapsedMs = 0;
+  let confirmedServerElapsedMs = 0;
   let pendingElapsedDriftMs = 0;
   let bettingRemainingSmoothMs = 5000;
   let pendingBettingDriftMs = 0;
   let lastRafPerfMs = performance.now();
   let boardW = 0;
   let boardH = 0;
-  let sunburstCache = null;
   let lastRenderedTier = '';
   let lastDisplayedMultText = '';
   let lastWaitPctText = '';
@@ -232,15 +233,17 @@
     if (!serverState) return;
     if (serverState.phase === 'flying') {
       let corr = 0;
-      if (Math.abs(pendingElapsedDriftMs) > 20) {
-        corr = Math.max(-dtMs * 0.08, Math.min(dtMs * 0.14, pendingElapsedDriftMs * 0.08));
+      if (Math.abs(pendingElapsedDriftMs) > 45) {
+        corr = Math.max(-dtMs * 0.03, Math.min(dtMs * 0.04, pendingElapsedDriftMs * 0.05));
         pendingElapsedDriftMs -= corr;
       }
-      visualElapsedMs += Math.max(0, dtMs + corr);
+      // Strictly cap visual climb below the last server-confirmed safe timestamp so multiplier never overshoots crash
+      const maxSafeElapsed = Math.max(0, confirmedServerElapsedMs - 15);
+      visualElapsedMs = Math.min(maxSafeElapsed, visualElapsedMs + Math.max(0, dtMs + corr));
     } else if (serverState.phase === 'betting') {
       let corr = 0;
-      if (Math.abs(pendingBettingDriftMs) > 25) {
-        corr = Math.max(-dtMs * 0.15, Math.min(dtMs * 0.15, pendingBettingDriftMs * 0.1));
+      if (Math.abs(pendingBettingDriftMs) > 35) {
+        corr = Math.max(-dtMs * 0.08, Math.min(dtMs * 0.08, pendingBettingDriftMs * 0.08));
         pendingBettingDriftMs -= corr;
       }
       bettingRemainingSmoothMs = Math.max(0, bettingRemainingSmoothMs - dtMs + corr);
@@ -258,7 +261,7 @@
     if (serverState.phase === 'crashed') return serverState.crashedAt || serverState.multiplier || 1.0;
     const effectiveElapsed = getCurrentFlyingElapsedMs();
     const est = Math.floor(Math.exp(MULTIPLIER_GROWTH_RATE * effectiveElapsed) * 100) / 100;
-    return Math.max(serverState.multiplier || 1.0, est);
+    return Math.max(1.0, est);
   }
 
   async function placeBet(slot) {
@@ -361,6 +364,7 @@
         bettingRemainingSmoothMs = estRemaining;
         pendingBettingDriftMs = 0;
         visualElapsedMs = 0;
+        confirmedServerElapsedMs = 0;
         pendingElapsedDriftMs = 0;
       } else {
         const drift = estRemaining - bettingRemainingSmoothMs;
@@ -372,24 +376,30 @@
         }
       }
     } else if (nextState.phase === 'flying') {
-      const estElapsed = Math.max(0, (nextState.elapsedMs || 0) + sampleAgeMs);
+      const serverElapsed = Math.max(0, nextState.elapsedMs || 0);
       if (clockRoundId !== nextState.roundId || clockPhase !== 'flying') {
         clockRoundId = nextState.roundId;
         clockPhase = 'flying';
-        visualElapsedMs = estElapsed;
+        confirmedServerElapsedMs = serverElapsed;
+        const estBuffered = Math.max(0, serverElapsed + sampleAgeMs - DISPLAY_LAG_MS);
+        visualElapsedMs = Math.min(estBuffered, Math.max(0, serverElapsed - 15));
         pendingElapsedDriftMs = 0;
       } else {
-        const drift = estElapsed - visualElapsedMs;
+        confirmedServerElapsedMs = Math.max(confirmedServerElapsedMs, serverElapsed);
+        const estBuffered = Math.max(0, serverElapsed + sampleAgeMs - DISPLAY_LAG_MS);
+        const cappedTarget = Math.min(estBuffered, Math.max(0, confirmedServerElapsedMs - 15));
+        const drift = cappedTarget - visualElapsedMs;
         if (drift > 1400 || drift < -1800) {
-          visualElapsedMs = estElapsed;
+          visualElapsedMs = cappedTarget;
           pendingElapsedDriftMs = 0;
         } else {
-          pendingElapsedDriftMs = drift;
+          pendingElapsedDriftMs = pendingElapsedDriftMs * 0.4 + drift * 0.6;
         }
       }
     } else {
       clockRoundId = nextState.roundId;
       clockPhase = 'crashed';
+      confirmedServerElapsedMs = 0;
       pendingElapsedDriftMs = 0;
       pendingBettingDriftMs = 0;
     }
@@ -676,7 +686,6 @@
     if (canvas.width !== nextW || canvas.height !== nextH) {
       canvas.width = nextW;
       canvas.height = nextH;
-      sunburstCache = null;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
@@ -769,38 +778,26 @@
     ctx.restore();
   }
 
-  function getSunburstOffscreen(w, h) {
-    const radius = Math.ceil(Math.hypot(w, h) * 1.3);
-    if (sunburstCache && sunburstCache.radius === radius) return sunburstCache;
-    const off = document.createElement('canvas');
-    off.width = radius * 2;
-    off.height = radius * 2;
-    const octx = off.getContext('2d');
-    const rayCount = 28;
-    const step = (Math.PI * 2) / rayCount;
-    octx.translate(radius, radius);
-    octx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    for (let i = 0; i < rayCount; i++) {
-      const a0 = i * step;
-      const a1 = a0 + step * 0.44;
-      octx.beginPath();
-      octx.moveTo(0, 0);
-      octx.lineTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
-      octx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
-      octx.closePath();
-      octx.fill();
-    }
-    sunburstCache = { canvas: off, radius };
-    return sunburstCache;
-  }
-
   function drawSunburst(cx, cy, w, h, nowMs) {
+    const rayCount = 28;
+    const radius = Math.hypot(w, h) * 1.3;
     const rot = animationEnabled ? ((nowMs / 1000) * 0.12) % (Math.PI * 2) : 0;
-    const cache = getSunburstOffscreen(w, h);
+    const step = (Math.PI * 2) / rayCount;
+
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);
-    ctx.drawImage(cache.canvas, -cache.radius, -cache.radius);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.beginPath();
+    for (let i = 0; i < rayCount; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.44;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
+      ctx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
+      ctx.closePath();
+    }
+    ctx.fill();
     ctx.restore();
   }
 
@@ -975,7 +972,7 @@
     const mySeq = ++pollSeqCounter;
     const reqStartPerfMs = performance.now();
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const abortTimer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
       const qs = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
       const res = await fetch(`/api/aviator/state${qs}`, {
@@ -1002,7 +999,8 @@
     } finally {
       if (abortTimer) clearTimeout(abortTimer);
       pollInFlight = false;
-      scheduleNextPoll(document.hidden ? 900 : 240);
+      const nextDelay = document.hidden ? 900 : serverState?.phase === 'flying' ? 110 : 250;
+      scheduleNextPoll(nextDelay);
     }
   }
 
