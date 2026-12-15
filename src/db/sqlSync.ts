@@ -1,5 +1,5 @@
 import { waitUntil } from '@vercel/functions';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { db, isSqlConfigured } from './index.ts';
 import {
   appSequences,
@@ -335,8 +335,13 @@ async function performSqlHydration(): Promise<void> {
       aviatorState: avRow
         ? {
             roundId: avRow.roundId,
+            version: Number(avRow.version || 1),
             history: Array.isArray(avRow.history) ? avRow.history : [],
             myBetHistory: Array.isArray(avRow.myBetHistory) ? avRow.myBetHistory : [],
+            liveState:
+              avRow.liveState && typeof avRow.liveState === 'object'
+                ? (avRow.liveState as Record<string, unknown>)
+                : null,
           }
         : null,
     });
@@ -555,8 +560,12 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           });
       }
 
+      const validUserIds = new Set(snap.users.map((u) => u.id));
+
       // 4. Bank Cards
-      const allCards = snap.bankCards.flatMap(([, list]) => list);
+      const allCards = snap.bankCards
+        .filter(([userId]) => validUserIds.has(userId))
+        .flatMap(([, list]) => list);
       if (allCards.length > 0) {
         await tx
           .insert(bankCards)
@@ -589,11 +598,12 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
       }
 
       // 5. Transactions
-      if (snap.transactions.length > 0) {
+      const validTransactions = snap.transactions.filter((t) => validUserIds.has(t.userId));
+      if (validTransactions.length > 0) {
         await tx
           .insert(transactionsTable)
           .values(
-            snap.transactions.map((t) => ({
+            validTransactions.map((t) => ({
               id: t.id,
               type: t.type,
               userId: t.userId,
@@ -618,7 +628,9 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
       }
 
       // 6. Lottery Bets
-      const allBets = snap.bets.flatMap(([userId, list]) =>
+      const allBets = snap.bets
+        .filter(([userId]) => validUserIds.has(userId))
+        .flatMap(([userId, list]) =>
         list.map((b) => ({
           orderNumber: b.orderNumber,
           userId,
@@ -681,9 +693,9 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
       }
 
       // 7b. Redeemed Gifts (insert any newly redeemed user+code pairs)
-      const desiredRedeemed = snap.redeemedGifts.flatMap(([userId, codes]) =>
-        codes.map((code) => ({ userId, code }))
-      );
+      const desiredRedeemed = snap.redeemedGifts
+        .filter(([userId]) => validUserIds.has(userId))
+        .flatMap(([userId, codes]) => codes.map((code) => ({ userId, code })));
       if (desiredRedeemed.length > 0) {
         const existingRedeemed = await tx.select().from(redeemedGifts);
         const existingKeys = new Set(existingRedeemed.map((r) => `${r.userId}:${r.code}`));
@@ -694,11 +706,12 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
       }
 
       // 8. Support Tickets
-      if (snap.supportTickets.length > 0) {
+      const validSupportTickets = snap.supportTickets.filter((t) => t.userId === null || validUserIds.has(t.userId));
+      if (validSupportTickets.length > 0) {
         await tx
           .insert(supportTicketsTable)
           .values(
-            snap.supportTickets.map((t) => ({
+            validSupportTickets.map((t) => ({
               id: t.id,
               userId: t.userId,
               mobile: t.mobile,
@@ -725,11 +738,12 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
       }
 
       // 8b. Live Chat Sessions
-      if (snap.liveChatSessions.length > 0) {
+      const validLiveChats = snap.liveChatSessions.filter((c) => validUserIds.has(c.userId));
+      if (validLiveChats.length > 0) {
         await tx
           .insert(liveChatSessionsTable)
           .values(
-            snap.liveChatSessions.map((c) => ({
+            validLiveChats.map((c) => ({
               id: c.id,
               userId: c.userId,
               mobile: c.mobile,
@@ -824,26 +838,39 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           });
       }
 
-      // 11. Aviator State
+      // 11. Aviator State (only write if Postgres doesn't already hold a newer atomic live version)
       if (snap.aviatorState) {
-        await tx
-          .insert(aviatorState)
-          .values({
-            id: 1,
-            roundId: snap.aviatorState.roundId ?? 1000,
-            history: snap.aviatorState.history ?? [],
-            myBetHistory: snap.aviatorState.myBetHistory ?? [],
-            updatedAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: aviatorState.id,
-            set: {
-              roundId: sql`excluded.round_id`,
-              history: sql`excluded.history`,
-              myBetHistory: sql`excluded.my_bet_history`,
+        const snapVersion = Math.max(1, Number(snap.aviatorState.version ?? 1));
+        const existingAv = await tx
+          .select({ version: aviatorState.version })
+          .from(aviatorState)
+          .where(sql`${aviatorState.id} = 1`)
+          .limit(1);
+        const curVersion = existingAv[0] ? Number(existingAv[0].version || 1) : 0;
+        if (curVersion <= snapVersion) {
+          await tx
+            .insert(aviatorState)
+            .values({
+              id: 1,
+              roundId: snap.aviatorState.roundId ?? 1000,
+              version: snapVersion,
+              history: snap.aviatorState.history ?? [],
+              myBetHistory: snap.aviatorState.myBetHistory ?? [],
+              liveState: snap.aviatorState.liveState ?? null,
               updatedAt: new Date(),
-            },
-          });
+            })
+            .onConflictDoUpdate({
+              target: aviatorState.id,
+              set: {
+                roundId: sql`excluded.round_id`,
+                version: sql`excluded.version`,
+                history: sql`excluded.history`,
+                myBetHistory: sql`excluded.my_bet_history`,
+                liveState: sql`excluded.live_state`,
+                updatedAt: new Date(),
+              },
+            });
+        }
       }
     });
   } catch (error) {
@@ -891,16 +918,20 @@ export function scheduleAviatorStateSync(): void {
     .values({
       id: 1,
       roundId: av.roundId ?? 1000,
+      version: Math.max(1, Number(av.version ?? 1)),
       history: av.history ?? [],
       myBetHistory: av.myBetHistory ?? [],
+      liveState: av.liveState ?? null,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: aviatorState.id,
       set: {
         roundId: sql`excluded.round_id`,
+        version: sql`excluded.version`,
         history: sql`excluded.history`,
         myBetHistory: sql`excluded.my_bet_history`,
+        liveState: sql`excluded.live_state`,
         updatedAt: new Date(),
       },
     })
@@ -910,6 +941,191 @@ export function scheduleAviatorStateSync(): void {
   if (process.env.VERCEL) {
     waitUntil(p);
   }
+}
+
+export async function readAviatorStateFromSql(): Promise<AviatorPersistedState | null> {
+  if (!isSqlConfigured()) return null;
+  const rows = await db
+    .select({
+      roundId: aviatorState.roundId,
+      version: aviatorState.version,
+      history: aviatorState.history,
+      myBetHistory: aviatorState.myBetHistory,
+      liveState: aviatorState.liveState,
+    })
+    .from(aviatorState)
+    .where(sql`${aviatorState.id} = 1`)
+    .limit(1);
+  const avRow = rows[0];
+  if (!avRow) return null;
+  return {
+    roundId: avRow.roundId,
+    version: Number(avRow.version || 1),
+    history: Array.isArray(avRow.history) ? avRow.history : [],
+    myBetHistory: Array.isArray(avRow.myBetHistory) ? avRow.myBetHistory : [],
+    liveState:
+      avRow.liveState && typeof avRow.liveState === 'object'
+        ? (avRow.liveState as Record<string, unknown>)
+        : null,
+  };
+}
+
+export async function readUsersBalancesFromSql(
+  userIds: number[]
+): Promise<Map<number, { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }>> {
+  const map = new Map<
+    number,
+    { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }
+  >();
+  const cleanIds = Array.from(new Set(userIds)).filter((id) => Number.isInteger(id) && id > 0);
+  if (!isSqlConfigured() || cleanIds.length === 0) return map;
+  const rows = await db
+    .select({
+      id: usersTable.id,
+      balance: usersTable.balance,
+      lockedWelcomeBonus: usersTable.lockedWelcomeBonus,
+      hasDeposited: usersTable.hasDeposited,
+      vipLevel: usersTable.vipLevel,
+      vipExp: usersTable.vipExp,
+    })
+    .from(usersTable)
+    .where(inArray(usersTable.id, cleanIds));
+  for (const r of rows) {
+    map.set(r.id, {
+      balance: Number(r.balance || 0),
+      lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
+      hasDeposited: Boolean(r.hasDeposited),
+      vipLevel: Number(r.vipLevel || 0),
+      vipExp: Number(r.vipExp || 0),
+    });
+  }
+  return map;
+}
+
+export async function mutateAviatorStateLocked<T>(opts: {
+  userIds?: number[];
+  onApplySqlState: (
+    row: AviatorPersistedState | null,
+    freshUsers: Map<number, { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }>
+  ) => void;
+  runMutation: () => T;
+  getSnapshotAfter: () => AviatorPersistedState;
+  getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
+}): Promise<{ result: T; version: number }> {
+  return await db.transaction(async (tx) => {
+    await tx
+      .insert(aviatorState)
+      .values({
+        id: 1,
+        roundId: 10001,
+        version: 1,
+        history: [],
+        myBetHistory: [],
+        liveState: null,
+      })
+      .onConflictDoNothing();
+
+    const avRows = await tx
+      .select({
+        roundId: aviatorState.roundId,
+        version: aviatorState.version,
+        history: aviatorState.history,
+        myBetHistory: aviatorState.myBetHistory,
+        liveState: aviatorState.liveState,
+      })
+      .from(aviatorState)
+      .where(sql`${aviatorState.id} = 1`)
+      .for('update');
+
+    const avRow = avRows[0];
+    const sqlState: AviatorPersistedState | null = avRow
+      ? {
+          roundId: avRow.roundId,
+          version: Number(avRow.version || 1),
+          history: Array.isArray(avRow.history) ? avRow.history : [],
+          myBetHistory: Array.isArray(avRow.myBetHistory) ? avRow.myBetHistory : [],
+          liveState:
+            avRow.liveState && typeof avRow.liveState === 'object'
+              ? (avRow.liveState as Record<string, unknown>)
+              : null,
+        }
+      : null;
+
+    const liveObj = (sqlState?.liveState || {}) as {
+      activeBets?: Array<{ userId?: number }>;
+      queuedBets?: Array<{ userId?: number }>;
+    };
+    const allIds = new Set<number>();
+    for (const id of opts.userIds || []) {
+      if (Number.isInteger(id) && id > 0) allIds.add(id);
+    }
+    for (const b of liveObj.activeBets || []) {
+      if (typeof b?.userId === 'number' && Number.isInteger(b.userId) && b.userId > 0) allIds.add(b.userId);
+    }
+    for (const q of liveObj.queuedBets || []) {
+      if (typeof q?.userId === 'number' && Number.isInteger(q.userId) && q.userId > 0) allIds.add(q.userId);
+    }
+
+    const freshUsers = new Map<
+      number,
+      { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }
+    >();
+    const idList = Array.from(allIds);
+    if (idList.length > 0) {
+      const uRows = await tx
+        .select({
+          id: usersTable.id,
+          balance: usersTable.balance,
+          lockedWelcomeBonus: usersTable.lockedWelcomeBonus,
+          hasDeposited: usersTable.hasDeposited,
+          vipLevel: usersTable.vipLevel,
+          vipExp: usersTable.vipExp,
+        })
+        .from(usersTable)
+        .where(inArray(usersTable.id, idList))
+        .for('update');
+      for (const r of uRows) {
+        freshUsers.set(r.id, {
+          balance: Number(r.balance || 0),
+          lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
+          hasDeposited: Boolean(r.hasDeposited),
+          vipLevel: Number(r.vipLevel || 0),
+          vipExp: Number(r.vipExp || 0),
+        });
+      }
+    }
+
+    opts.onApplySqlState(sqlState, freshUsers);
+    const result = opts.runMutation();
+    const afterSnap = opts.getSnapshotAfter();
+    const nextVersion = Number(avRow?.version || 1) + 1;
+
+    await tx
+      .update(aviatorState)
+      .set({
+        roundId: afterSnap.roundId ?? 10001,
+        version: nextVersion,
+        history: afterSnap.history ?? [],
+        myBetHistory: afterSnap.myBetHistory ?? [],
+        liveState: afterSnap.liveState ?? null,
+        updatedAt: new Date(),
+      })
+      .where(sql`${aviatorState.id} = 1`);
+
+    for (const mod of opts.getModifiedUsersAfter()) {
+      await tx
+        .update(usersTable)
+        .set({
+          balance: mod.balance,
+          vipExp: mod.vipExp,
+          vipLevel: mod.vipLevel,
+          updatedAt: new Date(),
+        })
+        .where(sql`${usersTable.id} = ${mod.id}`);
+    }
+
+    return { result, version: nextVersion };
+  });
 }
 
 export async function saveLiveChatSessionToSql(session: LiveChatSessionRecord): Promise<void> {

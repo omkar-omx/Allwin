@@ -2,9 +2,11 @@ import {
   AviatorEngine,
   type AviatorAccountAdapter,
   type AviatorBetHistoryItem,
+  type AviatorLiveSnapshot,
   type AviatorRoundRecord,
 } from './aviatorEngine.ts';
 import {
+  type AviatorPersistedState,
   demoUser,
   persistedAviatorState,
   persistStoreToDisk,
@@ -16,9 +18,40 @@ import {
 } from './store.ts';
 import { checkSpendAllowed, computeVipLevelForExp } from './bonusVip.ts';
 import { isSqlConfigured } from '../db/index.ts';
-import { scheduleAviatorStateSync } from '../db/sqlSync.ts';
+import {
+  mutateAviatorStateLocked,
+  readAviatorStateFromSql,
+  readUsersBalancesFromSql,
+  scheduleAviatorStateSync,
+} from '../db/sqlSync.ts';
 
 let hasPendingUserMutation = false;
+let inFlightAviatorTx = false;
+const modifiedUserIdsInTx = new Set<number>();
+let localAviatorVersion = 0;
+let hasPersistedLiveStateInDb = false;
+let lastAviatorSqlReadMs = 0;
+let lastUserBalanceReadMs = 0;
+let inFlightAviatorRead: Promise<void> | null = null;
+let localTxChain: Promise<unknown> = Promise.resolve();
+
+function applyFreshUserBalances(
+  freshUsers: Map<
+    number,
+    { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }
+  >
+) {
+  for (const [uid, info] of freshUsers.entries()) {
+    const user = usersById.get(uid);
+    if (user) {
+      user.balance = info.balance;
+      user.lockedWelcomeBonus = info.lockedWelcomeBonus;
+      user.hasDeposited = info.hasDeposited;
+      user.vipLevel = info.vipLevel;
+      user.vipExp = info.vipExp;
+    }
+  }
+}
 
 const adapter: AviatorAccountAdapter = {
   getUserBalance: (userId: number) => {
@@ -28,6 +61,9 @@ const adapter: AviatorAccountAdapter = {
   creditBalance: (userId: number, delta: number) => {
     const user = usersById.get(userId) || demoUser;
     user.balance = Number((user.balance + delta).toFixed(2));
+    if (usersById.has(userId)) {
+      modifiedUserIdsInTx.add(userId);
+    }
     hasPendingUserMutation = true;
     return user.balance;
   },
@@ -40,6 +76,9 @@ const adapter: AviatorAccountAdapter = {
     user.balance = Number((user.balance - amount).toFixed(2));
     user.vipExp += Math.round(amount);
     user.vipLevel = Math.max(user.vipLevel, computeVipLevelForExp(user.vipExp, vipRewardTiers));
+    if (usersById.has(userId)) {
+      modifiedUserIdsInTx.add(userId);
+    }
     hasPendingUserMutation = true;
     return { ok: true, balance: user.balance };
   },
@@ -56,6 +95,7 @@ const adapter: AviatorAccountAdapter = {
     maxBet: siteSettings.aviatorMaxBet,
   }),
   onPersist: () => {
+    if (inFlightAviatorTx) return;
     if (hasPendingUserMutation || !isSqlConfigured()) {
       hasPendingUserMutation = false;
       persistStoreToDisk();
@@ -67,37 +107,164 @@ const adapter: AviatorAccountAdapter = {
 
 export const aviatorEngine = new AviatorEngine(adapter);
 
-function applyHydratedAviatorState(state: {
-  roundId?: number;
-  history?: unknown[];
-  myBetHistory?: unknown[];
-}) {
-  if (typeof state.roundId === 'number' && state.roundId > aviatorEngine.roundId) {
-    aviatorEngine.roundId = state.roundId;
+function applyHydratedAviatorState(state: AviatorPersistedState, forceApply = false) {
+  const incomingVer = Number(state.version || 0);
+  if (!forceApply && incomingVer > 0 && incomingVer < localAviatorVersion) {
+    return;
   }
-  if (Array.isArray(state.history) && state.history.length > 0) {
-    aviatorEngine.history = state.history as AviatorRoundRecord[];
+
+  const live = state.liveState;
+  if (live && typeof live === 'object' && typeof (live as { phase?: unknown }).phase === 'string') {
+    hasPersistedLiveStateInDb = true;
+    if (forceApply || incomingVer > localAviatorVersion || localAviatorVersion === 0) {
+      aviatorEngine.importSnapshot(live as Partial<AviatorLiveSnapshot>);
+    }
+  } else {
+    hasPersistedLiveStateInDb = false;
+    if (typeof state.roundId === 'number' && state.roundId > aviatorEngine.roundId) {
+      aviatorEngine.roundId = state.roundId;
+    }
+    if (Array.isArray(state.history) && state.history.length > 0) {
+      aviatorEngine.history = state.history as AviatorRoundRecord[];
+    }
+    if (Array.isArray(state.myBetHistory)) {
+      aviatorEngine.myBetHistory = state.myBetHistory as AviatorBetHistoryItem[];
+    }
   }
-  if (Array.isArray(state.myBetHistory)) {
-    aviatorEngine.myBetHistory = state.myBetHistory as AviatorBetHistoryItem[];
+
+  if (incomingVer > localAviatorVersion) {
+    localAviatorVersion = incomingVer;
   }
 }
 
 if (persistedAviatorState) {
-  applyHydratedAviatorState(persistedAviatorState);
+  applyHydratedAviatorState(persistedAviatorState, true);
 }
 
-registerAviatorStateHydrator(applyHydratedAviatorState);
+registerAviatorStateHydrator((st) => applyHydratedAviatorState(st, false));
 
-registerAviatorStateProvider(() => ({
-  roundId: aviatorEngine.roundId,
-  history: aviatorEngine.history.slice(0, 60),
-  myBetHistory: aviatorEngine.myBetHistory.slice(0, 200),
-}));
+registerAviatorStateProvider(() => {
+  const full = aviatorEngine.exportSnapshot();
+  return {
+    roundId: full.roundId,
+    version: Math.max(1, localAviatorVersion),
+    history: full.history,
+    myBetHistory: full.myBetHistory,
+    liveState: full as unknown as Record<string, unknown>,
+  };
+});
+
+export async function withAviatorTransaction<T>(
+  fn: (nowMs: number) => T,
+  userIds?: number[]
+): Promise<T> {
+  if (!isSqlConfigured()) {
+    return fn(Date.now());
+  }
+
+  const exec = async () => {
+    const cleanIds = (userIds || []).filter((id) => Number.isInteger(id) && id > 0 && usersById.has(id));
+    inFlightAviatorTx = true;
+    modifiedUserIdsInTx.clear();
+    hasPendingUserMutation = false;
+    try {
+      const txRes = await mutateAviatorStateLocked({
+        userIds: cleanIds,
+        onApplySqlState: (sqlState, freshUsers) => {
+          applyFreshUserBalances(freshUsers);
+          if (sqlState) {
+            applyHydratedAviatorState(sqlState, true);
+          }
+        },
+        runMutation: () => fn(Date.now()),
+        getSnapshotAfter: () => {
+          const full = aviatorEngine.exportSnapshot();
+          return {
+            roundId: full.roundId,
+            history: full.history,
+            myBetHistory: full.myBetHistory,
+            liveState: full as unknown as Record<string, unknown>,
+          };
+        },
+        getModifiedUsersAfter: () => {
+          const out: Array<{ id: number; balance: number; vipExp: number; vipLevel: number }> = [];
+          for (const uid of modifiedUserIdsInTx) {
+            const u = usersById.get(uid);
+            if (u) {
+              out.push({ id: u.id, balance: u.balance, vipExp: u.vipExp, vipLevel: u.vipLevel });
+            }
+          }
+          return out;
+        },
+      });
+      localAviatorVersion = txRes.version;
+      hasPersistedLiveStateInDb = true;
+      lastAviatorSqlReadMs = Date.now();
+      return txRes.result;
+    } finally {
+      modifiedUserIdsInTx.clear();
+      hasPendingUserMutation = false;
+      inFlightAviatorTx = false;
+    }
+  };
+
+  const queued = localTxChain.then(exec, exec);
+  localTxChain = queued.then(
+    () => undefined,
+    () => undefined
+  );
+  return queued;
+}
+
+export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId?: number): Promise<void> {
+  if (!isSqlConfigured()) {
+    aviatorEngine.advance(nowMs);
+    return;
+  }
+
+  if (nowMs - lastAviatorSqlReadMs >= 260) {
+    if (!inFlightAviatorRead) {
+      inFlightAviatorRead = (async () => {
+        try {
+          const avState = await readAviatorStateFromSql();
+          if (avState) {
+            applyHydratedAviatorState(avState, false);
+          }
+          lastAviatorSqlReadMs = Date.now();
+        } catch (err) {
+          console.error('Aviator SQL read failed:', err);
+        } finally {
+          inFlightAviatorRead = null;
+        }
+      })();
+    }
+    await inFlightAviatorRead;
+  }
+
+  if (authUserId && usersById.has(authUserId) && nowMs - lastUserBalanceReadMs >= 900) {
+    lastUserBalanceReadMs = nowMs;
+    try {
+      const fresh = await readUsersBalancesFromSql([authUserId]);
+      applyFreshUserBalances(fresh);
+    } catch {
+      // Keep cached user balance on transient read error
+    }
+  }
+
+  const checkNow = Date.now();
+  if (!hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(checkNow)) {
+    await withAviatorTransaction((txNow) => {
+      aviatorEngine.advance(txNow);
+      return true;
+    });
+  }
+}
 
 // Keep server round progression and auto-cashout active even between polls on persistent servers
 if (!process.env.VERCEL) {
   setInterval(() => {
-    aviatorEngine.advance(Date.now());
+    if (!isSqlConfigured()) {
+      aviatorEngine.advance(Date.now());
+    }
   }, 250).unref();
 }

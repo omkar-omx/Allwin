@@ -67,6 +67,22 @@ export interface AviatorPublicBotRow {
   cashedOut: boolean;
 }
 
+export interface AviatorLiveSnapshot {
+  roundId: number;
+  phase: AviatorPhase;
+  phaseStartMs: number;
+  flightStartMs: number;
+  crashMultiplier: number;
+  crashElapsedMs: number;
+  nextCrashOverride: number | null;
+  betSeq: number;
+  activeBets: AviatorActiveBet[];
+  queuedBets: AviatorQueuedBet[];
+  simulatedBots: AviatorBotBet[];
+  history: AviatorRoundRecord[];
+  myBetHistory: AviatorBetHistoryItem[];
+}
+
 export interface AviatorAccountAdapter {
   getUserBalance: (userId: number) => number;
   creditBalance: (userId: number, delta: number) => number;
@@ -184,9 +200,11 @@ export class AviatorEngine {
   public setNextCrashOverride(value: number | null) {
     if (value === null || !Number.isFinite(value)) {
       this.nextCrashOverride = null;
+      this.adapter.onPersist?.();
       return;
     }
     this.nextCrashOverride = Math.min(100, Math.max(1.0, Number(value.toFixed(2))));
+    this.adapter.onPersist?.();
   }
 
   public setCurrentCrashMultiplier(
@@ -206,6 +224,7 @@ export class AviatorEngine {
     if (this.phase === 'betting') {
       this.crashMultiplier = target;
       this.crashElapsedMs = elapsedMsForMultiplier(target);
+      this.adapter.onPersist?.();
       return { ok: true, crashMultiplier: target, crashedImmediately: false };
     }
     // Flying phase: if target is already at or below current live multiplier, crash immediately here
@@ -219,6 +238,7 @@ export class AviatorEngine {
     }
     this.crashMultiplier = target;
     this.crashElapsedMs = elapsedMsForMultiplier(target);
+    this.adapter.onPersist?.();
     return { ok: true, crashMultiplier: target, crashedImmediately: false };
   }
 
@@ -235,9 +255,93 @@ export class AviatorEngine {
     if (this.phase === 'betting') {
       this.crashMultiplier = 1.0;
       this.crashElapsedMs = 0;
+      this.adapter.onPersist?.();
       return { ok: true, phase: this.phase, crashMultiplier: 1.0 };
     }
     return { ok: true, phase: this.phase, crashMultiplier: this.crashMultiplier };
+  }
+
+  public exportSnapshot(): AviatorLiveSnapshot {
+    return {
+      roundId: this.roundId,
+      phase: this.phase,
+      phaseStartMs: this.phaseStartMs,
+      flightStartMs: this.flightStartMs,
+      crashMultiplier: this.crashMultiplier,
+      crashElapsedMs: this.crashElapsedMs,
+      nextCrashOverride: this.nextCrashOverride,
+      betSeq: this.betSeq,
+      activeBets: this.activeBets.map((b) => ({ ...b })),
+      queuedBets: this.queuedBets.map((q) => ({ ...q })),
+      simulatedBots: this.simulatedBots.map((s) => ({ ...s })),
+      history: this.history.slice(0, 60).map((h) => ({ ...h })),
+      myBetHistory: this.myBetHistory.slice(0, 200).map((b) => ({ ...b })),
+    };
+  }
+
+  public importSnapshot(snap: Partial<AviatorLiveSnapshot> | null | undefined): void {
+    if (!snap || typeof snap !== 'object') return;
+    if (typeof snap.roundId === 'number' && Number.isFinite(snap.roundId) && snap.roundId >= 1) {
+      this.roundId = Math.floor(snap.roundId);
+    }
+    if (snap.phase === 'betting' || snap.phase === 'flying' || snap.phase === 'crashed') {
+      this.phase = snap.phase;
+    }
+    if (typeof snap.phaseStartMs === 'number' && Number.isFinite(snap.phaseStartMs)) {
+      this.phaseStartMs = snap.phaseStartMs;
+    }
+    if (typeof snap.flightStartMs === 'number' && Number.isFinite(snap.flightStartMs)) {
+      this.flightStartMs = snap.flightStartMs;
+    }
+    if (typeof snap.crashMultiplier === 'number' && Number.isFinite(snap.crashMultiplier)) {
+      this.crashMultiplier = snap.crashMultiplier;
+    }
+    if (typeof snap.crashElapsedMs === 'number' && Number.isFinite(snap.crashElapsedMs)) {
+      this.crashElapsedMs = snap.crashElapsedMs;
+    }
+    if (snap.nextCrashOverride === null) {
+      this.nextCrashOverride = null;
+    } else if (typeof snap.nextCrashOverride === 'number' && Number.isFinite(snap.nextCrashOverride)) {
+      this.nextCrashOverride = snap.nextCrashOverride;
+    }
+    if (typeof snap.betSeq === 'number' && Number.isFinite(snap.betSeq) && snap.betSeq > this.betSeq) {
+      this.betSeq = Math.floor(snap.betSeq);
+    }
+    if (Array.isArray(snap.activeBets)) {
+      this.activeBets = snap.activeBets.map((b) => ({ ...b }));
+    }
+    if (Array.isArray(snap.queuedBets)) {
+      this.queuedBets = snap.queuedBets.map((q) => ({ ...q }));
+    }
+    if (Array.isArray(snap.simulatedBots) && snap.simulatedBots.length > 0) {
+      this.simulatedBots = snap.simulatedBots.map((s) => ({ ...s }));
+    }
+    if (Array.isArray(snap.history) && snap.history.length > 0) {
+      this.history = snap.history.map((h) => ({ ...h }));
+    }
+    if (Array.isArray(snap.myBetHistory)) {
+      this.myBetHistory = snap.myBetHistory.map((b) => ({ ...b }));
+    }
+  }
+
+  public needsStateCommit(nowMs: number = Date.now()): boolean {
+    if (this.phase === 'betting') {
+      return nowMs >= this.phaseStartMs + BETTING_DURATION_MS;
+    }
+    if (this.phase === 'crashed') {
+      return nowMs >= this.phaseStartMs + CRASHED_DURATION_MS;
+    }
+    // flying
+    const targetCrashTime = this.flightStartMs + this.crashElapsedMs;
+    if (nowMs >= targetCrashTime) return true;
+    const elapsed = Math.max(0, nowMs - this.flightStartMs);
+    const liveMult = Math.min(this.crashMultiplier, multiplierAtElapsedMs(elapsed));
+    for (const bet of this.activeBets) {
+      if (bet.status === 'active' && bet.autoCashout !== null && liveMult >= bet.autoCashout && bet.autoCashout < this.crashMultiplier) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public currentMultiplier(nowMs: number = Date.now()): number {
@@ -249,9 +353,31 @@ export class AviatorEngine {
   }
 
   public advance(nowMs: number = Date.now()): void {
-    // Allow stepping across multiple phases if time jumped ahead
+    // Fast-forward long idle gaps cleanly instead of stepping through dozens of empty past rounds
+    if (this.activeBets.length === 0 && this.queuedBets.length === 0) {
+      if (this.phase === 'flying') {
+        const targetCrashTime = this.flightStartMs + this.crashElapsedMs;
+        if (nowMs - targetCrashTime > CRASHED_DURATION_MS + 15000) {
+          this.handleCrash(targetCrashTime);
+          this.startNextRound(nowMs);
+          return;
+        }
+      } else if (this.phase === 'crashed' && nowMs - this.phaseStartMs > CRASHED_DURATION_MS + 15000) {
+        this.startNextRound(nowMs);
+        return;
+      } else if (this.phase === 'betting' && nowMs - this.phaseStartMs > BETTING_DURATION_MS + this.crashElapsedMs + CRASHED_DURATION_MS + 15000) {
+        const takeoffAt = this.phaseStartMs + BETTING_DURATION_MS;
+        this.phase = 'flying';
+        this.flightStartMs = takeoffAt;
+        this.handleCrash(takeoffAt + this.crashElapsedMs);
+        this.startNextRound(nowMs);
+        return;
+      }
+    }
+
+    // Step across elapsed phase transitions cleanly (supports larger catch-up when bets are active)
     let safety = 0;
-    while (safety++ < 10) {
+    while (safety++ < 200) {
       if (this.phase === 'betting') {
         const takeoffAt = this.phaseStartMs + BETTING_DURATION_MS;
         if (nowMs < takeoffAt) {
@@ -373,6 +499,7 @@ export class AviatorEngine {
       createdAt: q.createdAt,
     }));
     this.queuedBets = [];
+    this.adapter.onPersist?.();
   }
 
   private recordBetHistory(bet: AviatorActiveBet) {

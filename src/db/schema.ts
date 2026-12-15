@@ -204,8 +204,10 @@ export const wingoOverrides = pgTable('wingo_overrides', {
 export const aviatorState = pgTable('aviator_state', {
   id: integer('id').primaryKey(),
   roundId: integer('round_id').notNull().default(1000),
+  version: bigint('version', { mode: 'number' }).notNull().default(1),
   history: jsonb('history').$type<unknown[]>().notNull().default([]),
   myBetHistory: jsonb('my_bet_history').$type<unknown[]>().notNull().default([]),
+  liveState: jsonb('live_state').$type<Record<string, unknown> | null>(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 

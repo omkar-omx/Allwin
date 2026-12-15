@@ -167,3 +167,68 @@ test('AviatorEngine admin controls support live crash override, instant crashNow
   assert.equal(postSnap.history[0].crashMultiplier, crashed.crashMultiplier);
 });
 
+test('AviatorEngine exportSnapshot and importSnapshot keep exact flight & admin override across instances', () => {
+  const start = 1_700_000_000_000;
+  const { adapter: adapterA, balances: balA } = createTestAdapter(1000);
+  const engineA = new AviatorEngine(adapterA, { startNowMs: start, randFn: () => 0.85, seedHistory: false });
+
+  const bet = engineA.placeBet(10001, 0, 100, 2.5, start + 1000);
+  assert.equal(bet.ok, true);
+  engineA.setNextCrashOverride(5.5);
+
+  const flySample = start + BETTING_DURATION_MS + 2200;
+  engineA.advance(flySample);
+  assert.equal(engineA.phase, 'flying');
+
+  const snap = engineA.exportSnapshot();
+  const { adapter: adapterB, balances: balB } = createTestAdapter(balA.get(10001) ?? 900);
+  const engineB = new AviatorEngine(adapterB, { startNowMs: start + 999999, randFn: () => 0.1, seedHistory: false });
+  engineB.importSnapshot(snap);
+
+  assert.equal(engineB.roundId, engineA.roundId);
+  assert.equal(engineB.phase, 'flying');
+  assert.equal(engineB.flightStartMs, engineA.flightStartMs);
+  assert.equal(engineB.crashMultiplier, engineA.crashMultiplier);
+  assert.equal(engineB.nextCrashOverride, 5.5);
+  assert.equal(engineB.currentMultiplier(flySample), engineA.currentMultiplier(flySample));
+  assert.equal(engineB.activeBets.length, 1);
+
+  // Advance engineB past current round crash + crashed window -> next round must honor 5.5x override
+  const crashAt = engineB.flightStartMs + engineB.crashElapsedMs;
+  engineB.advance(crashAt + CRASHED_DURATION_MS + 50);
+  assert.equal(engineB.phase, 'betting');
+  assert.equal(engineB.crashMultiplier, 5.5);
+  assert.equal(engineB.nextCrashOverride, null);
+  assert.equal(balB.get(10001), 1150);
+});
+
+test('AviatorEngine advance fast-forwards idle gaps without burning Admin nextCrashOverride', () => {
+  const start = 1_700_000_000_000;
+  const { adapter } = createTestAdapter(1000);
+  const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.5, seedHistory: false });
+  engine.setNextCrashOverride(7.77);
+
+  // Simulate 2-minute idle gap with zero bets
+  engine.advance(start + 120_000);
+  assert.equal(engine.phase, 'betting');
+  assert.equal(engine.crashMultiplier, 7.77);
+  assert.equal(engine.nextCrashOverride, null);
+  assert.ok(engine.phaseStartMs <= start + 120_000);
+});
+
+test('AviatorEngine needsStateCommit detects exact phase boundaries and auto-cashouts', () => {
+  const start = 1_700_000_000_000;
+  const { adapter } = createTestAdapter(1000);
+  const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.9, seedHistory: false });
+  engine.placeBet(10001, 0, 100, 1.5, start + 500);
+
+  assert.equal(engine.needsStateCommit(start + 1000), false);
+  assert.equal(engine.needsStateCommit(start + BETTING_DURATION_MS), true);
+
+  engine.advance(start + BETTING_DURATION_MS + 100);
+  assert.equal(engine.phase, 'flying');
+  assert.equal(engine.needsStateCommit(engine.flightStartMs + 500), false);
+  assert.equal(engine.needsStateCommit(engine.flightStartMs + engine.crashElapsedMs), true);
+});
+
+

@@ -94,7 +94,7 @@ import {
 } from './src/server/authPromotion.ts';
 import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
-import { aviatorEngine } from './src/server/aviatorStore.ts';
+import { aviatorEngine, ensureAviatorSynced, withAviatorTransaction } from './src/server/aviatorStore.ts';
 import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
@@ -282,14 +282,15 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
       return next();
     }
 
+    const isAviatorPoll = cleanPath.startsWith('/api/aviator/') || (req.method === 'GET' && cleanPath === '/admin/api/aviator');
     const forceRefresh =
-      cleanPath.startsWith('/admin/api') ||
-      (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
-      (req.method === 'POST' &&
-        (cleanPath.startsWith('/api/aviator/') ||
-          cleanPath.startsWith('/api/deposit/submit') ||
-          cleanPath.startsWith('/api/support/tickets') ||
-          cleanPath.startsWith('/api/live-chat/')));
+      !isAviatorPoll &&
+      (cleanPath.startsWith('/admin/api') ||
+        (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
+        (req.method === 'POST' &&
+          (cleanPath.startsWith('/api/deposit/submit') ||
+            cleanPath.startsWith('/api/support/tickets') ||
+            cleanPath.startsWith('/api/live-chat/'))));
     await ensureSqlHydrated(forceRefresh);
     next();
   } catch (error: unknown) {
@@ -2234,11 +2235,13 @@ app.get(['/aviator', '/aviator/'], (req, res) => {
 });
 app.use('/aviator', express.static(AVIATOR_DIR, { redirect: false }));
 
-app.get('/api/aviator/state', (req, res) => {
+app.get('/api/aviator/state', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const authUser = getAuthUser(req);
+  await ensureAviatorSynced(Date.now(), authUser?.id);
   const active = authUser || demoUser;
   const allowed = authUser ? canAccessGames(authUser, siteSettings.welcomeBonusRequiresDeposit) : true;
+  const now = Date.now();
   return res.json({
     ok: true,
     user: {
@@ -2250,50 +2253,77 @@ app.get('/api/aviator/state', (req, res) => {
       canAccessGames: allowed,
       requiresDeposit: !allowed,
     },
-    ...aviatorEngine.getPublicState(active.id, Date.now()),
+    ...aviatorEngine.getPublicState(active.id, now),
   });
 });
 
-app.post('/api/aviator/bet', (req, res) => {
+app.post('/api/aviator/bet', async (req, res) => {
   const active = getAuthUser(req) || demoUser;
   const slot = Number(req.body?.slot ?? 0);
   const amount = Number(req.body?.amount ?? 0);
   const rawAuto = req.body?.autoCashout;
   const autoCashout = rawAuto === null || rawAuto === undefined || rawAuto === '' ? null : Number(rawAuto);
 
-  const result = aviatorEngine.placeBet(active.id, slot, amount, autoCashout, Date.now());
-  if (!result.ok) {
-    return res.status(400).json({ ok: false, error: result.error });
+  const txResult = await withAviatorTransaction(
+    (now) => {
+      const result = aviatorEngine.placeBet(active.id, slot, amount, autoCashout, now);
+      return {
+        result,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now) : null,
+      };
+    },
+    [active.id],
+  );
+  if (!txResult.result.ok) {
+    return res.status(400).json({ ok: false, error: txResult.result.error });
   }
   return res.json({
-    ...result,
-    state: aviatorEngine.getPublicState(active.id, Date.now()),
+    ...txResult.result,
+    state: txResult.state,
   });
 });
 
-app.post('/api/aviator/cancel', (req, res) => {
+app.post('/api/aviator/cancel', async (req, res) => {
   const active = getAuthUser(req) || demoUser;
   const slot = Number(req.body?.slot ?? 0);
-  const result = aviatorEngine.cancelBet(active.id, slot, Date.now());
-  if (!result.ok) {
-    return res.status(400).json({ ok: false, error: result.error });
+  const txResult = await withAviatorTransaction(
+    (now) => {
+      const result = aviatorEngine.cancelBet(active.id, slot, now);
+      return {
+        result,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now) : null,
+      };
+    },
+    [active.id],
+  );
+  if (!txResult.result.ok) {
+    return res.status(400).json({ ok: false, error: txResult.result.error });
   }
   return res.json({
-    ...result,
-    state: aviatorEngine.getPublicState(active.id, Date.now()),
+    ...txResult.result,
+    state: txResult.state,
   });
 });
 
-app.post('/api/aviator/cashout', (req, res) => {
+app.post('/api/aviator/cashout', async (req, res) => {
   const active = getAuthUser(req) || demoUser;
   const slot = Number(req.body?.slot ?? 0);
-  const result = aviatorEngine.cashOut(active.id, slot, Date.now());
-  if (!result.ok) {
-    return res.status(400).json({ ok: false, error: result.error });
+  const txResult = await withAviatorTransaction(
+    (now) => {
+      const result = aviatorEngine.cashOut(active.id, slot, now);
+      return {
+        result,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now) : null,
+      };
+    },
+    [active.id],
+  );
+  if (!txResult.result.ok) {
+    return res.status(400).json({ ok: false, error: txResult.result.error });
   }
   return res.json({
-    ...result,
-    state: aviatorEngine.getPublicState(active.id, Date.now()),
+    ...txResult.result,
+    state: txResult.state,
   });
 });
 

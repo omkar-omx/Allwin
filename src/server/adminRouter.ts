@@ -17,7 +17,7 @@ import {
   LOTTERY_FAMILIES,
   validatePlatformSettingsUpdate,
 } from './platformConfig.ts';
-import { aviatorEngine } from './aviatorStore.ts';
+import { aviatorEngine, ensureAviatorSynced, withAviatorTransaction } from './aviatorStore.ts';
 import {
   type AdminAccount,
   admins,
@@ -639,15 +639,17 @@ export function createAdminRouter(): express.Router {
   });
 
   // Aviator Live Manager, Current/Next Crash Override, Bet Limits & Instant Crash
-  router.get('/api/aviator', requireAdmin, (_req, res) => {
-    const data = aviatorEngine.getAdminState(Date.now());
+  router.get('/api/aviator', requireAdmin, async (_req, res) => {
+    const now = Date.now();
+    await ensureAviatorSynced(now);
+    const data = aviatorEngine.getAdminState(now);
     return res.json({
       ok: true,
       ...data,
     });
   });
 
-  router.post('/api/aviator/limits', requireAdmin, (req, res) => {
+  router.post('/api/aviator/limits', requireAdmin, async (req, res) => {
     const body = req.body || {};
     const patch: Record<string, unknown> = {};
     if (body.minBet !== undefined) patch.aviatorMinBet = body.minBet;
@@ -661,53 +663,79 @@ export function createAdminRouter(): express.Router {
     }
     Object.assign(siteSettings, validated.updates);
     persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
+    const now = Date.now();
+    await ensureAviatorSynced(now);
     return res.json({
       ok: true,
       minBet: siteSettings.aviatorMinBet,
       maxBet: siteSettings.aviatorMaxBet,
-      state: aviatorEngine.getAdminState(Date.now()),
+      state: aviatorEngine.getAdminState(now),
     });
   });
 
-  router.post('/api/aviator/override', requireAdmin, (req, res) => {
+  router.post('/api/aviator/override', requireAdmin, async (req, res) => {
     const raw = req.body?.multiplier;
     const scope = req.body?.scope === 'current' ? 'current' : 'next';
 
     if (scope === 'next') {
       if (raw === null || raw === '' || raw === undefined) {
-        aviatorEngine.setNextCrashOverride(null);
-        return res.json({ ok: true, scope: 'next', nextCrashOverride: null });
+        const txRes = await withAviatorTransaction((now) => {
+          aviatorEngine.setNextCrashOverride(null);
+          return { state: aviatorEngine.getAdminState(now) };
+        });
+        return res.json({ ok: true, scope: 'next', nextCrashOverride: null, state: txRes.state });
       }
       const mult = Number(raw);
       if (!Number.isFinite(mult) || mult < 1.0 || mult > 100) {
         return res.status(400).json({ ok: false, error: 'Crash multiplier must be between 1.00x and 100.00x.' });
       }
-      aviatorEngine.setNextCrashOverride(mult);
-      return res.json({ ok: true, scope: 'next', nextCrashOverride: aviatorEngine.nextCrashOverride });
+      const txRes = await withAviatorTransaction((now) => {
+        aviatorEngine.setNextCrashOverride(mult);
+        return {
+          nextCrashOverride: aviatorEngine.nextCrashOverride,
+          state: aviatorEngine.getAdminState(now),
+        };
+      });
+      return res.json({
+        ok: true,
+        scope: 'next',
+        nextCrashOverride: txRes.nextCrashOverride,
+        state: txRes.state,
+      });
     }
 
     const mult = Number(raw);
     if (!Number.isFinite(mult) || mult < 1.0 || mult > 100) {
       return res.status(400).json({ ok: false, error: 'Crash multiplier must be between 1.00x and 100.00x.' });
     }
-    const result = aviatorEngine.setCurrentCrashMultiplier(mult, Date.now());
-    if (!result.ok) {
-      return res.status(400).json(result);
+    const txRes = await withAviatorTransaction((now) => {
+      const result = aviatorEngine.setCurrentCrashMultiplier(mult, now);
+      return {
+        result,
+        state: result.ok ? aviatorEngine.getAdminState(now) : null,
+      };
+    });
+    if (!txRes.result.ok) {
+      return res.status(400).json(txRes.result);
     }
     return res.json({
       ok: true,
       scope: 'current',
-      crashMultiplier: result.crashMultiplier,
-      crashedImmediately: result.crashedImmediately,
-      state: aviatorEngine.getAdminState(Date.now()),
+      crashMultiplier: txRes.result.crashMultiplier,
+      crashedImmediately: txRes.result.crashedImmediately,
+      state: txRes.state,
     });
   });
 
-  router.post('/api/aviator/crash-now', requireAdmin, (_req, res) => {
-    const result = aviatorEngine.crashNow(Date.now());
+  router.post('/api/aviator/crash-now', requireAdmin, async (_req, res) => {
+    const txRes = await withAviatorTransaction((now) => ({
+      result: aviatorEngine.crashNow(now),
+      state: aviatorEngine.getAdminState(now),
+    }));
     return res.json({
-      ...result,
-      state: aviatorEngine.getAdminState(Date.now()),
+      ...txRes.result,
+      state: txRes.state,
     });
   });
 

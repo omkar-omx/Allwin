@@ -261,8 +261,10 @@ export const supportTickets: SupportTicketRecord[] = [
 
 export interface AviatorPersistedState {
   roundId?: number;
+  version?: number;
   history: unknown[];
   myBetHistory: unknown[];
+  liveState?: Record<string, unknown> | null;
 }
 
 export let persistedAviatorState: AviatorPersistedState | null = null;
