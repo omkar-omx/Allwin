@@ -42,7 +42,7 @@ function buildPoolConfig(): PoolConfig {
       connectionString,
       ssl,
       max: maxConns,
-      idleTimeoutMillis: 5000,
+      idleTimeoutMillis: 25000,
       allowExitOnIdle: true,
       connectionTimeoutMillis: 15000,
     };
@@ -57,7 +57,7 @@ function buildPoolConfig(): PoolConfig {
     database: process.env['SQL_DB_NAME'],
     ssl,
     max: maxConns,
-    idleTimeoutMillis: 5000,
+    idleTimeoutMillis: 25000,
     allowExitOnIdle: true,
     connectionTimeoutMillis: 15000,
   };

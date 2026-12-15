@@ -98,7 +98,7 @@
 
   // App State
   const PHASE_ORDER = { betting: 0, flying: 1, crashed: 2 };
-  const DISPLAY_LAG_MS = 450;
+  const DISPLAY_LAG_MS = 320;
   let serverState = null;
   let lastPhase = 'betting';
   let lastRoundId = 0;
@@ -113,6 +113,10 @@
   let autoBetQueuedRound = { 0: 0, 1: 0 };
   let pollInFlight = false;
   let pollTimer = null;
+  let streamSource = null;
+  let streamReconnectTimer = null;
+  let lastStreamTickPerfMs = 0;
+  let streamErrorStreak = 0;
   let pollSeqCounter = 0;
   let latestAppliedPollSeq = 0;
   let lastAppliedSyncVersion = 0;
@@ -246,8 +250,8 @@
       const maxSafeElapsed = Math.max(0, confirmedServerElapsedMs - 15);
       const headroom = Math.max(0, maxSafeElapsed - visualElapsedMs);
       let rateScale = 1.0;
-      if (headroom < 140) {
-        rateScale = headroom <= 8 ? 0 : 0.35 + 0.65 * (headroom / 140);
+      if (headroom < 110) {
+        rateScale = headroom <= 8 ? 0 : 0.5 + 0.5 * (headroom / 110);
       }
       visualElapsedMs = Math.min(maxSafeElapsed, visualElapsedMs + Math.max(0, (dtMs + corr) * rateScale));
     } else if (serverState.phase === 'betting') {
@@ -1055,7 +1059,69 @@
     pollTimer = setTimeout(pollState, delayMs);
   }
 
+  function closeStream() {
+    clearTimeout(streamReconnectTimer);
+    if (streamSource) {
+      try {
+        streamSource.close();
+      } catch {
+        // Ignore
+      }
+      streamSource = null;
+    }
+  }
+
+  function connectAviatorStream() {
+    if (typeof EventSource === 'undefined' || document.hidden) return;
+    if (streamSource && streamSource.readyState !== 2) return;
+    closeStream();
+    try {
+      const qs = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
+      const es = new EventSource(`/api/aviator/stream${qs}`);
+      streamSource = es;
+      es.onmessage = (evt) => {
+        try {
+          const json = JSON.parse(evt.data);
+          if (json && json.user && json.user.requiresDeposit) {
+            closeStream();
+            window.location.replace('/#/wallet/Recharge?depositRequired=1');
+            return;
+          }
+          if (json && json.ok) {
+            lastStreamTickPerfMs = performance.now();
+            streamErrorStreak = 0;
+            latestAppliedPollSeq = ++pollSeqCounter;
+            applyState(json, 25);
+          }
+        } catch {
+          // Ignore malformed chunk
+        }
+      };
+      es.addEventListener('reconnect', () => {
+        closeStream();
+        streamReconnectTimer = setTimeout(connectAviatorStream, 60);
+      });
+      es.onerror = () => {
+        closeStream();
+        streamErrorStreak += 1;
+        const backoff = Math.min(3000, 250 * streamErrorStreak);
+        streamReconnectTimer = setTimeout(connectAviatorStream, backoff);
+      };
+    } catch {
+      // Fallback polling continues automatically
+    }
+  }
+
   async function pollState() {
+    if (document.hidden) {
+      scheduleNextPoll(900);
+      return;
+    }
+    // Skip redundant HTTP polls while live SSE ticks are flowing cleanly
+    if (lastStreamTickPerfMs > 0 && performance.now() - lastStreamTickPerfMs < 700) {
+      scheduleNextPoll(250);
+      return;
+    }
     if (pollInFlight) return;
     pollInFlight = true;
     const mySeq = ++pollSeqCounter;
@@ -1252,13 +1318,18 @@
     new ResizeObserver(() => resizeCanvas()).observe(stageBoard);
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
+    if (document.hidden) {
+      closeStream();
+    } else {
       lastRafPerfMs = performance.now();
       clearTimeout(pollTimer);
+      connectAviatorStream();
       if (!pollInFlight) pollState();
     }
   });
+  window.addEventListener('pagehide', closeStream);
   resizeCanvas();
+  connectAviatorStream();
   pollState();
   requestAnimationFrame(renderFrame);
 })();

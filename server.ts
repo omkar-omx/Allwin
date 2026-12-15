@@ -96,7 +96,7 @@ import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
 import { aviatorEngine, ensureAviatorSynced, getAviatorSyncVersion, withAviatorTransaction } from './src/server/aviatorStore.ts';
 import { isSqlConfigured } from './src/db/index.ts';
-import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync } from './src/db/sqlSync.ts';
+import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync, isSqlHydrated } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
 
@@ -284,14 +284,21 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
     }
 
     const isAviatorPoll = cleanPath.startsWith('/api/aviator/') || (req.method === 'GET' && cleanPath === '/admin/api/aviator');
+    if (isAviatorPoll) {
+      const hasToken = Boolean(req.headers.authorization || (typeof req.query?.token === 'string' && req.query.token.trim()));
+      if (!isSqlHydrated() && (hasToken || req.method !== 'GET' || cleanPath.startsWith('/admin/'))) {
+        await ensureSqlHydrated(false);
+      }
+      return next();
+    }
+
     const forceRefresh =
-      !isAviatorPoll &&
-      (cleanPath.startsWith('/admin/api') ||
-        (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
-        (req.method === 'POST' &&
-          (cleanPath.startsWith('/api/deposit/submit') ||
-            cleanPath.startsWith('/api/support/tickets') ||
-            cleanPath.startsWith('/api/live-chat/'))));
+      cleanPath.startsWith('/admin/api') ||
+      (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
+      (req.method === 'POST' &&
+        (cleanPath.startsWith('/api/deposit/submit') ||
+          cleanPath.startsWith('/api/support/tickets') ||
+          cleanPath.startsWith('/api/live-chat/')));
     await ensureSqlHydrated(forceRefresh);
     next();
   } catch (error: unknown) {
@@ -2236,13 +2243,10 @@ app.get(['/aviator', '/aviator/'], (req, res) => {
 });
 app.use('/aviator', express.static(AVIATOR_DIR, { redirect: false }));
 
-app.get('/api/aviator/state', async (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  const authUser = getAuthUser(req);
-  const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
+function buildAviatorStatePayload(authUser: ReturnType<typeof getAuthUser>, syncedNow: number) {
   const active = authUser || demoUser;
   const allowed = authUser ? canAccessGames(authUser, siteSettings.welcomeBonusRequiresDeposit) : true;
-  return res.json({
+  return {
     ok: true,
     syncVersion: getAviatorSyncVersion(),
     serverTimeMs: syncedNow,
@@ -2256,7 +2260,64 @@ app.get('/api/aviator/state', async (req, res) => {
       requiresDeposit: !allowed,
     },
     ...aviatorEngine.getPublicState(active.id, syncedNow, { advanceIfNeeded: !isSqlConfigured() }),
+  };
+}
+
+app.get('/api/aviator/state', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const authUser = getAuthUser(req);
+  const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
+  return res.json(buildAviatorStatePayload(authUser, syncedNow));
+});
+
+app.get('/api/aviator/stream', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-store, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let closed = false;
+  req.on('close', () => {
+    closed = true;
   });
+  res.on('close', () => {
+    closed = true;
+  });
+
+  const streamDeadlineMs = Date.now() + 15000;
+  try {
+    while (!closed && Date.now() < streamDeadlineMs) {
+      const authUser = getAuthUser(req);
+      const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
+      if (closed) break;
+      const payload = buildAviatorStatePayload(authUser, syncedNow);
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      (res as unknown as { flush?: () => void }).flush?.();
+      if (payload.user?.requiresDeposit) {
+        break;
+      }
+      const waitMs =
+        payload.phase === 'flying'
+          ? 120
+          : payload.phase === 'betting' && payload.bettingRemainingMs <= 750
+            ? 60
+            : 220;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+    if (!closed) {
+      res.write('event: reconnect\ndata: {}\n\n');
+      res.end();
+    }
+  } catch {
+    if (!closed) {
+      try {
+        res.end();
+      } catch {
+        // Ignore socket teardown error
+      }
+    }
+  }
 });
 
 app.post('/api/aviator/bet', async (req, res) => {
