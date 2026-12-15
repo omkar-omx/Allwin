@@ -92,8 +92,8 @@ export interface AviatorAccountAdapter {
   onPersist?: () => void;
 }
 
-export const BETTING_DURATION_MS = 5000;
-export const CRASHED_DURATION_MS = 3000;
+export const BETTING_DURATION_MS = 4000;
+export const CRASHED_DURATION_MS = 2200;
 export const MULTIPLIER_GROWTH_RATE = 0.000075;
 
 const BOT_NAMES = [

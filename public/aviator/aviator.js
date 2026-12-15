@@ -118,10 +118,11 @@
   let lastAppliedSyncVersion = 0;
   let clockRoundId = 0;
   let clockPhase = 'betting';
+  let crashedEnteredPerfMs = 0;
   let visualElapsedMs = 0;
   let confirmedServerElapsedMs = 0;
   let pendingElapsedDriftMs = 0;
-  let bettingRemainingSmoothMs = 5000;
+  let bettingRemainingSmoothMs = 4000;
   let pendingBettingDriftMs = 0;
   let lastRafPerfMs = performance.now();
   let boardW = 0;
@@ -234,7 +235,9 @@
     if (serverState.phase === 'flying') {
       let corr = 0;
       if (Math.abs(pendingElapsedDriftMs) > 45) {
-        corr = Math.max(-dtMs * 0.03, Math.min(dtMs * 0.04, pendingElapsedDriftMs * 0.05));
+        // Smooth +20% takeoff catch-up when >80ms behind; tiny gentle trim during cruise
+        const maxPosRatio = pendingElapsedDriftMs > 80 ? 0.2 : 0.05;
+        corr = Math.max(-dtMs * 0.03, Math.min(dtMs * maxPosRatio, pendingElapsedDriftMs * 0.06));
         pendingElapsedDriftMs -= corr;
       }
       // Strictly cap visual climb below the last server-confirmed safe timestamp so multiplier never overshoots crash
@@ -377,26 +380,36 @@
       }
     } else if (nextState.phase === 'flying') {
       const serverElapsed = Math.max(0, nextState.elapsedMs || 0);
+      const estBuffered = Math.max(0, serverElapsed + sampleAgeMs - DISPLAY_LAG_MS);
+      const cappedTarget = Math.min(estBuffered, Math.max(0, serverElapsed - 15));
       if (clockRoundId !== nextState.roundId || clockPhase !== 'flying') {
         clockRoundId = nextState.roundId;
         clockPhase = 'flying';
         confirmedServerElapsedMs = serverElapsed;
-        const estBuffered = Math.max(0, serverElapsed + sampleAgeMs - DISPLAY_LAG_MS);
-        visualElapsedMs = Math.min(estBuffered, Math.max(0, serverElapsed - 15));
-        pendingElapsedDriftMs = 0;
+        // Start right at the bottom-left 1.00x runway on fresh takeoffs instead of jumping mid-air
+        if (serverElapsed <= 2000) {
+          visualElapsedMs = 0;
+          pendingElapsedDriftMs = cappedTarget;
+        } else {
+          visualElapsedMs = cappedTarget;
+          pendingElapsedDriftMs = 0;
+        }
       } else {
         confirmedServerElapsedMs = Math.max(confirmedServerElapsedMs, serverElapsed);
-        const estBuffered = Math.max(0, serverElapsed + sampleAgeMs - DISPLAY_LAG_MS);
-        const cappedTarget = Math.min(estBuffered, Math.max(0, confirmedServerElapsedMs - 15));
-        const drift = cappedTarget - visualElapsedMs;
-        if (drift > 1400 || drift < -1800) {
-          visualElapsedMs = cappedTarget;
+        const maxSafe = Math.max(0, confirmedServerElapsedMs - 15);
+        const targetNow = Math.min(estBuffered, maxSafe);
+        const drift = targetNow - visualElapsedMs;
+        if (drift > 1800 || drift < -1800) {
+          visualElapsedMs = targetNow;
           pendingElapsedDriftMs = 0;
         } else {
           pendingElapsedDriftMs = pendingElapsedDriftMs * 0.4 + drift * 0.6;
         }
       }
     } else {
+      if (clockRoundId !== nextState.roundId || clockPhase !== 'crashed') {
+        crashedEnteredPerfMs = perfNow;
+      }
       clockRoundId = nextState.roundId;
       clockPhase = 'crashed';
       confirmedServerElapsedMs = 0;
@@ -833,7 +846,7 @@
         document.body.setAttribute('data-tier', 'blue');
       }
 
-      const totalMs = serverState?.bettingDurationMs || 5000;
+      const totalMs = serverState?.bettingDurationMs || 4000;
       const remMs = serverState ? Math.max(0, Math.min(totalMs, bettingRemainingSmoothMs)) : totalMs;
       const pctText = `${Math.max(0, Math.min(100, (remMs / totalMs) * 100)).toFixed(1)}%`;
       if (lastWaitPctText !== pctText) {
@@ -999,7 +1012,16 @@
     } finally {
       if (abortTimer) clearTimeout(abortTimer);
       pollInFlight = false;
-      const nextDelay = document.hidden ? 900 : serverState?.phase === 'flying' ? 110 : 250;
+      let nextDelay = 220;
+      if (document.hidden) {
+        nextDelay = 900;
+      } else if (serverState?.phase === 'flying') {
+        nextDelay = 110;
+      } else if (serverState?.phase === 'betting' && bettingRemainingSmoothMs <= 750) {
+        nextDelay = 60;
+      } else if (serverState?.phase === 'crashed' && performance.now() - crashedEnteredPerfMs >= 1500) {
+        nextDelay = 80;
+      }
       scheduleNextPoll(nextDelay);
     }
   }
