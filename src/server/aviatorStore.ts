@@ -236,6 +236,12 @@ export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId
   }
 
   // Always read fresh authoritative Postgres state (coalescing only currently in-flight concurrent reads)
+  // Run optional auth balance refresh in parallel to eliminate sequential SQL hop latency
+  const needBalRefresh = Boolean(authUserId && usersById.has(authUserId) && nowMs - lastUserBalanceReadMs >= 600);
+  if (needBalRefresh) {
+    lastUserBalanceReadMs = nowMs;
+  }
+
   if (!inFlightAviatorRead) {
     inFlightAviatorRead = (async () => {
       try {
@@ -251,16 +257,16 @@ export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId
       }
     })();
   }
-  await inFlightAviatorRead;
 
-  if (authUserId && usersById.has(authUserId) && nowMs - lastUserBalanceReadMs >= 600) {
-    lastUserBalanceReadMs = nowMs;
-    try {
-      const fresh = await readUsersBalancesFromSql([authUserId]);
-      applyFreshUserBalances(fresh);
-    } catch {
-      // Keep cached user balance on transient read error
-    }
+  if (needBalRefresh && authUserId) {
+    await Promise.all([
+      inFlightAviatorRead,
+      readUsersBalancesFromSql([authUserId])
+        .then((fresh) => applyFreshUserBalances(fresh))
+        .catch(() => {}),
+    ]);
+  } else {
+    await inFlightAviatorRead;
   }
 
   let effectiveNow = Date.now();

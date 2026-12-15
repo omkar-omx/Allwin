@@ -98,7 +98,7 @@
 
   // App State
   const PHASE_ORDER = { betting: 0, flying: 1, crashed: 2 };
-  const DISPLAY_LAG_MS = 260;
+  const DISPLAY_LAG_MS = 450;
   let serverState = null;
   let lastPhase = 'betting';
   let lastRoundId = 0;
@@ -237,14 +237,19 @@
     if (serverState.phase === 'flying') {
       let corr = 0;
       if (Math.abs(pendingElapsedDriftMs) > 45) {
-        // Smooth +20% takeoff catch-up when >80ms behind; tiny gentle trim during cruise
-        const maxPosRatio = pendingElapsedDriftMs > 80 ? 0.2 : 0.05;
-        corr = Math.max(-dtMs * 0.03, Math.min(dtMs * maxPosRatio, pendingElapsedDriftMs * 0.06));
+        // Gentle +14% takeoff catch-up when >120ms behind; tiny smooth trim during cruise
+        const maxPosRatio = pendingElapsedDriftMs > 120 ? 0.14 : 0.04;
+        corr = Math.max(-dtMs * 0.03, Math.min(dtMs * maxPosRatio, pendingElapsedDriftMs * 0.05));
         pendingElapsedDriftMs -= corr;
       }
-      // Strictly cap visual climb below the last server-confirmed safe timestamp so multiplier never overshoots crash
+      // Smoothly cushion speed as we near the last server-confirmed safe timestamp instead of stopping abruptly mid-air
       const maxSafeElapsed = Math.max(0, confirmedServerElapsedMs - 15);
-      visualElapsedMs = Math.min(maxSafeElapsed, visualElapsedMs + Math.max(0, dtMs + corr));
+      const headroom = Math.max(0, maxSafeElapsed - visualElapsedMs);
+      let rateScale = 1.0;
+      if (headroom < 140) {
+        rateScale = headroom <= 8 ? 0 : 0.35 + 0.65 * (headroom / 140);
+      }
+      visualElapsedMs = Math.min(maxSafeElapsed, visualElapsedMs + Math.max(0, (dtMs + corr) * rateScale));
     } else if (serverState.phase === 'betting') {
       let corr = 0;
       if (Math.abs(pendingBettingDriftMs) > 35) {
@@ -1088,7 +1093,7 @@
       if (document.hidden) {
         nextDelay = 900;
       } else if (serverState?.phase === 'flying') {
-        nextDelay = 110;
+        nextDelay = 50;
       } else if (serverState?.phase === 'betting' && bettingRemainingSmoothMs <= 800) {
         nextDelay = 50;
       } else if (serverState?.phase === 'crashed' && performance.now() - crashedEnteredPerfMs >= 1300) {
