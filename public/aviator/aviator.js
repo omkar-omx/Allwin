@@ -1124,10 +1124,17 @@
       scheduleNextPoll(900);
       return;
     }
-    // Skip redundant HTTP polls while live SSE ticks are flowing cleanly
-    if (lastStreamTickPerfMs > 0 && performance.now() - lastStreamTickPerfMs < 700) {
+    const nowPerf = performance.now();
+    // Skip redundant HTTP polls while live SSE ticks are actively arriving
+    if (lastStreamTickPerfMs > 0 && nowPerf - lastStreamTickPerfMs < 700) {
       scheduleNextPoll(250);
       return;
+    }
+    // If an open SSE connection went silent without firing onerror, reset it cleanly
+    if (streamSource && lastStreamTickPerfMs > 0 && nowPerf - lastStreamTickPerfMs >= 1600) {
+      closeStream();
+      lastStreamTickPerfMs = 0;
+      connectAviatorStream();
     }
     if (pollInFlight) return;
     pollInFlight = true;

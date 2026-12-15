@@ -956,17 +956,40 @@ export function scheduleAviatorStateSync(): void {
 
 export async function readAviatorStateFromSql(): Promise<AviatorPersistedState | null> {
   if (!isSqlConfigured()) return null;
-  const rows = await db
-    .select({
-      roundId: aviatorState.roundId,
-      version: aviatorState.version,
-      history: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.history} ELSE '[]'::jsonb END`,
-      myBetHistory: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.myBetHistory} ELSE '[]'::jsonb END`,
-      liveState: aviatorState.liveState,
-    })
-    .from(aviatorState)
-    .where(sql`${aviatorState.id} = 1`)
-    .limit(1);
+  const runSelect = async () =>
+    db
+      .select({
+        roundId: aviatorState.roundId,
+        version: aviatorState.version,
+        history: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.history} ELSE '[]'::jsonb END`,
+        myBetHistory: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.myBetHistory} ELSE '[]'::jsonb END`,
+        liveState: aviatorState.liveState,
+      })
+      .from(aviatorState)
+      .where(sql`${aviatorState.id} = 1`)
+      .limit(1);
+
+  const runSelectWithFastTimeout = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        runSelect(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Aviator SQL read timeout')), 1500);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  let rows;
+  try {
+    rows = await runSelectWithFastTimeout();
+  } catch {
+    // Auto-retry once on a fresh pooled socket if an idle thawed SSL socket timed out
+    rows = await runSelectWithFastTimeout();
+  }
   const avRow = rows[0];
   if (!avRow) return null;
   return {

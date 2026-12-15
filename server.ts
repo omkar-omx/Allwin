@@ -2302,10 +2302,10 @@ app.get('/api/aviator/stream', async (req, res) => {
       }
       const waitMs =
         payload.phase === 'flying'
-          ? 80
+          ? 140
           : payload.phase === 'betting' && payload.bettingRemainingMs <= 750
-            ? 55
-            : 200;
+            ? 60
+            : 240;
       await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
     if (!closed) {
