@@ -116,6 +116,7 @@
   let streamSource = null;
   let streamReconnectTimer = null;
   let lastStreamTickPerfMs = 0;
+  let streamOpenedPerfMs = 0;
   let streamErrorStreak = 0;
   let pollSeqCounter = 0;
   let latestAppliedPollSeq = 0;
@@ -1082,6 +1083,7 @@
     closeStream();
     try {
       const qs = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
+      streamOpenedPerfMs = performance.now();
       const es = new EventSource(`/api/aviator/stream${qs}`);
       streamSource = es;
       es.onmessage = (evt) => {
@@ -1103,8 +1105,10 @@
         }
       };
       es.addEventListener('reconnect', () => {
-        closeStream();
-        streamReconnectTimer = setTimeout(connectAviatorStream, 60);
+        setTimeout(() => {
+          closeStream();
+          connectAviatorStream();
+        }, 30);
       });
       es.onerror = () => {
         closeStream();
@@ -1126,12 +1130,12 @@
     }
     const nowPerf = performance.now();
     // Skip redundant HTTP polls while live SSE ticks are actively arriving
-    if (lastStreamTickPerfMs > 0 && nowPerf - lastStreamTickPerfMs < 700) {
-      scheduleNextPoll(250);
+    if (lastStreamTickPerfMs > 0 && nowPerf - lastStreamTickPerfMs < 500) {
+      scheduleNextPoll(200);
       return;
     }
-    // If an open SSE connection went silent without firing onerror, reset it cleanly
-    if (streamSource && lastStreamTickPerfMs > 0 && nowPerf - lastStreamTickPerfMs >= 1600) {
+    // Only reset an open SSE connection if both last tick and stream open time are truly stale (>3s)
+    if (streamSource && nowPerf - Math.max(lastStreamTickPerfMs, streamOpenedPerfMs) >= 3000) {
       closeStream();
       lastStreamTickPerfMs = 0;
       connectAviatorStream();
