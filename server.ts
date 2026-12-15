@@ -2285,8 +2285,8 @@ app.get('/api/aviator/stream', async (req, res) => {
     closed = true;
   });
 
-  const softDeadlineMs = Date.now() + 16000;
-  const hardDeadlineMs = Date.now() + 26000;
+  const softDeadlineMs = Date.now() + 9000;
+  const hardDeadlineMs = Date.now() + 14000;
   let lastStreamPhase = 'betting';
   try {
     while (!closed && Date.now() < hardDeadlineMs && (Date.now() < softDeadlineMs || lastStreamPhase === 'flying')) {

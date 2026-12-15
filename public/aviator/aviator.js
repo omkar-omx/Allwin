@@ -1108,8 +1108,10 @@
       });
       es.onerror = () => {
         closeStream();
+        lastStreamTickPerfMs = 0;
+        if (!pollInFlight) pollState();
         streamErrorStreak += 1;
-        const backoff = Math.min(3000, 250 * streamErrorStreak);
+        const backoff = Math.min(2500, 200 * streamErrorStreak);
         streamReconnectTimer = setTimeout(connectAviatorStream, backoff);
       };
     } catch {
@@ -1132,7 +1134,7 @@
     const mySeq = ++pollSeqCounter;
     const reqStartPerfMs = performance.now();
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const abortTimer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), 2500) : null;
     try {
       const qs = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
       const res = await fetch(`/api/aviator/state${qs}`, {

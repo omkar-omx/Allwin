@@ -44,7 +44,7 @@ function buildPoolConfig(): PoolConfig {
       max: maxConns,
       idleTimeoutMillis: 25000,
       allowExitOnIdle: true,
-      connectionTimeoutMillis: 15000,
+      connectionTimeoutMillis: 4000,
     };
   }
 
@@ -59,7 +59,7 @@ function buildPoolConfig(): PoolConfig {
     max: maxConns,
     idleTimeoutMillis: 25000,
     allowExitOnIdle: true,
-    connectionTimeoutMillis: 15000,
+    connectionTimeoutMillis: 4000,
   };
 }
 
