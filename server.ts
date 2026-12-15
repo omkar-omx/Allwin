@@ -2285,13 +2285,16 @@ app.get('/api/aviator/stream', async (req, res) => {
     closed = true;
   });
 
-  const streamDeadlineMs = Date.now() + 15000;
+  const softDeadlineMs = Date.now() + 16000;
+  const hardDeadlineMs = Date.now() + 26000;
+  let lastStreamPhase = 'betting';
   try {
-    while (!closed && Date.now() < streamDeadlineMs) {
+    while (!closed && Date.now() < hardDeadlineMs && (Date.now() < softDeadlineMs || lastStreamPhase === 'flying')) {
       const authUser = getAuthUser(req);
       const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
       if (closed) break;
       const payload = buildAviatorStatePayload(authUser, syncedNow);
+      lastStreamPhase = payload.phase;
       res.write(`data: ${JSON.stringify(payload)}\n\n`);
       (res as unknown as { flush?: () => void }).flush?.();
       if (payload.user?.requiresDeposit) {
@@ -2299,10 +2302,10 @@ app.get('/api/aviator/stream', async (req, res) => {
       }
       const waitMs =
         payload.phase === 'flying'
-          ? 120
+          ? 80
           : payload.phase === 'betting' && payload.bettingRemainingMs <= 750
-            ? 60
-            : 220;
+            ? 55
+            : 200;
       await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
     if (!closed) {

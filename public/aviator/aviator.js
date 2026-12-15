@@ -98,7 +98,7 @@
 
   // App State
   const PHASE_ORDER = { betting: 0, flying: 1, crashed: 2 };
-  const DISPLAY_LAG_MS = 320;
+  const DISPLAY_LAG_MS = 400;
   let serverState = null;
   let lastPhase = 'betting';
   let lastRoundId = 0;
@@ -250,8 +250,8 @@
       const maxSafeElapsed = Math.max(0, confirmedServerElapsedMs - 15);
       const headroom = Math.max(0, maxSafeElapsed - visualElapsedMs);
       let rateScale = 1.0;
-      if (headroom < 110) {
-        rateScale = headroom <= 8 ? 0 : 0.5 + 0.5 * (headroom / 110);
+      if (headroom < 90) {
+        rateScale = headroom <= 5 ? 0 : 0.6 + 0.4 * (headroom / 90);
       }
       visualElapsedMs = Math.min(maxSafeElapsed, visualElapsedMs + Math.max(0, (dtMs + corr) * rateScale));
     } else if (serverState.phase === 'betting') {
@@ -489,6 +489,11 @@
 
     if (prevPhase !== nextState.phase) {
       if (nextState.phase === 'flying') {
+        const initText = `${getInterpolatedMultiplier().toFixed(2)}x`;
+        if (multiplierDisplay && lastDisplayedMultText !== initText) {
+          lastDisplayedMultText = initText;
+          multiplierDisplay.textContent = initText;
+        }
         playSfx(audioStart);
       } else if (nextState.phase === 'crashed') {
         crashFlyAwayStartMs = perfNow;
