@@ -22,7 +22,6 @@ import {
   mutateAviatorStateLocked,
   readAviatorStateFromSql,
   readUsersBalancesFromSql,
-  scheduleAviatorStateSync,
 } from '../db/sqlSync.ts';
 
 let hasPendingUserMutation = false;
@@ -96,16 +95,20 @@ const adapter: AviatorAccountAdapter = {
   }),
   onPersist: () => {
     if (inFlightAviatorTx) return;
-    if (hasPendingUserMutation || !isSqlConfigured()) {
-      hasPendingUserMutation = false;
-      persistStoreToDisk();
+    if (isSqlConfigured()) {
+      // With Postgres enabled, all live Aviator mutations commit atomically inside withAviatorTransaction.
       return;
     }
-    scheduleAviatorStateSync();
+    hasPendingUserMutation = false;
+    persistStoreToDisk();
   },
 };
 
 export const aviatorEngine = new AviatorEngine(adapter);
+
+export function getAviatorSyncVersion(): number {
+  return localAviatorVersion;
+}
 
 function applyHydratedAviatorState(state: AviatorPersistedState, forceApply = false) {
   const incomingVer = Number(state.version || 0);
@@ -116,7 +119,7 @@ function applyHydratedAviatorState(state: AviatorPersistedState, forceApply = fa
   const live = state.liveState;
   if (live && typeof live === 'object' && typeof (live as { phase?: unknown }).phase === 'string') {
     hasPersistedLiveStateInDb = true;
-    if (forceApply || incomingVer > localAviatorVersion || localAviatorVersion === 0) {
+    if (forceApply || incomingVer >= localAviatorVersion || localAviatorVersion === 0) {
       aviatorEngine.importSnapshot(live as Partial<AviatorLiveSnapshot>);
     }
   } else {
@@ -156,7 +159,8 @@ registerAviatorStateProvider(() => {
 
 export async function withAviatorTransaction<T>(
   fn: (nowMs: number) => T,
-  userIds?: number[]
+  userIds?: number[],
+  shouldCommit?: (nowMs: number) => boolean
 ): Promise<T> {
   if (!isSqlConfigured()) {
     return fn(Date.now());
@@ -168,6 +172,7 @@ export async function withAviatorTransaction<T>(
     modifiedUserIdsInTx.clear();
     hasPendingUserMutation = false;
     try {
+      let lockedNow = Date.now();
       const txRes = await mutateAviatorStateLocked({
         userIds: cleanIds,
         onApplySqlState: (sqlState, freshUsers) => {
@@ -175,8 +180,10 @@ export async function withAviatorTransaction<T>(
           if (sqlState) {
             applyHydratedAviatorState(sqlState, true);
           }
+          lockedNow = Date.now();
         },
-        runMutation: () => fn(Date.now()),
+        shouldCommit: shouldCommit ? () => shouldCommit(lockedNow) : undefined,
+        runMutation: () => fn(lockedNow),
         getSnapshotAfter: () => {
           const full = aviatorEngine.exportSnapshot();
           return {
@@ -198,7 +205,9 @@ export async function withAviatorTransaction<T>(
         },
       });
       localAviatorVersion = txRes.version;
-      hasPersistedLiveStateInDb = true;
+      if (!txRes.skipped) {
+        hasPersistedLiveStateInDb = true;
+      }
       lastAviatorSqlReadMs = Date.now();
       return txRes.result;
     } finally {
@@ -216,32 +225,31 @@ export async function withAviatorTransaction<T>(
   return queued;
 }
 
-export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId?: number): Promise<void> {
+export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId?: number): Promise<number> {
   if (!isSqlConfigured()) {
     aviatorEngine.advance(nowMs);
-    return;
+    return nowMs;
   }
 
-  if (nowMs - lastAviatorSqlReadMs >= 260) {
-    if (!inFlightAviatorRead) {
-      inFlightAviatorRead = (async () => {
-        try {
-          const avState = await readAviatorStateFromSql();
-          if (avState) {
-            applyHydratedAviatorState(avState, false);
-          }
-          lastAviatorSqlReadMs = Date.now();
-        } catch (err) {
-          console.error('Aviator SQL read failed:', err);
-        } finally {
-          inFlightAviatorRead = null;
+  // Always read fresh authoritative Postgres state (coalescing only currently in-flight concurrent reads)
+  if (!inFlightAviatorRead) {
+    inFlightAviatorRead = (async () => {
+      try {
+        const avState = await readAviatorStateFromSql();
+        if (avState) {
+          applyHydratedAviatorState(avState, true);
         }
-      })();
-    }
-    await inFlightAviatorRead;
+        lastAviatorSqlReadMs = Date.now();
+      } catch (err) {
+        console.error('Aviator SQL read failed:', err);
+      } finally {
+        inFlightAviatorRead = null;
+      }
+    })();
   }
+  await inFlightAviatorRead;
 
-  if (authUserId && usersById.has(authUserId) && nowMs - lastUserBalanceReadMs >= 900) {
+  if (authUserId && usersById.has(authUserId) && nowMs - lastUserBalanceReadMs >= 600) {
     lastUserBalanceReadMs = nowMs;
     try {
       const fresh = await readUsersBalancesFromSql([authUserId]);
@@ -251,13 +259,24 @@ export async function ensureAviatorSynced(nowMs: number = Date.now(), authUserId
     }
   }
 
-  const checkNow = Date.now();
-  if (!hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(checkNow)) {
-    await withAviatorTransaction((txNow) => {
-      aviatorEngine.advance(txNow);
-      return true;
-    });
+  let effectiveNow = Date.now();
+  if (!hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(effectiveNow)) {
+    let lockedCheckedNow = effectiveNow;
+    const committedNow = await withAviatorTransaction(
+      (txNow) => {
+        aviatorEngine.advance(txNow);
+        return txNow;
+      },
+      undefined,
+      (txNow) => {
+        lockedCheckedNow = txNow;
+        return !hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(txNow);
+      },
+    );
+    effectiveNow =
+      typeof committedNow === 'number' && Number.isFinite(committedNow) ? committedNow : lockedCheckedNow;
   }
+  return effectiveNow;
 }
 
 // Keep server round progression and auto-cashout active even between polls on persistent servers

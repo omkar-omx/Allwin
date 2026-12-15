@@ -231,4 +231,23 @@ test('AviatorEngine needsStateCommit detects exact phase boundaries and auto-cas
   assert.equal(engine.needsStateCommit(engine.flightStartMs + engine.crashElapsedMs), true);
 });
 
+test('AviatorEngine getPublicState and getAdminState with advanceIfNeeded=false never mutate round or crashMultiplier', () => {
+  const start = 1_700_000_000_000;
+  const { adapter } = createTestAdapter(1000);
+  const engine = new AviatorEngine(adapter, { startNowMs: start, randFn: () => 0.4, seedHistory: false });
+  const initialRound = engine.roundId;
+  const initialCrash = engine.crashMultiplier;
+
+  // Query way past BETTING_DURATION_MS in read-only mode
+  const pubSnap = engine.getPublicState(10001, start + BETTING_DURATION_MS + 3000, { advanceIfNeeded: false });
+  const admSnap = engine.getAdminState(start + BETTING_DURATION_MS + 3000, { advanceIfNeeded: false });
+
+  assert.equal(engine.phase, 'betting');
+  assert.equal(engine.roundId, initialRound);
+  assert.equal(engine.crashMultiplier, initialCrash);
+  assert.equal(pubSnap.phase, 'betting');
+  assert.equal(admSnap.phase, 'betting');
+});
+
+
 

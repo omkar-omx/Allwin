@@ -94,7 +94,8 @@ import {
 } from './src/server/authPromotion.ts';
 import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
-import { aviatorEngine, ensureAviatorSynced, withAviatorTransaction } from './src/server/aviatorStore.ts';
+import { aviatorEngine, ensureAviatorSynced, getAviatorSyncVersion, withAviatorTransaction } from './src/server/aviatorStore.ts';
+import { isSqlConfigured } from './src/db/index.ts';
 import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
@@ -2238,12 +2239,13 @@ app.use('/aviator', express.static(AVIATOR_DIR, { redirect: false }));
 app.get('/api/aviator/state', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const authUser = getAuthUser(req);
-  await ensureAviatorSynced(Date.now(), authUser?.id);
+  const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id);
   const active = authUser || demoUser;
   const allowed = authUser ? canAccessGames(authUser, siteSettings.welcomeBonusRequiresDeposit) : true;
-  const now = Date.now();
   return res.json({
     ok: true,
+    syncVersion: getAviatorSyncVersion(),
+    serverTimeMs: syncedNow,
     user: {
       id: active.id,
       nickName: active.nickName,
@@ -2253,7 +2255,7 @@ app.get('/api/aviator/state', async (req, res) => {
       canAccessGames: allowed,
       requiresDeposit: !allowed,
     },
-    ...aviatorEngine.getPublicState(active.id, now),
+    ...aviatorEngine.getPublicState(active.id, syncedNow, { advanceIfNeeded: !isSqlConfigured() }),
   });
 });
 
@@ -2268,8 +2270,9 @@ app.post('/api/aviator/bet', async (req, res) => {
     (now) => {
       const result = aviatorEngine.placeBet(active.id, slot, amount, autoCashout, now);
       return {
+        now,
         result,
-        state: result.ok ? aviatorEngine.getPublicState(active.id, now) : null,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now, { advanceIfNeeded: false }) : null,
       };
     },
     [active.id],
@@ -2279,7 +2282,13 @@ app.post('/api/aviator/bet', async (req, res) => {
   }
   return res.json({
     ...txResult.result,
-    state: txResult.state,
+    state: txResult.state
+      ? {
+          ...txResult.state,
+          syncVersion: getAviatorSyncVersion(),
+          serverTimeMs: txResult.now,
+        }
+      : null,
   });
 });
 
@@ -2290,8 +2299,9 @@ app.post('/api/aviator/cancel', async (req, res) => {
     (now) => {
       const result = aviatorEngine.cancelBet(active.id, slot, now);
       return {
+        now,
         result,
-        state: result.ok ? aviatorEngine.getPublicState(active.id, now) : null,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now, { advanceIfNeeded: false }) : null,
       };
     },
     [active.id],
@@ -2301,7 +2311,13 @@ app.post('/api/aviator/cancel', async (req, res) => {
   }
   return res.json({
     ...txResult.result,
-    state: txResult.state,
+    state: txResult.state
+      ? {
+          ...txResult.state,
+          syncVersion: getAviatorSyncVersion(),
+          serverTimeMs: txResult.now,
+        }
+      : null,
   });
 });
 
@@ -2312,8 +2328,9 @@ app.post('/api/aviator/cashout', async (req, res) => {
     (now) => {
       const result = aviatorEngine.cashOut(active.id, slot, now);
       return {
+        now,
         result,
-        state: result.ok ? aviatorEngine.getPublicState(active.id, now) : null,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now, { advanceIfNeeded: false }) : null,
       };
     },
     [active.id],
@@ -2323,7 +2340,13 @@ app.post('/api/aviator/cashout', async (req, res) => {
   }
   return res.json({
     ...txResult.result,
-    state: txResult.state,
+    state: txResult.state
+      ? {
+          ...txResult.state,
+          syncVersion: getAviatorSyncVersion(),
+          serverTimeMs: txResult.now,
+        }
+      : null,
   });
 });
 

@@ -913,27 +913,38 @@ export function scheduleAviatorStateSync(): void {
   const snap = bridge.getSnapshot();
   if (!snap.aviatorState) return;
   const av = snap.aviatorState;
+  const snapVersion = Math.max(1, Number(av.version ?? 1));
   const p = db
-    .insert(aviatorState)
-    .values({
-      id: 1,
-      roundId: av.roundId ?? 1000,
-      version: Math.max(1, Number(av.version ?? 1)),
-      history: av.history ?? [],
-      myBetHistory: av.myBetHistory ?? [],
-      liveState: av.liveState ?? null,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: aviatorState.id,
-      set: {
-        roundId: sql`excluded.round_id`,
-        version: sql`excluded.version`,
-        history: sql`excluded.history`,
-        myBetHistory: sql`excluded.my_bet_history`,
-        liveState: sql`excluded.live_state`,
-        updatedAt: new Date(),
-      },
+    .transaction(async (tx) => {
+      const existing = await tx
+        .select({ version: aviatorState.version })
+        .from(aviatorState)
+        .where(sql`${aviatorState.id} = 1`)
+        .limit(1);
+      const curVersion = existing[0] ? Number(existing[0].version || 1) : 0;
+      if (curVersion > snapVersion) return;
+      await tx
+        .insert(aviatorState)
+        .values({
+          id: 1,
+          roundId: av.roundId ?? 1000,
+          version: snapVersion,
+          history: av.history ?? [],
+          myBetHistory: av.myBetHistory ?? [],
+          liveState: av.liveState ?? null,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: aviatorState.id,
+          set: {
+            roundId: sql`excluded.round_id`,
+            version: sql`excluded.version`,
+            history: sql`excluded.history`,
+            myBetHistory: sql`excluded.my_bet_history`,
+            liveState: sql`excluded.live_state`,
+            updatedAt: new Date(),
+          },
+        });
     })
     .catch((err) => {
       console.error('Aviator SQL state sync error:', err);
@@ -1008,10 +1019,11 @@ export async function mutateAviatorStateLocked<T>(opts: {
     row: AviatorPersistedState | null,
     freshUsers: Map<number, { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }>
   ) => void;
+  shouldCommit?: () => boolean;
   runMutation: () => T;
   getSnapshotAfter: () => AviatorPersistedState;
   getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
-}): Promise<{ result: T; version: number }> {
+}): Promise<{ result: T; version: number; skipped?: boolean }> {
   return await db.transaction(async (tx) => {
     await tx
       .insert(aviatorState)
@@ -1096,6 +1108,9 @@ export async function mutateAviatorStateLocked<T>(opts: {
     }
 
     opts.onApplySqlState(sqlState, freshUsers);
+    if (opts.shouldCommit && !opts.shouldCommit()) {
+      return { result: undefined as unknown as T, version: Number(avRow?.version || 1), skipped: true };
+    }
     const result = opts.runMutation();
     const afterSnap = opts.getSnapshotAfter();
     const nextVersion = Number(avRow?.version || 1) + 1;

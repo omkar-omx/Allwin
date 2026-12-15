@@ -18,6 +18,7 @@ import {
   validatePlatformSettingsUpdate,
 } from './platformConfig.ts';
 import { aviatorEngine, ensureAviatorSynced, withAviatorTransaction } from './aviatorStore.ts';
+import { isSqlConfigured } from '../db/index.ts';
 import {
   type AdminAccount,
   admins,
@@ -640,9 +641,8 @@ export function createAdminRouter(): express.Router {
 
   // Aviator Live Manager, Current/Next Crash Override, Bet Limits & Instant Crash
   router.get('/api/aviator', requireAdmin, async (_req, res) => {
-    const now = Date.now();
-    await ensureAviatorSynced(now);
-    const data = aviatorEngine.getAdminState(now);
+    const syncedNow = await ensureAviatorSynced(Date.now());
+    const data = aviatorEngine.getAdminState(syncedNow, { advanceIfNeeded: !isSqlConfigured() });
     return res.json({
       ok: true,
       ...data,
@@ -664,13 +664,12 @@ export function createAdminRouter(): express.Router {
     Object.assign(siteSettings, validated.updates);
     persistStoreToDisk();
     await flushSqlSync().catch(() => {});
-    const now = Date.now();
-    await ensureAviatorSynced(now);
+    const syncedNow = await ensureAviatorSynced(Date.now());
     return res.json({
       ok: true,
       minBet: siteSettings.aviatorMinBet,
       maxBet: siteSettings.aviatorMaxBet,
-      state: aviatorEngine.getAdminState(now),
+      state: aviatorEngine.getAdminState(syncedNow, { advanceIfNeeded: !isSqlConfigured() }),
     });
   });
 
@@ -682,7 +681,7 @@ export function createAdminRouter(): express.Router {
       if (raw === null || raw === '' || raw === undefined) {
         const txRes = await withAviatorTransaction((now) => {
           aviatorEngine.setNextCrashOverride(null);
-          return { state: aviatorEngine.getAdminState(now) };
+          return { state: aviatorEngine.getAdminState(now, { advanceIfNeeded: false }) };
         });
         return res.json({ ok: true, scope: 'next', nextCrashOverride: null, state: txRes.state });
       }
@@ -694,7 +693,7 @@ export function createAdminRouter(): express.Router {
         aviatorEngine.setNextCrashOverride(mult);
         return {
           nextCrashOverride: aviatorEngine.nextCrashOverride,
-          state: aviatorEngine.getAdminState(now),
+          state: aviatorEngine.getAdminState(now, { advanceIfNeeded: false }),
         };
       });
       return res.json({
@@ -713,7 +712,7 @@ export function createAdminRouter(): express.Router {
       const result = aviatorEngine.setCurrentCrashMultiplier(mult, now);
       return {
         result,
-        state: result.ok ? aviatorEngine.getAdminState(now) : null,
+        state: result.ok ? aviatorEngine.getAdminState(now, { advanceIfNeeded: false }) : null,
       };
     });
     if (!txRes.result.ok) {
@@ -731,7 +730,7 @@ export function createAdminRouter(): express.Router {
   router.post('/api/aviator/crash-now', requireAdmin, async (_req, res) => {
     const txRes = await withAviatorTransaction((now) => ({
       result: aviatorEngine.crashNow(now),
-      state: aviatorEngine.getAdminState(now),
+      state: aviatorEngine.getAdminState(now, { advanceIfNeeded: false }),
     }));
     return res.json({
       ...txRes.result,

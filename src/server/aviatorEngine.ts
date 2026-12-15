@@ -670,8 +670,14 @@ export class AviatorEngine {
     return { ok: true, multiplier: mult, payout, balance };
   }
 
-  public getPublicState(userId: number, nowMs: number = Date.now()) {
-    this.advance(nowMs);
+  public getPublicState(
+    userId: number,
+    nowMs: number = Date.now(),
+    opts?: { advanceIfNeeded?: boolean }
+  ) {
+    if (opts?.advanceIfNeeded !== false) {
+      this.advance(nowMs);
+    }
     const mult = this.currentMultiplier(nowMs);
     const balance = this.adapter.getUserBalance(userId);
     const elapsedMs = this.phase === 'flying' ? Math.max(0, nowMs - this.flightStartMs) : 0;
@@ -749,8 +755,13 @@ export class AviatorEngine {
     return { minBet, maxBet };
   }
 
-  public getAdminState(nowMs: number = Date.now()) {
-    this.advance(nowMs);
+  public getAdminState(
+    nowMs: number = Date.now(),
+    opts?: { advanceIfNeeded?: boolean }
+  ) {
+    if (opts?.advanceIfNeeded !== false) {
+      this.advance(nowMs);
+    }
     const mult = this.currentMultiplier(nowMs);
     const elapsedMs = this.phase === 'flying' ? Math.max(0, nowMs - this.flightStartMs) : 0;
     const bettingRemainingMs =
