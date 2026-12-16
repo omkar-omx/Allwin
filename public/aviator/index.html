@@ -68,6 +68,17 @@
 
             <label class="av-menu-toggle-row">
               <span class="av-menu-row-left">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                <span>Music</span>
+              </span>
+              <span class="av-switch-inline">
+                <input type="checkbox" id="menuMusicToggle" checked />
+                <span class="av-switch-ui"></span>
+              </span>
+            </label>
+
+            <label class="av-menu-toggle-row">
+              <span class="av-menu-row-left">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                 <span>Animation</span>
               </span>
@@ -190,6 +201,12 @@
               <span class="av-toast-win-lbl">Win INR</span>
               <span class="av-toast-payout" id="winToastPayout">200.00</span>
             </div>
+          </div>
+
+          <!-- Network Connection Error Banner -->
+          <div class="av-network-banner hidden" id="networkErrorBanner" role="status" aria-live="assertive">
+            <span class="av-net-dot" aria-hidden="true"></span>
+            <span id="networkErrorText">Network connection error</span>
           </div>
 
           <!-- Center Stage Overlays -->
