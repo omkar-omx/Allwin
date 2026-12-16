@@ -184,10 +184,12 @@ test('AviatorEngine exportSnapshot/importSnapshot and read-only view derivation 
   assert.equal(flyView.phase, 'flying');
   assert.equal(flyView.roundId, engineA.roundId);
 
-  // At/after crash time without pending auto-cashout, view renders crashed while DB commit defers cleanly
+  // At/after crash time inside CRASHED_DURATION_MS window without auto-cashout: defer DB commit cleanly
   const crashAtMs = engineB.flightStartMs + engineB.crashElapsedMs + 25;
   assert.equal(engineB.needsStateCommit(crashAtMs), true);
   assert.equal(engineB.canDeferCrashCommit(crashAtMs), true);
+  // Once CRASHED_DURATION_MS has elapsed and next round is due, must commit synchronously (never stall!)
+  assert.equal(engineB.canDeferCrashCommit(crashAtMs + CRASHED_DURATION_MS), false);
   const crashView = engineB.getPublicState(10001, crashAtMs, { advanceIfNeeded: false });
   assert.equal(crashView.phase, 'crashed');
   assert.equal(crashView.crashedAt, 3.23);

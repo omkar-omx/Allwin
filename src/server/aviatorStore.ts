@@ -215,7 +215,7 @@ export async function withAviatorTransaction<T>(
 
 function triggerDeferredCrashCommit(): void {
   if (inFlightCrashCommit || inFlightAviatorTx) return;
-  const commitPromise = withAviatorTransaction(
+  const commitPromise: Promise<void> = withAviatorTransaction(
     (txNow) => {
       aviatorEngine.advance(txNow);
       return txNow;
@@ -224,6 +224,7 @@ function triggerDeferredCrashCommit(): void {
     (txNow) => !hasPersistedLiveStateInDb || aviatorEngine.needsStateCommit(txNow),
     { tryAdvisoryLock: true },
   )
+    .then(() => undefined)
     .catch((err) => {
       console.error('Deferred Aviator crash commit failed:', err);
     })
@@ -232,9 +233,9 @@ function triggerDeferredCrashCommit(): void {
         inFlightCrashCommit = null;
       }
     });
-  inFlightCrashCommit = commitPromise.then(() => undefined);
+  inFlightCrashCommit = commitPromise;
   if (process.env.VERCEL) {
-    waitUntil(inFlightCrashCommit);
+    waitUntil(commitPromise);
   }
 }
 

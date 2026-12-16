@@ -352,6 +352,12 @@ export class AviatorEngine {
     if (this.phase === 'crashed') return false;
     const view = this.resolveViewState(nowMs);
     if (view.phase !== 'crashed') return false;
+    const crashAtMs =
+      this.phase === 'betting' && this.crashMultiplier <= 1.0
+        ? this.phaseStartMs + BETTING_DURATION_MS
+        : this.flightStartMs + this.crashElapsedMs;
+    // Defer DB commit only inside the crashed display window; once the next round is due, commit synchronously
+    if (nowMs >= crashAtMs + CRASHED_DURATION_MS) return false;
     if (this.hasReachedAutoCashout(this.crashElapsedMs)) return false;
     return true;
   }

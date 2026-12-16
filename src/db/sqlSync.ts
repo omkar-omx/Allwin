@@ -978,6 +978,8 @@ export async function mutateAviatorStateLocked<T>(opts: {
   getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
 }): Promise<{ result: T; version: number; skipped?: boolean }> {
   return await db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL lock_timeout = '3000'`);
+    await tx.execute(sql`SET LOCAL idle_in_transaction_session_timeout = '8000'`);
     if (opts.tryAdvisoryLock) {
       const lockRes = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(991001) AS acquired`);
       const row0 = (lockRes as unknown as Array<{ acquired?: boolean }>)?.[0];
