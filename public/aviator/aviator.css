@@ -1226,9 +1226,6 @@ body[data-phase="crashed"] .av-multiplier-value {
   font-weight: 600;
   border-radius: 12px;
   cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -1252,9 +1249,6 @@ body[data-phase="crashed"] .av-multiplier-value {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .av-panel-toggle:hover {
@@ -1281,12 +1275,6 @@ body[data-phase="crashed"] .av-multiplier-value {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  transition: opacity 0.15s ease;
-}
-
-.av-bet-card.has-live-bet .av-stake-col {
-  opacity: 0.56;
-  pointer-events: none;
 }
 
 .av-stepper {
@@ -1314,9 +1302,6 @@ body[data-phase="crashed"] .av-multiplier-value {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .av-step-btn:hover {
@@ -1362,9 +1347,6 @@ body[data-phase="crashed"] .av-multiplier-value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
@@ -1384,8 +1366,6 @@ body[data-phase="crashed"] .av-multiplier-value {
   min-height: 92px;
   border-radius: 16px;
   border: 1.5px solid #9ef08a;
-  background-color: #27a709;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(0, 0, 0, 0.14) 100%);
   color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -1393,36 +1373,30 @@ body[data-phase="crashed"] .av-multiplier-value {
   justify-content: center;
   gap: 3px;
   cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.08s ease, background-color 0.16s ease, border-color 0.16s ease, filter 0.12s ease;
+  transition: transform 0.08s ease, filter 0.12s ease;
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
-@media (hover: hover) {
-  .av-action-btn:hover {
-    filter: brightness(1.06);
-  }
+.av-action-btn:hover {
+  filter: brightness(1.06);
 }
 
 .av-action-btn:active {
-  transform: scale(0.975);
-  filter: brightness(0.96);
+  transform: scale(0.985);
 }
 
 .av-action-btn.state-bet {
-  background-color: #27a709;
+  background: linear-gradient(180deg, #2cb60a 0%, #249a07 100%);
   border-color: #9ef08a;
 }
 
 .av-action-btn.state-cancel {
-  background-color: #c20b21;
+  background: linear-gradient(180deg, var(--av-cancel-top) 0%, var(--av-cancel-bot) 100%);
   border-color: #ff7a88;
 }
 
 .av-action-btn.state-cashout {
-  background-color: #d67608;
+  background: linear-gradient(180deg, var(--av-cashout-top) 0%, var(--av-cashout-bot) 100%);
   border-color: #ffcf87;
 }
 

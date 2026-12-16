@@ -35,7 +35,7 @@ function buildPoolConfig(): PoolConfig {
   const useSsl = shouldUseSsl(connectionString, process.env['SQL_HOST']);
   const ssl = useSsl ? { rejectUnauthorized: false } : undefined;
 
-  const maxConns = process.env['VERCEL'] ? 4 : 6;
+  const maxConns = process.env['VERCEL'] ? 2 : 6;
 
   if (connectionString) {
     return {

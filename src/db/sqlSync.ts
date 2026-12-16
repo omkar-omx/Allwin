@@ -1,5 +1,5 @@
 import { waitUntil } from '@vercel/functions';
-import { inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db, isSqlConfigured } from './index.ts';
 import {
   appSequences,
@@ -838,39 +838,29 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           });
       }
 
-      // 11. Aviator State (only write if Postgres doesn't already hold a newer atomic live version)
+      // 11. Aviator State
       if (snap.aviatorState) {
-        const snapVersion = Math.max(1, Number(snap.aviatorState.version ?? 1));
-        const existingAv = await tx
-          .select({ version: aviatorState.version })
-          .from(aviatorState)
-          .where(sql`${aviatorState.id} = 1`)
-          .limit(1);
-        const curVersion = existingAv[0] ? Number(existingAv[0].version || 1) : 0;
-        if (curVersion <= snapVersion) {
-          await tx
-            .insert(aviatorState)
-            .values({
-              id: 1,
-              roundId: snap.aviatorState.roundId ?? 1000,
-              version: snapVersion,
-              history: snap.aviatorState.history ?? [],
-              myBetHistory: snap.aviatorState.myBetHistory ?? [],
-              liveState: snap.aviatorState.liveState ?? null,
+        await tx
+          .insert(aviatorState)
+          .values({
+            id: 1,
+            roundId: snap.aviatorState.roundId ?? 1000,
+            version: 1,
+            history: snap.aviatorState.history ?? [],
+            myBetHistory: snap.aviatorState.myBetHistory ?? [],
+            liveState: null,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: aviatorState.id,
+            set: {
+              roundId: sql`excluded.round_id`,
+              history: sql`excluded.history`,
+              myBetHistory: sql`excluded.my_bet_history`,
+              liveState: null,
               updatedAt: new Date(),
-            })
-            .onConflictDoUpdate({
-              target: aviatorState.id,
-              set: {
-                roundId: sql`excluded.round_id`,
-                version: sql`excluded.version`,
-                history: sql`excluded.history`,
-                myBetHistory: sql`excluded.my_bet_history`,
-                liveState: sql`excluded.live_state`,
-                updatedAt: new Date(),
-              },
-            });
-        }
+            },
+          });
       }
     });
   } catch (error) {
@@ -905,289 +895,6 @@ export function scheduleSqlSync(): void {
   if (process.env.VERCEL) {
     waitUntil(syncInFlight);
   }
-}
-
-export function scheduleAviatorStateSync(): void {
-  if (!hydrated || !isSqlConfigured() || !bridge) return;
-  if (syncInFlight) return;
-  const snap = bridge.getSnapshot();
-  if (!snap.aviatorState) return;
-  const av = snap.aviatorState;
-  const snapVersion = Math.max(1, Number(av.version ?? 1));
-  const p = db
-    .transaction(async (tx) => {
-      const existing = await tx
-        .select({ version: aviatorState.version })
-        .from(aviatorState)
-        .where(sql`${aviatorState.id} = 1`)
-        .limit(1);
-      const curVersion = existing[0] ? Number(existing[0].version || 1) : 0;
-      if (curVersion > snapVersion) return;
-      await tx
-        .insert(aviatorState)
-        .values({
-          id: 1,
-          roundId: av.roundId ?? 1000,
-          version: snapVersion,
-          history: av.history ?? [],
-          myBetHistory: av.myBetHistory ?? [],
-          liveState: av.liveState ?? null,
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: aviatorState.id,
-          set: {
-            roundId: sql`excluded.round_id`,
-            version: sql`excluded.version`,
-            history: sql`excluded.history`,
-            myBetHistory: sql`excluded.my_bet_history`,
-            liveState: sql`excluded.live_state`,
-            updatedAt: new Date(),
-          },
-        });
-    })
-    .catch((err) => {
-      console.error('Aviator SQL state sync error:', err);
-    });
-  if (process.env.VERCEL) {
-    waitUntil(p);
-  }
-}
-
-export async function readAviatorStateFromSql(): Promise<AviatorPersistedState | null> {
-  if (!isSqlConfigured()) return null;
-  const runSelect = async () =>
-    db
-      .select({
-        roundId: aviatorState.roundId,
-        version: aviatorState.version,
-        history: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.history} ELSE '[]'::jsonb END`,
-        myBetHistory: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.myBetHistory} ELSE '[]'::jsonb END`,
-        liveState: aviatorState.liveState,
-      })
-      .from(aviatorState)
-      .where(sql`${aviatorState.id} = 1`)
-      .limit(1);
-
-  const runSelectWithFastTimeout = async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        runSelect(),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('Aviator SQL read timeout')), 1500);
-        }),
-      ]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  };
-
-  let rows;
-  try {
-    rows = await runSelectWithFastTimeout();
-  } catch {
-    // Auto-retry once on a fresh pooled socket if an idle thawed SSL socket timed out
-    rows = await runSelectWithFastTimeout();
-  }
-  const avRow = rows[0];
-  if (!avRow) return null;
-  return {
-    roundId: avRow.roundId,
-    version: Number(avRow.version || 1),
-    history: Array.isArray(avRow.history) ? avRow.history : [],
-    myBetHistory: Array.isArray(avRow.myBetHistory) ? avRow.myBetHistory : [],
-    liveState:
-      avRow.liveState && typeof avRow.liveState === 'object'
-        ? (avRow.liveState as Record<string, unknown>)
-        : null,
-  };
-}
-
-export async function readUsersBalancesFromSql(
-  userIds: number[]
-): Promise<Map<number, { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }>> {
-  const map = new Map<
-    number,
-    { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }
-  >();
-  const cleanIds = Array.from(new Set(userIds)).filter((id) => Number.isInteger(id) && id > 0);
-  if (!isSqlConfigured() || cleanIds.length === 0) return map;
-  const rows = await db
-    .select({
-      id: usersTable.id,
-      balance: usersTable.balance,
-      lockedWelcomeBonus: usersTable.lockedWelcomeBonus,
-      hasDeposited: usersTable.hasDeposited,
-      vipLevel: usersTable.vipLevel,
-      vipExp: usersTable.vipExp,
-    })
-    .from(usersTable)
-    .where(inArray(usersTable.id, cleanIds));
-  for (const r of rows) {
-    map.set(r.id, {
-      balance: Number(r.balance || 0),
-      lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
-      hasDeposited: Boolean(r.hasDeposited),
-      vipLevel: Number(r.vipLevel || 0),
-      vipExp: Number(r.vipExp || 0),
-    });
-  }
-  return map;
-}
-
-export async function mutateAviatorStateLocked<T>(opts: {
-  userIds?: number[];
-  tryAdvisoryLock?: boolean;
-  onApplySqlState: (
-    row: AviatorPersistedState | null,
-    freshUsers: Map<number, { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }>
-  ) => void;
-  shouldCommit?: () => boolean;
-  runMutation: () => T;
-  getSnapshotAfter: () => AviatorPersistedState;
-  getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
-}): Promise<{ result: T; version: number; skipped?: boolean }> {
-  return await db.transaction(async (tx) => {
-    if (opts.tryAdvisoryLock) {
-      const lockRes = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(991001) AS acquired`);
-      const row0 = (lockRes as unknown as Array<{ acquired?: boolean }>)?.[0];
-      if (row0 && row0.acquired === false) {
-        return { result: undefined as unknown as T, version: 0, skipped: true };
-      }
-    } else {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(991001)`);
-    }
-
-    let avRows = await tx
-      .select({
-        roundId: aviatorState.roundId,
-        version: aviatorState.version,
-        history: aviatorState.history,
-        myBetHistory: aviatorState.myBetHistory,
-        liveState: aviatorState.liveState,
-      })
-      .from(aviatorState)
-      .where(sql`${aviatorState.id} = 1`)
-      .for('update');
-
-    if (avRows.length === 0) {
-      await tx
-        .insert(aviatorState)
-        .values({
-          id: 1,
-          roundId: 10001,
-          version: 1,
-          history: [],
-          myBetHistory: [],
-          liveState: null,
-        })
-        .onConflictDoNothing();
-      avRows = await tx
-        .select({
-          roundId: aviatorState.roundId,
-          version: aviatorState.version,
-          history: aviatorState.history,
-          myBetHistory: aviatorState.myBetHistory,
-          liveState: aviatorState.liveState,
-        })
-        .from(aviatorState)
-        .where(sql`${aviatorState.id} = 1`)
-        .for('update');
-    }
-
-    const avRow = avRows[0];
-    const sqlState: AviatorPersistedState | null = avRow
-      ? {
-          roundId: avRow.roundId,
-          version: Number(avRow.version || 1),
-          history: Array.isArray(avRow.history) ? avRow.history : [],
-          myBetHistory: Array.isArray(avRow.myBetHistory) ? avRow.myBetHistory : [],
-          liveState:
-            avRow.liveState && typeof avRow.liveState === 'object'
-              ? (avRow.liveState as Record<string, unknown>)
-              : null,
-        }
-      : null;
-
-    const liveObj = (sqlState?.liveState || {}) as {
-      activeBets?: Array<{ userId?: number }>;
-      queuedBets?: Array<{ userId?: number }>;
-    };
-    const allIds = new Set<number>();
-    for (const id of opts.userIds || []) {
-      if (Number.isInteger(id) && id > 0) allIds.add(id);
-    }
-    for (const b of liveObj.activeBets || []) {
-      if (typeof b?.userId === 'number' && Number.isInteger(b.userId) && b.userId > 0) allIds.add(b.userId);
-    }
-    for (const q of liveObj.queuedBets || []) {
-      if (typeof q?.userId === 'number' && Number.isInteger(q.userId) && q.userId > 0) allIds.add(q.userId);
-    }
-
-    const freshUsers = new Map<
-      number,
-      { balance: number; lockedWelcomeBonus: number; hasDeposited: boolean; vipLevel: number; vipExp: number }
-    >();
-    const idList = Array.from(allIds);
-    if (idList.length > 0) {
-      const uRows = await tx
-        .select({
-          id: usersTable.id,
-          balance: usersTable.balance,
-          lockedWelcomeBonus: usersTable.lockedWelcomeBonus,
-          hasDeposited: usersTable.hasDeposited,
-          vipLevel: usersTable.vipLevel,
-          vipExp: usersTable.vipExp,
-        })
-        .from(usersTable)
-        .where(inArray(usersTable.id, idList))
-        .for('update');
-      for (const r of uRows) {
-        freshUsers.set(r.id, {
-          balance: Number(r.balance || 0),
-          lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
-          hasDeposited: Boolean(r.hasDeposited),
-          vipLevel: Number(r.vipLevel || 0),
-          vipExp: Number(r.vipExp || 0),
-        });
-      }
-    }
-
-    opts.onApplySqlState(sqlState, freshUsers);
-    if (opts.shouldCommit && !opts.shouldCommit()) {
-      return { result: undefined as unknown as T, version: Number(avRow?.version || 1), skipped: true };
-    }
-    const result = opts.runMutation();
-    const afterSnap = opts.getSnapshotAfter();
-    const nextVersion = Number(avRow?.version || 1) + 1;
-
-    await tx
-      .update(aviatorState)
-      .set({
-        roundId: afterSnap.roundId ?? 10001,
-        version: nextVersion,
-        history: afterSnap.history ?? [],
-        myBetHistory: afterSnap.myBetHistory ?? [],
-        liveState: afterSnap.liveState ?? null,
-        updatedAt: new Date(),
-      })
-      .where(sql`${aviatorState.id} = 1`);
-
-    for (const mod of opts.getModifiedUsersAfter()) {
-      await tx
-        .update(usersTable)
-        .set({
-          balance: mod.balance,
-          vipExp: mod.vipExp,
-          vipLevel: mod.vipLevel,
-          updatedAt: new Date(),
-        })
-        .where(sql`${usersTable.id} = ${mod.id}`);
-    }
-
-    return { result, version: nextVersion };
-  });
 }
 
 export async function saveLiveChatSessionToSql(session: LiveChatSessionRecord): Promise<void> {

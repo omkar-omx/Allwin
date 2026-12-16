@@ -97,9 +97,8 @@
   const betControlsContainer = document.getElementById('betControls') || document.querySelector('.av-bet-controls');
 
   // App State
-  const PHASE_ORDER = { betting: 0, flying: 1, crashed: 2 };
-  const DISPLAY_LAG_MS = 400;
   let serverState = null;
+  let lastSyncTimeMs = Date.now();
   let lastPhase = 'betting';
   let lastRoundId = 0;
   let activeTab = 'all';
@@ -111,42 +110,6 @@
   let winToastTimer = null;
   let errorToastTimer = null;
   let autoBetQueuedRound = { 0: 0, 1: 0 };
-  let pollInFlight = false;
-  let pollTimer = null;
-  let streamSource = null;
-  let streamReconnectTimer = null;
-  let lastStreamTickPerfMs = 0;
-  let streamOpenedPerfMs = 0;
-  let streamErrorStreak = 0;
-  let pollSeqCounter = 0;
-  let latestAppliedPollSeq = 0;
-  let lastAppliedSyncVersion = 0;
-  let clockRoundId = 0;
-  let clockPhase = 'betting';
-  let crashedEnteredPerfMs = 0;
-  let visualElapsedMs = 0;
-  let confirmedServerElapsedMs = 0;
-  let pendingElapsedDriftMs = 0;
-  let bettingRemainingSmoothMs = 4000;
-  let pendingBettingDriftMs = 0;
-  let lastRafPerfMs = performance.now();
-  let boardW = 0;
-  let boardH = 0;
-  let lastRenderedTier = '';
-  let lastDisplayedMultText = '';
-  let lastWaitPctText = '';
-  let lastWaitSecText = '';
-  let lastHistoryKey = '';
-  let lastBetsKey = '';
-  let lastBetsTab = '';
-  let lastBetsRoundId = 0;
-  const slotBtnCache = [
-    { mode: '', amtText: '', curText: '', hasLive: false },
-    { mode: '', amtText: '', curText: '', hasLive: false },
-  ];
-  const slotActionInFlight = [false, false];
-  const slotPendingAction = [null, null];
-  const slotDesiredQueue = [null, null];
 
   function apiHeaders() {
     const h = { 'Content-Type': 'application/json' };
@@ -236,271 +199,82 @@
     return Number.isFinite(val) && val >= 1.01 ? Number(val.toFixed(2)) : 2.0;
   }
 
-  function advanceRenderClocks(rafPerfMs) {
-    const dtMs = Math.min(50, Math.max(0, rafPerfMs - lastRafPerfMs));
-    lastRafPerfMs = rafPerfMs;
-    if (!serverState) return;
-    if (serverState.phase === 'flying') {
-      let corr = 0;
-      if (Math.abs(pendingElapsedDriftMs) > 45) {
-        // Gentle +14% takeoff catch-up when >120ms behind; tiny smooth trim during cruise
-        const maxPosRatio = pendingElapsedDriftMs > 120 ? 0.14 : 0.04;
-        corr = Math.max(-dtMs * 0.03, Math.min(dtMs * maxPosRatio, pendingElapsedDriftMs * 0.05));
-        pendingElapsedDriftMs -= corr;
-      }
-      // Smoothly cushion speed as we near the last server-confirmed safe timestamp instead of stopping abruptly mid-air
-      const maxSafeElapsed = Math.max(0, confirmedServerElapsedMs - 15);
-      const headroom = Math.max(0, maxSafeElapsed - visualElapsedMs);
-      let rateScale = 1.0;
-      if (headroom < 90) {
-        rateScale = headroom <= 5 ? 0 : 0.6 + 0.4 * (headroom / 90);
-      }
-      visualElapsedMs = Math.min(maxSafeElapsed, visualElapsedMs + Math.max(0, (dtMs + corr) * rateScale));
-    } else if (serverState.phase === 'betting') {
-      let corr = 0;
-      if (Math.abs(pendingBettingDriftMs) > 35) {
-        corr = Math.max(-dtMs * 0.08, Math.min(dtMs * 0.08, pendingBettingDriftMs * 0.08));
-        pendingBettingDriftMs -= corr;
-      }
-      bettingRemainingSmoothMs = Math.max(0, bettingRemainingSmoothMs - dtMs + corr);
-    }
-  }
-
-  function getCurrentFlyingElapsedMs() {
-    if (!serverState || serverState.phase !== 'flying') return serverState?.elapsedMs || 0;
-    return visualElapsedMs;
-  }
-
   function getInterpolatedMultiplier() {
     if (!serverState) return 1.0;
     if (serverState.phase === 'betting') return 1.0;
     if (serverState.phase === 'crashed') return serverState.crashedAt || serverState.multiplier || 1.0;
-    const effectiveElapsed = getCurrentFlyingElapsedMs();
+    const dt = Math.max(0, Date.now() - lastSyncTimeMs);
+    const effectiveElapsed = (serverState.elapsedMs || 0) + dt;
     const est = Math.floor(Math.exp(MULTIPLIER_GROWTH_RATE * effectiveElapsed) * 100) / 100;
-    return Math.max(1.0, est);
-  }
-
-  function drainDesiredSlotAction(slot) {
-    const queued = slotDesiredQueue[slot];
-    if (!queued) return;
-    slotDesiredQueue[slot] = null;
-    if (queued === 'bet') placeBet(slot);
-    else if (queued === 'cancel') cancelBet(slot);
-    else if (queued === 'cashout') cashOut(slot);
-  }
-
-  async function sendSlotAction(slot, endpoint, payload, networkErrMsg, fallbackErrMsg, onSuccess) {
-    slotActionInFlight[slot] = true;
-    updateBetButtonLabels(getInterpolatedMultiplier());
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: apiHeaders(),
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      slotActionInFlight[slot] = false;
-      const hasQueued = Boolean(slotDesiredQueue[slot]);
-      if (!res.ok || !json.ok) {
-        if (!hasQueued) {
-          slotPendingAction[slot] = null;
-          updateBetButtonLabels(getInterpolatedMultiplier());
-        }
-        showError(json.error || fallbackErrMsg);
-        drainDesiredSlotAction(slot);
-        return;
-      }
-      if (!hasQueued) {
-        slotPendingAction[slot] = null;
-      }
-      if (onSuccess) onSuccess(json);
-      latestAppliedPollSeq = ++pollSeqCounter;
-      applyState(json.state, 35);
-      drainDesiredSlotAction(slot);
-    } catch {
-      slotActionInFlight[slot] = false;
-      const hasQueued = Boolean(slotDesiredQueue[slot]);
-      if (!hasQueued) {
-        slotPendingAction[slot] = null;
-        updateBetButtonLabels(getInterpolatedMultiplier());
-      }
-      showError(networkErrMsg);
-      drainDesiredSlotAction(slot);
-    }
+    return Math.max(serverState.multiplier || 1.0, est);
   }
 
   async function placeBet(slot) {
     const amount = getStake(slot);
-    const { minBet, maxBet } = getBetBounds();
-    if (!Number.isFinite(amount) || amount < minBet || amount > maxBet) {
-      showError(`Bet amount must be between ${minBet} and ${maxBet}.`);
-      return;
-    }
-    if (
-      typeof serverState?.balance === 'number' &&
-      !serverState?.user?.requiresDeposit &&
-      amount > Number(serverState.balance)
-    ) {
-      if (slotActionInFlight[slot]) {
-        slotDesiredQueue[slot] = null;
-      }
-      showError('Insufficient balance.');
-      return;
-    }
     const autoCashout = getAutoCashout(slot);
-    const viewPhase = serverState?.phase || 'betting';
-    slotPendingAction[slot] =
-      viewPhase === 'betting'
-        ? { mode: 'cancel', title: 'Cancel', amtText: `${amount.toFixed(2)} `, curText: 'INR', expiresAt: performance.now() + 4500 }
-        : { mode: 'cancel', title: 'Cancel', amtText: 'Waiting for next round', curText: '', expiresAt: performance.now() + 4500 };
-    if (slotActionInFlight[slot]) {
-      slotDesiredQueue[slot] = 'bet';
-      updateBetButtonLabels(getInterpolatedMultiplier());
-      return;
+    try {
+      const res = await fetch('/api/aviator/bet', {
+        method: 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify({ slot, amount, autoCashout, token: authToken }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        showError(json.error || 'Could not place bet');
+        return;
+      }
+      applyState(json.state);
+    } catch {
+      showError('Network error placing bet');
     }
-    await sendSlotAction(
-      slot,
-      '/api/aviator/bet',
-      { slot, amount, autoCashout, token: authToken },
-      'Network error placing bet',
-      'Could not place bet'
-    );
   }
 
   async function cancelBet(slot) {
-    slotPendingAction[slot] = {
-      mode: 'bet',
-      title: 'Bet',
-      amtText: `${getStake(slot).toFixed(2)} `,
-      curText: 'INR',
-      expiresAt: performance.now() + 4500,
-    };
-    if (slotActionInFlight[slot]) {
-      slotDesiredQueue[slot] = 'cancel';
-      updateBetButtonLabels(getInterpolatedMultiplier());
-      return;
+    try {
+      const res = await fetch('/api/aviator/cancel', {
+        method: 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify({ slot, token: authToken }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        showError(json.error || 'Could not cancel bet');
+        return;
+      }
+      applyState(json.state);
+    } catch {
+      showError('Network error cancelling bet');
     }
-    await sendSlotAction(
-      slot,
-      '/api/aviator/cancel',
-      { slot, token: authToken },
-      'Network error cancelling bet',
-      'Could not cancel bet'
-    );
   }
 
   async function cashOut(slot) {
-    slotPendingAction[slot] = {
-      mode: 'bet',
-      title: 'Bet',
-      amtText: `${getStake(slot).toFixed(2)} `,
-      curText: 'INR',
-      expiresAt: performance.now() + 4500,
-    };
-    if (slotActionInFlight[slot]) {
-      slotDesiredQueue[slot] = 'cashout';
-      updateBetButtonLabels(getInterpolatedMultiplier());
-      return;
+    try {
+      const res = await fetch('/api/aviator/cashout', {
+        method: 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify({ slot, token: authToken }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        showError(json.error || 'Could not cash out');
+        return;
+      }
+      showWinToast(json.multiplier, json.payout);
+      applyState(json.state);
+    } catch {
+      showError('Network error cashing out');
     }
-    await sendSlotAction(
-      slot,
-      '/api/aviator/cashout',
-      { slot, token: authToken },
-      'Network error cashing out',
-      'Could not cash out',
-      (json) => showWinToast(json.multiplier, json.payout)
-    );
   }
 
-  function applyState(nextState, sampleAgeMs = 60) {
+  function applyState(nextState) {
     if (!nextState) return;
     if (nextState.user && nextState.user.requiresDeposit) {
       window.location.replace('/#/wallet/Recharge?depositRequired=1');
       return;
     }
-    if (serverState) {
-      if (nextState.roundId < serverState.roundId) return;
-      const nextPhaseOrd = PHASE_ORDER[nextState.phase] ?? 0;
-      const curPhaseOrd = PHASE_ORDER[serverState.phase] ?? 0;
-      if (nextState.roundId === serverState.roundId && nextPhaseOrd < curPhaseOrd) {
-        return;
-      }
-      if (
-        nextState.roundId === serverState.roundId &&
-        nextPhaseOrd === curPhaseOrd &&
-        nextState.syncVersion &&
-        lastAppliedSyncVersion &&
-        nextState.syncVersion < lastAppliedSyncVersion
-      ) {
-        return;
-      }
-    }
-    if (nextState.syncVersion) {
-      lastAppliedSyncVersion = Math.max(lastAppliedSyncVersion, Number(nextState.syncVersion));
-    }
-
     const prevPhase = lastPhase;
     serverState = nextState;
-
-    const perfNow = performance.now();
-    const safeAgeMs = Math.max(0, Math.min(220, Number(sampleAgeMs) || 0));
-    if (nextState.phase === 'betting') {
-      const estRemaining = Math.max(0, (nextState.bettingRemainingMs ?? 0) - safeAgeMs);
-      if (clockRoundId !== nextState.roundId || clockPhase !== 'betting') {
-        clockRoundId = nextState.roundId;
-        clockPhase = 'betting';
-        bettingRemainingSmoothMs = estRemaining;
-        pendingBettingDriftMs = 0;
-        visualElapsedMs = 0;
-        confirmedServerElapsedMs = 0;
-        pendingElapsedDriftMs = 0;
-      } else {
-        const drift = estRemaining - bettingRemainingSmoothMs;
-        if (Math.abs(drift) > 1200) {
-          bettingRemainingSmoothMs = estRemaining;
-          pendingBettingDriftMs = 0;
-        } else {
-          pendingBettingDriftMs = drift;
-        }
-      }
-    } else if (nextState.phase === 'flying') {
-      const serverElapsed = Math.max(0, nextState.elapsedMs || 0);
-      const estBuffered = Math.max(0, serverElapsed + safeAgeMs - DISPLAY_LAG_MS);
-      const cappedTarget = Math.min(estBuffered, Math.max(0, serverElapsed - 15));
-      if (clockRoundId !== nextState.roundId || clockPhase !== 'flying') {
-        clockRoundId = nextState.roundId;
-        clockPhase = 'flying';
-        confirmedServerElapsedMs = serverElapsed;
-        // Start right at the bottom-left 1.00x runway on fresh takeoffs instead of jumping mid-air
-        if (serverElapsed <= 2000) {
-          visualElapsedMs = 0;
-          pendingElapsedDriftMs = cappedTarget;
-        } else {
-          visualElapsedMs = cappedTarget;
-          pendingElapsedDriftMs = 0;
-        }
-      } else {
-        confirmedServerElapsedMs = Math.max(confirmedServerElapsedMs, serverElapsed);
-        const maxSafe = Math.max(0, confirmedServerElapsedMs - 15);
-        const targetNow = Math.min(estBuffered, maxSafe);
-        const drift = targetNow - visualElapsedMs;
-        if (drift > 3500 || drift < -3500) {
-          visualElapsedMs = targetNow;
-          pendingElapsedDriftMs = 0;
-        } else {
-          pendingElapsedDriftMs = pendingElapsedDriftMs * 0.4 + drift * 0.6;
-        }
-      }
-    } else {
-      if (clockRoundId !== nextState.roundId || clockPhase !== 'crashed') {
-        crashedEnteredPerfMs = perfNow;
-      }
-      clockRoundId = nextState.roundId;
-      clockPhase = 'crashed';
-      confirmedServerElapsedMs = 0;
-      pendingElapsedDriftMs = 0;
-      pendingBettingDriftMs = 0;
-    }
+    lastSyncTimeMs = Date.now();
 
     document.body.setAttribute('data-phase', nextState.phase);
     if (fairRoundIdEl) fairRoundIdEl.textContent = `#${nextState.roundId}`;
@@ -511,19 +285,9 @@
 
     if (prevPhase !== nextState.phase) {
       if (nextState.phase === 'flying') {
-        const initText = `${getInterpolatedMultiplier().toFixed(2)}x`;
-        if (multiplierDisplay && lastDisplayedMultText !== initText) {
-          lastDisplayedMultText = initText;
-          multiplierDisplay.textContent = initText;
-        }
         playSfx(audioStart);
       } else if (nextState.phase === 'crashed') {
-        const crashText = `${Number(nextState.crashedAt ?? nextState.multiplier ?? 1).toFixed(2)}x`;
-        if (multiplierDisplay && lastDisplayedMultText !== crashText) {
-          lastDisplayedMultText = crashText;
-          multiplierDisplay.textContent = crashText;
-        }
-        crashFlyAwayStartMs = perfNow;
+        crashFlyAwayStartMs = Date.now();
         playSfx(audioCrash);
       }
       lastPhase = nextState.phase;
@@ -558,10 +322,6 @@
   function renderHistory(history) {
     if (!historyStrip) return;
     const topItems = history.slice(0, 22);
-    const key = topItems.map((r) => `${r.roundId}:${r.crashMultiplier}`).join('|') + `#${history.length}`;
-    if (key === lastHistoryKey) return;
-    lastHistoryKey = key;
-
     historyStrip.innerHTML = topItems
       .map((r) => `<span class="av-hist-item ${pillClass(r.crashMultiplier)}">${Number(r.crashMultiplier).toFixed(2)}x</span>`)
       .join('');
@@ -586,15 +346,11 @@
     const totalWinPkr = allBets.reduce((acc, b) => acc + (b.cashedOut ? Number(b.payout || 0) : 0), 0);
     const cashedRatio = totalCount > 0 ? Math.min(100, Math.round((cashedCount / totalCount) * 100)) : 0;
 
-    const cashedFracText = `${cashedCount}/${totalCount}`;
-    if (cashedFractionEl && cashedFractionEl.textContent !== cashedFracText) cashedFractionEl.textContent = cashedFracText;
-    const totalWinText = formatMoney(totalWinPkr);
-    if (totalBetsAmountEl && totalBetsAmountEl.textContent !== totalWinText) totalBetsAmountEl.textContent = totalWinText;
-    const totalCountStr = String(totalCount);
-    if (stagePlayersCountEl && stagePlayersCountEl.textContent !== totalCountStr) stagePlayersCountEl.textContent = totalCountStr;
+    if (cashedFractionEl) cashedFractionEl.textContent = `${cashedCount}/${totalCount}`;
+    if (totalBetsAmountEl) totalBetsAmountEl.textContent = formatMoney(totalWinPkr);
+    if (stagePlayersCountEl) stagePlayersCountEl.textContent = String(totalCount);
     if (cashedProgressFillEl) {
-      const pctStyle = `${cashedRatio}%`;
-      if (cashedProgressFillEl.style.width !== pctStyle) cashedProgressFillEl.style.width = pctStyle;
+      cashedProgressFillEl.style.width = `${cashedRatio}%`;
     }
 
     let rows = [];
@@ -636,69 +392,21 @@
       }));
     }
 
-    const rowKeys = rows.map(
-      (r) => `${r.name}|${Number(r.amount).toFixed(2)}|${r.mult ?? ''}|${Number(r.payout || 0).toFixed(2)}|${r.cls}`
-    );
-    const betsKey = `${activeTab}#${state.roundId}#${rows.length}#${rowKeys.join(';')}`;
-    if (betsKey === lastBetsKey) return;
-    lastBetsKey = betsKey;
-
     if (rows.length === 0) {
-      lastBetsTab = activeTab;
-      lastBetsRoundId = 0;
       betsListContainer.innerHTML = `<div class="av-empty-bets">${activeTab === 'my' ? 'Place a bet to track your Aviator history here.' : 'Waiting for players to join the round.'}</div>`;
       return;
     }
 
-    // Patch existing rows in-place during the same 'all' round so avatar <img> nodes never re-decode
-    if (
-      activeTab === 'all' &&
-      lastBetsTab === 'all' &&
-      lastBetsRoundId === state.roundId &&
-      betsListContainer.children.length === rows.length
-    ) {
-      for (let i = 0; i < rows.length; i++) {
-        const el = betsListContainer.children[i];
-        if (!el || !el.classList.contains('av-bet-row')) break;
-        const rk = rowKeys[i];
-        if (el.dataset.rowKey === rk) continue;
-        const r = rows[i];
-        if (el.dataset.rowUser !== `${r.name}|${Number(r.amount).toFixed(2)}`) {
-          // Order shifted (e.g. player placed a new bet): fall through to full render
-          betsListContainer.innerHTML = '';
-          break;
-        }
-        el.dataset.rowKey = rk;
-        el.className = `av-bet-row ${r.cls}`;
-        const multEl = el.querySelector('.av-bet-mult');
-        const payEl = el.querySelector('.av-bet-payout');
-        if (multEl) {
-          multEl.innerHTML = r.mult
-            ? `<span class="av-mult-tag ${pillClass(r.mult)}">${Number(r.mult).toFixed(2)}x</span>`
-            : '—';
-        }
-        if (payEl) {
-          payEl.textContent = r.payout > 0 ? `${Number(r.payout).toFixed(2)}` : '—';
-        }
-      }
-      if (betsListContainer.children.length === rows.length) {
-        return;
-      }
-    }
-
-    lastBetsTab = activeTab;
-    lastBetsRoundId = state.roundId;
     betsListContainer.innerHTML = rows
-      .map((r, i) => {
+      .map((r) => {
         const multHtml = r.mult
           ? `<span class="av-mult-tag ${pillClass(r.mult)}">${Number(r.mult).toFixed(2)}x</span>`
           : '—';
         const payHtml = r.payout > 0 ? `${Number(r.payout).toFixed(2)}` : '—';
-        const rowUser = `${r.name}|${Number(r.amount).toFixed(2)}`;
         return `
-          <div class="av-bet-row ${r.cls}" data-row-key="${escapeHtml(rowKeys[i])}" data-row-user="${escapeHtml(rowUser)}">
+          <div class="av-bet-row ${r.cls}">
             <div class="av-bet-user">
-              <img src="${escapeHtml(r.avatar || '/aviator/images/avtar/av-1.png')}" alt="" class="av-bet-avatar" decoding="async" />
+              <img src="${escapeHtml(r.avatar || '/aviator/images/avtar/av-1.png')}" alt="" class="av-bet-avatar" />
               <span class="av-bet-name">${escapeHtml(r.name)}</span>
             </div>
             <div class="av-bet-val">${Number(r.amount).toFixed(2)}</div>
@@ -712,109 +420,48 @@
 
   function updateBetButtonLabels(mult) {
     if (!serverState) return;
-    const nowPerf = performance.now();
-    for (let slot = 0; slot < 2; slot++) {
+    [0, 1].forEach((slot) => {
       const btn = document.getElementById(`actionBtn${slot}`);
-      if (!btn) continue;
-
-      const pend = slotPendingAction[slot];
-      let mode = 'bet';
-      let titleText = 'Bet';
-      let amtText = `${getStake(slot).toFixed(2)} `;
-      let curText = 'INR';
-      let hasLive = false;
-
-      if (pend && nowPerf < pend.expiresAt) {
-        mode = pend.mode;
-        titleText = pend.title;
-        amtText = pend.amtText;
-        curText = pend.curText;
-        hasLive = pend.mode === 'cancel';
-      } else {
-        const activeBet = (serverState.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
-        const queuedBet = (serverState.myQueuedBets || []).find((b) => b.slot === slot);
-
-        if (serverState.phase === 'flying' && activeBet) {
-          mode = 'cashout';
-          titleText = 'Cash Out';
-          amtText = `${(activeBet.amount * mult).toFixed(2)} `;
-          hasLive = true;
-        } else if (queuedBet) {
-          mode = 'cancel';
-          titleText = 'Cancel';
-          amtText = 'Waiting for next round';
-          curText = '';
-          hasLive = true;
-        } else if (serverState.phase === 'betting' && activeBet) {
-          mode = 'cancel';
-          titleText = 'Cancel';
-          amtText = `${activeBet.amount.toFixed(2)} `;
-          hasLive = true;
-        }
-      }
-
-      const cache = slotBtnCache[slot];
-      if (cache.mode === mode && cache.amtText === amtText && cache.curText === curText && cache.hasLive === hasLive) {
-        continue;
-      }
-
-      if (cache.hasLive !== hasLive) {
-        document.getElementById(`betPanel${slot}`)?.classList.toggle('has-live-bet', hasLive);
-        cache.hasLive = hasLive;
-      }
-
-      if (cache.mode !== mode) {
-        btn.classList.remove('state-bet', 'state-cancel', 'state-cashout');
-        btn.classList.add(`state-${mode}`);
-        btn.dataset.action = mode;
-        const titleEl = btn.querySelector('.av-btn-title');
-        if (titleEl && titleEl.textContent !== titleText) titleEl.textContent = titleText;
-        cache.mode = mode;
-      }
-
+      if (!btn) return;
+      const titleEl = btn.querySelector('.av-btn-title');
       const subEl = btn.querySelector('.av-btn-sub');
-      if (subEl) {
-        if (curText) {
-          let valNode = subEl._amtNode;
-          let curNode = subEl._curNode;
-          if (!valNode || !curNode || !subEl.contains(curNode)) {
-            subEl.textContent = '';
-            valNode = document.createTextNode(amtText);
-            curNode = document.createElement('span');
-            curNode.className = 'av-btn-cur';
-            curNode.textContent = curText;
-            subEl.appendChild(valNode);
-            subEl.appendChild(curNode);
-            subEl._amtNode = valNode;
-            subEl._curNode = curNode;
-          } else if (valNode.nodeValue !== amtText) {
-            valNode.nodeValue = amtText;
-          }
-        } else {
-          subEl._amtNode = null;
-          subEl._curNode = null;
-          if (subEl.textContent !== amtText) subEl.textContent = amtText;
-        }
+
+      const activeBet = (serverState.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
+      const queuedBet = (serverState.myQueuedBets || []).find((b) => b.slot === slot);
+
+      btn.classList.remove('state-bet', 'state-cancel', 'state-cashout');
+
+      if (serverState.phase === 'flying' && activeBet) {
+        btn.classList.add('state-cashout');
+        titleEl.textContent = 'Cash Out';
+        subEl.innerHTML = `${(activeBet.amount * mult).toFixed(2)} <span class="av-btn-cur">INR</span>`;
+        btn.dataset.action = 'cashout';
+      } else if (queuedBet) {
+        btn.classList.add('state-cancel');
+        titleEl.textContent = 'Cancel';
+        subEl.textContent = 'Waiting for next round';
+        btn.dataset.action = 'cancel';
+      } else if (serverState.phase === 'betting' && activeBet) {
+        btn.classList.add('state-cancel');
+        titleEl.textContent = 'Cancel';
+        subEl.innerHTML = `${activeBet.amount.toFixed(2)} <span class="av-btn-cur">INR</span>`;
+        btn.dataset.action = 'cancel';
+      } else {
+        btn.classList.add('state-bet');
+        titleEl.textContent = 'Bet';
+        subEl.innerHTML = `${getStake(slot).toFixed(2)} <span class="av-btn-cur">INR</span>`;
+        btn.dataset.action = 'bet';
       }
-      cache.amtText = amtText;
-      cache.curText = curText;
-    }
+    });
   }
 
   // ==================== SPRIBE FLIGHT CANVAS ENGINE ====================
   function resizeCanvas() {
     if (!canvas || !stageBoard) return;
     const rect = stageBoard.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const nextW = Math.max(300, Math.floor(rect.width * dpr));
-    const nextH = Math.max(200, Math.floor(rect.height * dpr));
-    boardW = rect.width;
-    boardH = rect.height;
-    if (canvas.width !== nextW || canvas.height !== nextH) {
-      canvas.width = nextW;
-      canvas.height = nextH;
-    }
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(200, Math.floor(rect.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -916,31 +563,29 @@
     ctx.translate(cx, cy);
     ctx.rotate(rot);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.beginPath();
     for (let i = 0; i < rayCount; i++) {
       const a0 = i * step;
       const a1 = a0 + step * 0.44;
+      ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
       ctx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
       ctx.closePath();
+      ctx.fill();
     }
-    ctx.fill();
     ctx.restore();
   }
 
-  function renderFrame(rafPerfMs) {
+  function renderFrame() {
     requestAnimationFrame(renderFrame);
     if (!stageBoard || !ctx) return;
-    const nowMs = typeof rafPerfMs === 'number' ? rafPerfMs : performance.now();
-    advanceRenderClocks(nowMs);
 
-    if (!boardW || !boardH) resizeCanvas();
-    const w = boardW;
-    const h = boardH;
-    if (!w || !h) return;
+    const rect = stageBoard.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
     ctx.clearRect(0, 0, w, h);
 
+    const nowMs = Date.now();
     const phase = serverState?.phase || 'betting';
     const padLeft = 24;
     const padBottom = 18;
@@ -956,25 +601,14 @@
       waitingOverlay.classList.remove('hidden');
       multiplierOverlay.classList.add('hidden');
       flewAwayLabel.classList.add('hidden');
-      if (lastRenderedTier !== 'blue') {
-        lastRenderedTier = 'blue';
-        document.body.setAttribute('data-tier', 'blue');
-      }
+      document.body.setAttribute('data-tier', 'blue');
 
-      const totalMs = serverState?.bettingDurationMs || 4000;
-      const remMs = serverState ? Math.max(0, Math.min(totalMs, bettingRemainingSmoothMs)) : totalMs;
-      const pctText = `${Math.max(0, Math.min(100, (remMs / totalMs) * 100)).toFixed(1)}%`;
-      if (lastWaitPctText !== pctText) {
-        lastWaitPctText = pctText;
-        waitingProgress.style.width = pctText;
-      }
-      if (waitingCountdown) {
-        const cdText = `Next flight in ${(remMs / 1000).toFixed(1)}s`;
-        if (lastWaitSecText !== cdText) {
-          lastWaitSecText = cdText;
-          waitingCountdown.textContent = cdText;
-        }
-      }
+      const totalMs = serverState?.bettingDurationMs || 5000;
+      const elapsedSinceSync = Math.max(0, nowMs - lastSyncTimeMs);
+      const remMs = Math.max(0, (serverState?.bettingRemainingMs ?? totalMs) - elapsedSinceSync);
+      const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+      waitingProgress.style.width = `${pct.toFixed(1)}%`;
+      if (waitingCountdown) waitingCountdown.textContent = `Next flight in ${(remMs / 1000).toFixed(1)}s`;
 
       // Red Spribe plane parked cleanly in bottom-left corner ready for takeoff (matches screenshot)
       if (animationEnabled) {
@@ -990,21 +624,13 @@
     multiplierOverlay.classList.remove('hidden');
 
     const mult = getInterpolatedMultiplier();
-    const multText = `${mult.toFixed(2)}x`;
-    if (lastDisplayedMultText !== multText) {
-      lastDisplayedMultText = multText;
-      multiplierDisplay.textContent = multText;
-    }
-    const nextTier = pillClass(mult);
-    if (lastRenderedTier !== nextTier) {
-      lastRenderedTier = nextTier;
-      document.body.setAttribute('data-tier', nextTier);
-    }
+    multiplierDisplay.textContent = `${mult.toFixed(2)}x`;
+    document.body.setAttribute('data-tier', pillClass(mult));
     updateBetButtonLabels(mult);
 
     if (phase === 'flying') {
       flewAwayLabel.classList.add('hidden');
-      const elapsedSec = getCurrentFlyingElapsedMs() / 1000;
+      const elapsedSec = ((serverState?.elapsedMs || 0) + Math.max(0, nowMs - lastSyncTimeMs)) / 1000;
       drawAxes(w, h, elapsedSec, animationEnabled);
 
       if (!animationEnabled) return;
@@ -1089,130 +715,23 @@
     }
   }
 
-  function scheduleNextPoll(delayMs = 240) {
-    clearTimeout(pollTimer);
-    pollTimer = setTimeout(pollState, delayMs);
-  }
-
-  function closeStream() {
-    clearTimeout(streamReconnectTimer);
-    if (streamSource) {
-      try {
-        streamSource.close();
-      } catch {
-        // Ignore
-      }
-      streamSource = null;
-    }
-  }
-
-  function connectAviatorStream() {
-    if (typeof EventSource === 'undefined' || document.hidden) return;
-    if (streamSource && streamSource.readyState !== 2) return;
-    closeStream();
-    try {
-      const qs = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
-      streamOpenedPerfMs = performance.now();
-      const es = new EventSource(`/api/aviator/stream${qs}`);
-      streamSource = es;
-      es.onmessage = (evt) => {
-        try {
-          const json = JSON.parse(evt.data);
-          if (json && json.user && json.user.requiresDeposit) {
-            closeStream();
-            window.location.replace('/#/wallet/Recharge?depositRequired=1');
-            return;
-          }
-          if (json && json.ok) {
-            lastStreamTickPerfMs = performance.now();
-            streamErrorStreak = 0;
-            latestAppliedPollSeq = ++pollSeqCounter;
-            applyState(json, 25);
-          }
-        } catch {
-          // Ignore malformed chunk
-        }
-      };
-      es.addEventListener('reconnect', () => {
-        setTimeout(() => {
-          closeStream();
-          connectAviatorStream();
-        }, 30);
-      });
-      es.onerror = () => {
-        closeStream();
-        lastStreamTickPerfMs = 0;
-        if (!pollInFlight) pollState();
-        streamErrorStreak += 1;
-        const backoff = Math.min(2500, 200 * streamErrorStreak);
-        streamReconnectTimer = setTimeout(connectAviatorStream, backoff);
-      };
-    } catch {
-      // Fallback polling continues automatically
-    }
-  }
-
   async function pollState() {
-    if (document.hidden) {
-      scheduleNextPoll(900);
-      return;
-    }
-    const nowPerf = performance.now();
-    // Skip redundant HTTP polls while live SSE ticks are actively arriving
-    if (lastStreamTickPerfMs > 0 && nowPerf - lastStreamTickPerfMs < 500) {
-      scheduleNextPoll(200);
-      return;
-    }
-    // Only reset an open SSE connection if both last tick and stream open time are truly stale (>3s)
-    if (streamSource && nowPerf - Math.max(lastStreamTickPerfMs, streamOpenedPerfMs) >= 3000) {
-      closeStream();
-      lastStreamTickPerfMs = 0;
-      connectAviatorStream();
-    }
-    if (pollInFlight) return;
-    pollInFlight = true;
-    const mySeq = ++pollSeqCounter;
-    const reqStartPerfMs = performance.now();
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const abortTimer = controller ? setTimeout(() => controller.abort(), 2500) : null;
     try {
       const qs = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
       const res = await fetch(`/api/aviator/state${qs}`, {
         headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
         cache: 'no-store',
-        signal: controller ? controller.signal : undefined,
       });
       if (res.ok) {
         const json = await res.json();
-        const respEndPerfMs = performance.now();
         if (json && json.user && json.user.requiresDeposit) {
           window.location.replace('/#/wallet/Recharge?depositRequired=1');
           return;
         }
-        if (json.ok && mySeq > latestAppliedPollSeq) {
-          latestAppliedPollSeq = mySeq;
-          const rtt = Math.max(0, respEndPerfMs - reqStartPerfMs);
-          // Only the return network leg ages the server-computed snapshot (even when a DB commit took 500-900ms)
-          const estSampleAgeMs = Math.min(180, rtt * 0.35);
-          applyState(json, estSampleAgeMs);
-        }
+        if (json.ok) applyState(json);
       }
     } catch {
-      // Retry quickly on next scheduled poll
-    } finally {
-      if (abortTimer) clearTimeout(abortTimer);
-      pollInFlight = false;
-      let nextDelay = 200;
-      if (document.hidden) {
-        nextDelay = 900;
-      } else if (serverState?.phase === 'flying') {
-        nextDelay = 50;
-      } else if (serverState?.phase === 'betting' && bettingRemainingSmoothMs <= 800) {
-        nextDelay = 50;
-      } else if (serverState?.phase === 'crashed' && performance.now() - crashedEnteredPerfMs >= 1300) {
-        nextDelay = 70;
-      }
-      scheduleNextPoll(nextDelay);
+      // Retry next interval
     }
   }
 
@@ -1361,22 +880,8 @@
   });
 
   window.addEventListener('resize', resizeCanvas);
-  if (typeof ResizeObserver !== 'undefined' && stageBoard) {
-    new ResizeObserver(() => resizeCanvas()).observe(stageBoard);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      closeStream();
-    } else {
-      lastRafPerfMs = performance.now();
-      clearTimeout(pollTimer);
-      connectAviatorStream();
-      if (!pollInFlight) pollState();
-    }
-  });
-  window.addEventListener('pagehide', closeStream);
   resizeCanvas();
-  connectAviatorStream();
   pollState();
+  setInterval(pollState, 350);
   requestAnimationFrame(renderFrame);
 })();
