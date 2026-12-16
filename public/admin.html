@@ -2635,8 +2635,18 @@
     }
 
     async function loadAviator() {
-      const data = await api('/aviator');
-      renderAviatorData(data);
+      if (state.aviatorPollInFlight) return;
+      state.aviatorPollInFlight = true;
+      const mySeq = (state.aviatorPollSeq = (state.aviatorPollSeq || 0) + 1);
+      try {
+        const data = await api('/aviator');
+        if (mySeq >= (state.aviatorLastSeq || 0)) {
+          state.aviatorLastSeq = mySeq;
+          renderAviatorData(data);
+        }
+      } finally {
+        state.aviatorPollInFlight = false;
+      }
     }
 
     function startAviatorPollLoop() {
@@ -3283,8 +3293,10 @@
             ? `Plane crashed immediately at ${Number(res.crashMultiplier).toFixed(2)}x`
             : `Current round crash point set to ${Number(res.crashMultiplier).toFixed(2)}x`
         );
-        if (res.state) renderAviatorData(res.state);
-        else await loadAviator();
+        if (res.state) {
+          state.aviatorLastSeq = (state.aviatorPollSeq = (state.aviatorPollSeq || 0) + 1);
+          renderAviatorData(res.state);
+        } else await loadAviator();
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3301,7 +3313,10 @@
             ? `Next Aviator round preset to ${Number(res.nextCrashOverride).toFixed(2)}x`
             : 'Next Aviator round reset to Auto (Random)'
         );
-        await loadAviator();
+        if (res.state) {
+          state.aviatorLastSeq = (state.aviatorPollSeq = (state.aviatorPollSeq || 0) + 1);
+          renderAviatorData(res.state);
+        } else await loadAviator();
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3315,8 +3330,10 @@
             ? `Plane crashed instantly at ${Number(res.crashMultiplier).toFixed(2)}x!`
             : 'Armed 1.00x instant crash for upcoming takeoff!'
         );
-        if (res.state) renderAviatorData(res.state);
-        else await loadAviator();
+        if (res.state) {
+          state.aviatorLastSeq = (state.aviatorPollSeq = (state.aviatorPollSeq || 0) + 1);
+          renderAviatorData(res.state);
+        } else await loadAviator();
       } catch (err) {
         showToast(err.message, true);
       }

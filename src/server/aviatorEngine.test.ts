@@ -167,3 +167,37 @@ test('AviatorEngine admin controls support live crash override, instant crashNow
   assert.equal(postSnap.history[0].crashMultiplier, crashed.crashMultiplier);
 });
 
+test('AviatorEngine exportSnapshot/importSnapshot and read-only view derivation prevent multi-lambda desync', () => {
+  const start = 1_700_000_000_000;
+  const { adapter: adapterA } = createTestAdapter(1000);
+  const { adapter: adapterB } = createTestAdapter(1000);
+  // randFn 0.7 -> crash = 3.23x
+  const engineA = new AviatorEngine(adapterA, { startNowMs: start, randFn: () => 0.7, seedHistory: false });
+  engineA.placeBet(10001, 0, 100, null, start + 500);
+
+  const engineB = new AviatorEngine(adapterB, { startNowMs: start + 999999, randFn: () => 0.1, seedHistory: false });
+  engineB.importSnapshot(engineA.exportSnapshot());
+
+  // Normal betting -> flying transition requires no DB write lock
+  assert.equal(engineB.needsStateCommit(start + BETTING_DURATION_MS + 1200), false);
+  const flyView = engineB.getPublicState(10001, start + BETTING_DURATION_MS + 1200, { advanceIfNeeded: false });
+  assert.equal(flyView.phase, 'flying');
+  assert.equal(flyView.roundId, engineA.roundId);
+
+  // At/after crash time without pending auto-cashout, view renders crashed while DB commit defers cleanly
+  const crashAtMs = engineB.flightStartMs + engineB.crashElapsedMs + 25;
+  assert.equal(engineB.needsStateCommit(crashAtMs), true);
+  assert.equal(engineB.canDeferCrashCommit(crashAtMs), true);
+  const crashView = engineB.getPublicState(10001, crashAtMs, { advanceIfNeeded: false });
+  assert.equal(crashView.phase, 'crashed');
+  assert.equal(crashView.crashedAt, 3.23);
+  assert.equal(crashView.history[0]?.roundId, engineA.roundId);
+  assert.equal(crashView.myActiveBets[0]?.status, 'lost');
+
+  // Auto-cashout pending before crash forces synchronous commit instead of deferring
+  const autoEng = new AviatorEngine(adapterA, { startNowMs: start, randFn: () => 0.7, seedHistory: false });
+  autoEng.placeBet(10001, 0, 100, 1.5, start + 500);
+  assert.equal(autoEng.canDeferCrashCommit(autoEng.flightStartMs + autoEng.crashElapsedMs + 25), false);
+});
+
+

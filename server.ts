@@ -94,7 +94,8 @@ import {
 } from './src/server/authPromotion.ts';
 import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
-import { aviatorEngine } from './src/server/aviatorStore.ts';
+import { aviatorEngine, ensureAviatorSynced, getAviatorSyncVersion, withAviatorTransaction } from './src/server/aviatorStore.ts';
+import { isSqlConfigured } from './src/db/index.ts';
 import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync, isSqlHydrated } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
@@ -349,19 +350,25 @@ function failRes(code: number, msg: string, msgCode = code, data: unknown = null
   };
 }
 
-function getAuthUser(req: express.Request): UserAccount | null {
+function getTokenUserId(req: express.Request): number | undefined {
   const auth = req.headers.authorization || '';
   const bearerToken = auth.replace(/^Bearer\s+/i, '').trim();
   const queryToken = typeof req.query?.token === 'string' ? req.query.token.trim() : '';
   const bodyToken = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
   const token = bearerToken || queryToken || bodyToken;
-  if (!token) return null;
+  if (!token) return undefined;
   const payload = decodeMockJwt(token);
-  if (payload && typeof payload.id === 'number') {
-    const existing = usersById.get(payload.id);
-    if (existing && existing.status !== 0) {
-      return existing;
-    }
+  return payload && typeof payload.id === 'number' && Number.isInteger(payload.id) && payload.id > 0
+    ? payload.id
+    : undefined;
+}
+
+function getAuthUser(req: express.Request): UserAccount | null {
+  const uid = getTokenUserId(req);
+  if (!uid) return null;
+  const existing = usersById.get(uid);
+  if (existing && existing.status !== 0) {
+    return existing;
   }
   return null;
 }
@@ -2242,13 +2249,20 @@ app.get(['/aviator', '/aviator/'], (req, res) => {
 });
 app.use('/aviator', express.static(AVIATOR_DIR, { redirect: false }));
 
-app.get('/api/aviator/state', (req, res) => {
+app.get('/api/aviator/state', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const tokenUid = getTokenUserId(req);
+  if (tokenUid && !usersById.has(tokenUid)) {
+    await ensureSqlHydrated(true).catch(() => {});
+  }
   const authUser = getAuthUser(req);
+  const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id, { deferCrashCommit: true });
   const active = authUser || demoUser;
   const allowed = authUser ? canAccessGames(authUser, siteSettings.welcomeBonusRequiresDeposit) : true;
   return res.json({
     ok: true,
+    syncVersion: getAviatorSyncVersion(),
+    serverTimeMs: syncedNow,
     user: {
       id: active.id,
       nickName: active.nickName,
@@ -2258,51 +2272,62 @@ app.get('/api/aviator/state', (req, res) => {
       canAccessGames: allowed,
       requiresDeposit: !allowed,
     },
-    ...aviatorEngine.getPublicState(active.id, Date.now()),
+    ...aviatorEngine.getPublicState(active.id, syncedNow, { advanceIfNeeded: !isSqlConfigured() }),
   });
 });
 
-app.post('/api/aviator/bet', (req, res) => {
+async function handleAviatorTxAction<T extends { ok: boolean; error?: string }>(
+  req: express.Request,
+  res: express.Response,
+  action: (userId: number, now: number) => T
+) {
+  const tokenUid = getTokenUserId(req);
+  if (tokenUid && !usersById.has(tokenUid)) {
+    await ensureSqlHydrated(true).catch(() => {});
+  }
   const active = getAuthUser(req) || demoUser;
+  const txResult = await withAviatorTransaction(
+    (now) => {
+      const result = action(active.id, now);
+      return {
+        now,
+        result,
+        state: result.ok ? aviatorEngine.getPublicState(active.id, now, { advanceIfNeeded: false }) : null,
+      };
+    },
+    [active.id],
+  );
+  if (!txResult.result.ok) {
+    return res.status(400).json({ ok: false, error: txResult.result.error });
+  }
+  return res.json({
+    ...txResult.result,
+    state: txResult.state
+      ? {
+          ...txResult.state,
+          syncVersion: getAviatorSyncVersion(),
+          serverTimeMs: txResult.now,
+        }
+      : null,
+  });
+}
+
+app.post('/api/aviator/bet', (req, res) => {
   const slot = Number(req.body?.slot ?? 0);
   const amount = Number(req.body?.amount ?? 0);
   const rawAuto = req.body?.autoCashout;
   const autoCashout = rawAuto === null || rawAuto === undefined || rawAuto === '' ? null : Number(rawAuto);
-
-  const result = aviatorEngine.placeBet(active.id, slot, amount, autoCashout, Date.now());
-  if (!result.ok) {
-    return res.status(400).json({ ok: false, error: result.error });
-  }
-  return res.json({
-    ...result,
-    state: aviatorEngine.getPublicState(active.id, Date.now()),
-  });
+  return handleAviatorTxAction(req, res, (uid, now) => aviatorEngine.placeBet(uid, slot, amount, autoCashout, now));
 });
 
 app.post('/api/aviator/cancel', (req, res) => {
-  const active = getAuthUser(req) || demoUser;
   const slot = Number(req.body?.slot ?? 0);
-  const result = aviatorEngine.cancelBet(active.id, slot, Date.now());
-  if (!result.ok) {
-    return res.status(400).json({ ok: false, error: result.error });
-  }
-  return res.json({
-    ...result,
-    state: aviatorEngine.getPublicState(active.id, Date.now()),
-  });
+  return handleAviatorTxAction(req, res, (uid, now) => aviatorEngine.cancelBet(uid, slot, now));
 });
 
 app.post('/api/aviator/cashout', (req, res) => {
-  const active = getAuthUser(req) || demoUser;
   const slot = Number(req.body?.slot ?? 0);
-  const result = aviatorEngine.cashOut(active.id, slot, Date.now());
-  if (!result.ok) {
-    return res.status(400).json({ ok: false, error: result.error });
-  }
-  return res.json({
-    ...result,
-    state: aviatorEngine.getPublicState(active.id, Date.now()),
-  });
+  return handleAviatorTxAction(req, res, (uid, now) => aviatorEngine.cashOut(uid, slot, now));
 });
 
 // Deposit checkout UI & APIs (QR-Only with 5-minute server-enforced timer + UTR confirmation)

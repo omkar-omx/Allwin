@@ -42,7 +42,7 @@ function buildPoolConfig(): PoolConfig {
       connectionString,
       ssl,
       max: maxConns,
-      idleTimeoutMillis: 10000,
+      idleTimeoutMillis: process.env['VERCEL'] ? 4000 : 10000,
       allowExitOnIdle: true,
       connectionTimeoutMillis: 3500,
       query_timeout: 5000,
