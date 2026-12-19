@@ -1691,7 +1691,7 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, importedCount });
   });
 
-  // Open-source grammar & spelling correction (LanguageTool API, protects URLs verbatim)
+  // Free AI grammar & Hinglish/English customer-support rewriter (Pollinations AI -> LanguageTool fallback, links protected)
   router.post('/api/autocorrect', requireAdmin, async (req, res) => {
     const raw = String(req.body?.text || '').slice(0, 2000);
     if (!raw.trim()) {
@@ -1705,53 +1705,91 @@ export function createAdminRouter(): express.Router {
       return token;
     });
 
-    let engine: 'languagetool' | 'local' = 'local';
+    let engine: 'ai' | 'languagetool' | 'local' = 'local';
+
+    // 1) Try free Pollinations AI (understands Hinglish & intent naturally, no API key needed)
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
-      const params = new URLSearchParams({
-        text: masked,
-        language: 'auto',
-      });
-      const resp = await fetch('https://api.languagetool.org/v2/check', {
+      const timer = setTimeout(() => controller.abort(), 5500);
+      const resp = await fetch('https://text.pollinations.ai/openai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: params.toString(),
+        headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
+        body: JSON.stringify({
+          model: 'openai',
+          temperature: 0.2,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a customer support copy-editor for All Win. Fix all spelling, grammar, and punctuation mistakes in the user message and make it sound polite, clear, and professional. Keep the same language (English stays English; Hinglish stays clean polite Hinglish). Keep placeholders like AWLINKTOKEN0Z EXACTLY unchanged. Do NOT add quotes, explanations, or greetings not implied by the text. Reply ONLY with the corrected message.',
+            },
+            { role: 'user', content: masked },
+          ],
+        }),
       });
       clearTimeout(timer);
-
       if (resp.ok) {
         const data: any = await resp.json();
-        const matches: any[] = Array.isArray(data?.matches) ? data.matches : [];
-        // Apply replacements from end to start so offsets stay valid
-        const applicable = matches
-          .filter(
-            (m) =>
-              Number.isInteger(m?.offset) &&
-              Number.isInteger(m?.length) &&
-              Array.isArray(m?.replacements) &&
-              m.replacements.length > 0 &&
-              typeof m.replacements[0]?.value === 'string'
-          )
-          .sort((a, b) => b.offset - a.offset);
-
-        let updated = masked;
-        let lastStart = Infinity;
-        for (const m of applicable) {
-          const start = m.offset;
-          const end = start + m.length;
-          if (end > lastStart) continue;
-          const slice = updated.slice(start, end);
-          if (slice.includes('AWLINKTOKEN')) continue;
-          updated = updated.slice(0, start) + m.replacements[0].value + updated.slice(end);
-          lastStart = start;
+        const candidate = String(data?.choices?.[0]?.message?.content || '').trim();
+        const allTokensPreserved = links.every((_, idx) => candidate.includes(`AWLINKTOKEN${idx}Z`));
+        if (candidate && allTokensPreserved) {
+          masked = candidate.replace(/^["']|["']$/g, '').trim();
+          engine = 'ai';
         }
-        masked = updated;
-        engine = 'languagetool';
       }
     } catch {
-      // Fallback gracefully to masked text if LanguageTool is unavailable
+      // Fallback to LanguageTool below
+    }
+
+    // 2) Fallback: Open-source LanguageTool API
+    if (engine === 'local') {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        const params = new URLSearchParams({
+          text: masked,
+          language: 'auto',
+        });
+        const resp = await fetch('https://api.languagetool.org/v2/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params.toString(),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+
+        if (resp.ok) {
+          const data: any = await resp.json();
+          const matches: any[] = Array.isArray(data?.matches) ? data.matches : [];
+          const applicable = matches
+            .filter(
+              (m) =>
+                Number.isInteger(m?.offset) &&
+                Number.isInteger(m?.length) &&
+                Array.isArray(m?.replacements) &&
+                m.replacements.length > 0 &&
+                typeof m.replacements[0]?.value === 'string'
+            )
+            .sort((a, b) => b.offset - a.offset);
+
+          let updated = masked;
+          let lastStart = Infinity;
+          for (const m of applicable) {
+            const start = m.offset;
+            const end = start + m.length;
+            if (end > lastStart) continue;
+            const slice = updated.slice(start, end);
+            if (slice.includes('AWLINKTOKEN')) continue;
+            updated = updated.slice(0, start) + m.replacements[0].value + updated.slice(end);
+            lastStart = start;
+          }
+          masked = updated;
+          engine = 'languagetool';
+        }
+      } catch {
+        // Fallback gracefully to masked text if LanguageTool is unavailable
+      }
     }
 
     let restored = masked;

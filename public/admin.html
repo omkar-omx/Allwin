@@ -4416,8 +4416,11 @@
                 <option value="open">Open</option>
               </select>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" id="adminTicketAutoCorrectBtn" class="btn btn-outline btn-sm" title="Fix English & Hindi grammar and spelling (ignores links)"><i class="fas fa-magic"></i> Auto Correct</button>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;margin:0;" title="Automatically fix Hinglish & English grammar with AI on Send (links preserved)">
+                <input type="checkbox" class="auto-ai-toggle" checked style="width:15px;height:15px;accent-color:#059669;cursor:pointer;" />
+                <span>Auto AI Fix</span>
+              </label>
               <button type="submit" id="adminSendReplyBtn" class="btn btn-primary btn-sm">Send Reply</button>
             </div>
           </div>
@@ -6061,7 +6064,10 @@
               <input type="file" id="lcAdminPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
               <button type="button" id="lcAdminPickPhotoBtn" class="btn btn-outline btn-sm"><i class="fas fa-camera"></i> Photo / Screenshot</button>
               <input type="text" id="lcAdminMsgInput" maxlength="2000" placeholder="Reply to customer or paste screenshot (Ctrl+V)..." style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid var(--border);background:var(--surface-alt);color:var(--text);border-radius:8px;font-size:13px;" />
-              <button type="button" id="lcAdminAutoCorrectBtn" class="btn btn-outline btn-sm" title="Fix English & Hindi grammar and spelling (ignores links)"><i class="fas fa-magic"></i> Auto Correct</button>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;margin:0;" title="Automatically fix Hinglish & English grammar with AI on Send (links preserved)">
+                <input type="checkbox" class="auto-ai-toggle" checked style="width:15px;height:15px;accent-color:#059669;cursor:pointer;" />
+                <span>Auto AI</span>
+              </label>
               <button type="submit" id="lcAdminSendBtn" class="btn btn-primary btn-sm">Send Message</button>
             </form>
           `
@@ -6348,7 +6354,30 @@
       return { text: work, changed: work !== original };
     }
 
+    function isAutoAiEnabled() {
+      const saved = localStorage.getItem('allwin_admin_auto_ai');
+      return saved === null ? true : saved === '1';
+    }
+
+    function syncAutoAiToggles() {
+      const on = isAutoAiEnabled();
+      document.querySelectorAll('.auto-ai-toggle').forEach((chk) => {
+        chk.checked = on;
+      });
+    }
+
+    document.addEventListener('change', (e) => {
+      const chk = e.target.closest('.auto-ai-toggle');
+      if (!chk) return;
+      localStorage.setItem('allwin_admin_auto_ai', chk.checked ? '1' : '0');
+      syncAutoAiToggles();
+      showToast(chk.checked ? 'Auto AI Fix enabled on Send' : 'Auto AI Fix turned off');
+    });
+
     async function smartAutoCorrectReply(raw) {
+      if (!isAutoAiEnabled()) {
+        return { text: raw, changed: false, engine: 'off' };
+      }
       const local = autoCorrectSupportText(raw);
       try {
         const res = await api('/autocorrect', {
