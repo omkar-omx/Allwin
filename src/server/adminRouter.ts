@@ -394,6 +394,74 @@ export function createAdminRouter(): express.Router {
     });
   });
 
+  // Read-only Collaborators / Referral Agents directory (computed from usersById + transactions)
+  router.get('/api/collaborators', requireAdmin, (req, res) => {
+    const q = String(req.query.search || '').trim().toLowerCase();
+    const allUsers = Array.from(usersById.values());
+
+    const byInvite = new Map<string, UserAccount[]>();
+    for (const u of allUsers) {
+      if (!u.invitecode) continue;
+      const bucket = byInvite.get(u.invitecode) || [];
+      bucket.push(u);
+      byInvite.set(u.invitecode, bucket);
+    }
+
+    const approvedDepositByUser = new Map<number, number>();
+    for (const tx of transactions) {
+      if (tx.type === 'deposit' && tx.status === 'approved') {
+        approvedDepositByUser.set(tx.userId, (approvedDepositByUser.get(tx.userId) || 0) + Number(tx.amount || 0));
+      }
+    }
+
+    let list = allUsers.map((u) => {
+      const f1Users = u.owncode ? (byInvite.get(u.owncode) || []) : [];
+      let f2Count = 0;
+      let teamDepositTotal = 0;
+      for (const f1 of f1Users) {
+        teamDepositTotal += approvedDepositByUser.get(f1.id) || 0;
+        const f2Users = f1.owncode ? (byInvite.get(f1.owncode) || []) : [];
+        f2Count += f2Users.length;
+        for (const f2 of f2Users) {
+          teamDepositTotal += approvedDepositByUser.get(f2.id) || 0;
+        }
+      }
+      return {
+        id: u.id,
+        mobile: u.mobile,
+        nickName: u.nickName,
+        owncode: u.owncode,
+        invitecode: u.invitecode,
+        vipLevel: u.vipLevel,
+        balance: Number(u.balance.toFixed(2)),
+        status: u.status,
+        withdrawLocked: Boolean(u.withdrawLocked),
+        f1Count: f1Users.length,
+        f2Count,
+        teamDepositTotal: Number(teamDepositTotal.toFixed(2)),
+        createdate: u.createdate,
+      };
+    });
+
+    const withNetwork = list.filter((c) => c.f1Count > 0 || c.f2Count > 0 || c.vipLevel >= 2);
+    if (withNetwork.length > 0 && !q) {
+      list = withNetwork;
+    }
+
+    if (q) {
+      list = list.filter(
+        (c) =>
+          c.mobile.toLowerCase().includes(q) ||
+          c.nickName.toLowerCase().includes(q) ||
+          c.owncode.toLowerCase().includes(q) ||
+          String(c.id).includes(q)
+      );
+    }
+
+    list.sort((a, b) => (b.f1Count + b.f2Count) - (a.f1Count + a.f2Count) || b.teamDepositTotal - a.teamDepositTotal || b.id - a.id);
+    return res.json({ ok: true, collaborators: list });
+  });
+
   router.post('/api/users', requireAdmin, (req, res) => {
     const rawMobile = String(req.body?.mobile || '').replace(/\D/g, '');
     const password = String(req.body?.password || '').trim();

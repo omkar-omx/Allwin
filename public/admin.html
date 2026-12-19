@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>All Win — Admin Panel</title>
   <link rel="icon" type="image/jpeg" href="/src/assets/images/allwin_icon_1797126213914.jpg" />
+  <link rel="stylesheet" href="/css/adminlte.min.css" />
   <style>
     :root {
       --bg: #f1f5f9;
@@ -263,11 +264,24 @@
     }
     .nav-btn:hover { background: var(--sidebar-hover); color: #fff; border-color: rgba(148, 163, 184, 0.25); }
     .nav-btn.active {
-      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      background: linear-gradient(135deg, #2563eb 0%, #059669 100%);
       color: #fff;
       font-weight: 700;
       border-color: rgba(147, 197, 253, 0.45);
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+    .nav-badge-new {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ecfdf5;
+      border: 1px solid rgba(167, 243, 208, 0.4);
+    }
+    .nav-section-divider {
+      padding: 10px 10px 3px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748b;
     }
     .nav-badge {
       background: #ef4444;
@@ -571,6 +585,7 @@
       .mp-grid { grid-template-columns: 1fr; }
     }
 
+    /* AdminLTE compatibility overrides preserving All Win Flexbox & Theme */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -578,8 +593,16 @@
       box-shadow: var(--shadow);
       margin-bottom: 20px;
       overflow: hidden;
+      flex-direction: column;
+    }
+    .card-outline-aw {
+      border-top: 3px solid var(--primary) !important;
+    }
+    .card-outline-success {
+      border-top: 3px solid var(--success) !important;
     }
     .card-header {
+      background: var(--surface);
       padding: 16px 20px;
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -588,12 +611,69 @@
       flex-wrap: wrap;
       gap: 12px;
     }
+    .card-header::after {
+      content: none !important;
+      display: none !important;
+    }
     .card-title {
+      float: none !important;
+      margin: 0 !important;
       font-size: 16px;
       font-weight: 700;
       color: var(--text);
     }
     .card-body { padding: 20px; }
+    .btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      line-height: 1.2 !important;
+    }
+    .info-box {
+      min-height: 76px !important;
+      margin-bottom: 0 !important;
+    }
+    .finance-mode-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1px solid #bfdbfe;
+      margin-bottom: 14px;
+    }
+    .finance-mode-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .finance-mode-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .finance-mode-icon img { width: 22px; height: 22px; object-fit: contain; }
+    .admin-footer {
+      margin-top: auto;
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
 
     /* Tables */
     .table-wrap { width: 100%; overflow-x: auto; }
@@ -735,7 +815,11 @@
       font-size: 14px;
       font-weight: 500;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-      z-index: 100;
+      z-index: 10002;
+      max-width: none !important;
+      opacity: 1 !important;
+      border: none !important;
+      flex-basis: auto !important;
     }
     .toast.error { background: var(--danger); }
 
@@ -1363,21 +1447,36 @@
       </div>
       <nav aria-label="Dashboard sections">
         <ul class="nav-list">
-          <li><button type="button" class="nav-btn active" data-section="dashboard"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Statistics &amp; Overview</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>All Lottery Manager</span></span><span class="nav-badge nav-badge-vip">VIP</span></button></li>
-          <li><button type="button" class="nav-btn" data-section="aviator"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>Aviator Manager</span></span><span class="nav-badge" style="background:#e50539;">LIVE</span></button></li>
-          <li><button type="button" class="nav-btn" data-section="users"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Manage Members</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Recharge &amp; Withdraw</span></span><span id="pendingBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-section="depositqr"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 21h3"/></svg><span>Deposit QR</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-section="tickets"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Support Tickets</span></span><span id="ticketsBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-section="livechat"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg><span>Live Chat</span></span><span id="liveChatBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-section="viprewards"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>VIP &amp; Bonus Level</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-section="giftcodes"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg><span>Gift Codes</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-section="settings"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.44 1.08H21a2 2 0 1 1 0 4h-.09c-.65.06-1.18.48-1.51 1.02z"/></svg><span>Platform Settings</span></span></button></li>
+          <li class="nav-section-divider">Games &amp; Results</li>
+          <li><button type="button" class="nav-btn" data-nav="wingo" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Wingo</span></span><span class="nav-badge nav-badge-vip">VIP</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="5d" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg><span>5D Lotre</span></span><span class="nav-badge nav-badge-new">New</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="k3" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/></svg><span>K3 Lotre</span></span><span class="nav-badge nav-badge-new">New</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="trx" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>TRX Win</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="aviator" data-section="aviator"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>Aviator Live</span></span><span class="nav-badge" style="background:#e50539;">LIVE</span></button></li>
+
+          <li class="nav-section-divider">Members &amp; Stats</li>
+          <li><button type="button" class="nav-btn active" data-nav="dashboard" data-section="dashboard"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Statistics</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="users" data-section="users"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Members</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="collaborators" data-section="collaborators"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg><span>Collaborator (CTV)</span></span></button></li>
+
+          <li class="nav-section-divider">Finance &amp; Wallet</li>
+          <li><button type="button" class="nav-btn" data-nav="recharge" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Recharge List</span></span><span id="pendingDepositBadge" class="nav-badge hidden" style="background:#d97706;">0</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="rechargeRecord" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Approved Recharge</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="withdraw" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Withdrawal List</span></span><span id="pendingWithdrawBadge" class="nav-badge hidden">0</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="withdrawRecord" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M16 12h.01M8 12h4"/></svg><span>Approved Withdraw</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="finance" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>All Finance Queue</span></span><span id="pendingBadge" class="nav-badge hidden">0</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="depositqr" data-section="depositqr"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 21h3"/></svg><span>Deposit QR &amp; UPI</span></span></button></li>
+
+          <li class="nav-section-divider">Support &amp; System</li>
+          <li><button type="button" class="nav-btn" data-nav="tickets" data-section="tickets"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Support Tickets</span></span><span id="ticketsBadge" class="nav-badge hidden">0</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="livechat" data-section="livechat"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg><span>Live Chat</span></span><span id="liveChatBadge" class="nav-badge hidden">0</span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="giftcodes" data-section="giftcodes"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg><span>Gift Codes</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="viprewards" data-section="viprewards"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Level Setting</span></span></button></li>
+          <li><button type="button" class="nav-btn" data-nav="settings" data-section="settings"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.44 1.08H21a2 2 0 1 1 0 4h-.09c-.65.06-1.18.48-1.51 1.02z"/></svg><span>Settings</span></span></button></li>
         </ul>
       </nav>
       <div class="sidebar-footer">
-        <a href="/" class="sidebar-link">Open All Win Website</a>
+        <a href="/" target="_blank" rel="noopener noreferrer" class="sidebar-link">Go To All Win Website</a>
         <button type="button" id="logoutBtn" class="btn btn-danger btn-full">Logout</button>
       </div>
     </aside>
@@ -1397,22 +1496,56 @@
       </header>
 
       <main class="content">
-        <!-- Section: Dashboard -->
+        <!-- Section: Dashboard / Statistics -->
         <section id="sec-dashboard">
           <div class="kpi-grid" id="kpiGrid"></div>
-          <div class="card">
+
+          <div class="card card-outline-success">
+            <div class="card-header">
+              <h2 class="card-title">Quick Member Balance Adjust (+Add / -Deduct)</h2>
+              <span class="status-tag tag-active">Tiranga Wallet Desk</span>
+            </div>
+            <div class="card-body">
+              <form id="statWalletForm" class="form-grid" novalidate>
+                <div class="field" style="margin:0;">
+                  <label for="statWalletTarget">User ID or Mobile (+91)</label>
+                  <input id="statWalletTarget" type="text" placeholder="e.g. 10001 or 9876543210" required />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="statWalletDir">Action</label>
+                  <select id="statWalletDir">
+                    <option value="1">+ Add Balance (Bonus / Credit)</option>
+                    <option value="-1">- Deduct Balance</option>
+                  </select>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="statWalletAmount">Amount (₹ INR)</label>
+                  <input id="statWalletAmount" type="number" min="1" step="1" value="100" required />
+                </div>
+                <div>
+                  <button type="submit" id="statWalletSubmitBtn" class="btn btn-success btn-full">Update Member Wallet</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card card-outline-aw">
             <div class="card-header">
               <h2 class="card-title">Quick Actions</h2>
             </div>
             <div class="card-body inline-actions">
-              <button type="button" class="btn btn-primary" data-jump="wingo">Control WinGo Results</button>
-              <button type="button" class="btn btn-danger" data-jump="aviator">Control Aviator Crash</button>
-              <button type="button" class="btn btn-outline" data-jump="depositqr">Upload Deposit QR</button>
+              <button type="button" class="btn btn-primary" data-jump="wingo">WinGo Results</button>
+              <button type="button" class="btn btn-outline" data-jump="5d">5D Lotre</button>
+              <button type="button" class="btn btn-outline" data-jump="k3">K3 Lotre</button>
+              <button type="button" class="btn btn-danger" data-jump="aviator">Aviator Crash</button>
+              <button type="button" class="btn btn-outline" data-jump="recharge">Recharge List</button>
+              <button type="button" class="btn btn-outline" data-jump="withdraw">Withdrawal List</button>
+              <button type="button" class="btn btn-outline" data-jump="collaborators">Collaborators (CTV)</button>
+              <button type="button" class="btn btn-outline" data-jump="depositqr">Deposit QR</button>
               <button type="button" class="btn btn-outline" data-jump="tickets">Support Tickets</button>
-              <button type="button" class="btn btn-outline" data-jump="users">Manage User Balances</button>
-              <button type="button" class="btn btn-outline" data-jump="finance">Review Pending Payouts</button>
-              <button type="button" class="btn btn-outline" data-jump="viprewards">Configure VIP Rewards</button>
-              <button type="button" class="btn btn-outline" data-jump="giftcodes">Create Gift Code</button>
+              <button type="button" class="btn btn-outline" data-jump="users">Manage Members</button>
+              <button type="button" class="btn btn-outline" data-jump="viprewards">VIP Rewards</button>
+              <button type="button" class="btn btn-outline" data-jump="giftcodes">Gift Codes</button>
             </div>
           </div>
 
@@ -1830,26 +1963,80 @@
           </div>
         </section>
 
+        <!-- Section: Collaborators / CTV (Tiranga ctv.ejs view) -->
+        <section id="sec-collaborators" class="hidden">
+          <div class="card card-outline-aw">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Collaborators &amp; Referral Agents (CTV)</h2>
+                <p style="font-size:12px;color:var(--muted);margin-top:2px;">Inspect team F1/F2 networks, referral codes, and approved team deposits across All Win.</p>
+              </div>
+              <div class="inline-actions">
+                <span id="collabSummaryBadge" class="status-tag tag-active">0 Collaborators</span>
+                <input id="collabSearchInput" type="search" class="mini-input" style="width:220px;" placeholder="Search ID, mobile or invite code..." />
+                <button type="button" id="collabSearchBtn" class="btn btn-primary btn-sm">Search</button>
+                <button type="button" class="btn btn-outline btn-sm" data-jump="users">+ Create Member / Agent</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table-striped projects">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>ID / Account</th>
+                    <th>Nickname</th>
+                    <th>Invite Code</th>
+                    <th>VIP Level</th>
+                    <th>F1 / F2 Team</th>
+                    <th>Team Deposit</th>
+                    <th>Balance</th>
+                    <th>Status</th>
+                    <th>Profile</th>
+                  </tr>
+                </thead>
+                <tbody id="collabTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- Section: Finance -->
         <section id="sec-finance" class="hidden">
+          <div id="financeModeBanner" class="finance-mode-banner">
+            <div class="finance-mode-left">
+              <div class="finance-mode-icon" id="financeModeIconWrap">
+                <img src="/src/assets/images/withdraw.png" alt="Finance" id="financeModeImg" />
+              </div>
+              <div>
+                <strong id="financeModeTitle" style="font-size:15px;color:var(--text);">Deposit &amp; Withdrawal Queue</strong>
+                <div id="financeModeDesc" style="font-size:12px;color:var(--muted);">Verify UTR references, review bank/IFSC payout accounts, and approve or reject requests.</div>
+              </div>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-jump="recharge">Pending Recharge</button>
+              <button type="button" class="btn btn-outline btn-sm" data-jump="withdraw">Pending Withdrawals</button>
+            </div>
+          </div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
             <div class="tabs" style="margin:0;">
               <button type="button" class="tab-btn active" data-txfilter="all" data-txstatus="all">All Requests</button>
-              <button type="button" class="tab-btn" data-txfilter="all" data-txstatus="pending">Pending Queue</button>
-              <button type="button" class="tab-btn" data-txfilter="deposit" data-txstatus="all">Deposits</button>
+              <button type="button" class="tab-btn" data-txfilter="all" data-txstatus="pending">All Pending</button>
+              <button type="button" class="tab-btn" data-txfilter="deposit" data-txstatus="pending">Recharge List (Pending)</button>
               <button type="button" class="tab-btn" data-txfilter="deposit" data-txstatus="approved">Approved Recharge</button>
-              <button type="button" class="tab-btn" data-txfilter="withdrawal" data-txstatus="all">Withdrawals</button>
+              <button type="button" class="tab-btn" data-txfilter="deposit" data-txstatus="all">All Deposits</button>
+              <button type="button" class="tab-btn" data-txfilter="withdrawal" data-txstatus="pending">Withdrawal List (Pending)</button>
               <button type="button" class="tab-btn" data-txfilter="withdrawal" data-txstatus="approved">Approved Withdrawal</button>
+              <button type="button" class="tab-btn" data-txfilter="withdrawal" data-txstatus="all">All Withdrawals</button>
             </div>
             <input id="txSearchInput" type="search" class="mini-input" style="width:230px;height:36px;" placeholder="Search Order ID, phone or UTR..." />
           </div>
-          <div class="card">
+          <div class="card card-outline-aw">
             <div class="card-header">
-              <h2 class="card-title">Deposit &amp; Withdrawal Queue</h2>
+              <h2 class="card-title" id="financeTableCardTitle">Deposit &amp; Withdrawal Queue</h2>
               <span id="financeSummaryBar" style="font-size:12.5px;color:var(--muted);font-weight:600;"></span>
             </div>
             <div class="table-wrap">
-              <table>
+              <table class="table-striped projects">
                 <thead>
                   <tr>
                     <th>Order ID</th>
@@ -2274,6 +2461,10 @@
           </div>
         </section>
       </main>
+      <footer class="admin-footer">
+        <span><strong>All Win Admin</strong> &middot; Tiranga AdminLTE Console &amp; Real-Time Operations</span>
+        <span>All Win Emerald-Slate Edition</span>
+      </footer>
     </div>
   </div>
 
@@ -2317,6 +2508,7 @@
     const state = {
       admin: null,
       section: 'dashboard',
+      navKey: 'dashboard',
       lotteryFamily: 'wingo',
       lotteryOverview: null,
       otherLotteryTypeId: null,
@@ -2331,6 +2523,7 @@
       userFilter: 'all',
       userPage: 1,
       usersCache: [],
+      collabCache: [],
       profileCache: null,
       profileTab: 'deposits',
       ticketFilter: 'all',
@@ -2356,15 +2549,23 @@
     };
 
     const sectionTitles = {
-      dashboard: 'Dashboard Overview',
-      wingo: 'All Lottery Manager',
+      dashboard: 'Statistics & Overview',
+      wingo: 'WinGo Lottery Control',
+      '5d': '5D Lotre Control',
+      k3: 'K3 Lotre Control',
+      trx: 'TRX Win Go Control',
       aviator: 'Aviator Live Manager',
-      users: 'Manage Users',
-      finance: 'Deposits & Withdrawals',
-      depositqr: 'Deposit QR Manager',
+      users: 'Members Directory',
+      collaborators: 'Collaborators & Referral Agents (CTV)',
+      finance: 'All Finance Queue',
+      recharge: 'Recharge List (Pending Approval)',
+      rechargeRecord: 'Approved Recharge Records',
+      withdraw: 'Withdrawal List (Pending Payouts)',
+      withdrawRecord: 'Approved Withdrawal Records',
+      depositqr: 'Deposit QR & UPI Manager',
       tickets: 'Customer Support Tickets',
       livechat: 'Customer Live Chat',
-      viprewards: 'VIP Rewards & Welcome Bonus',
+      viprewards: 'Level Setting & VIP Rewards',
       giftcodes: 'Gift Codes',
       settings: 'Platform & Payment Settings',
     };
@@ -2450,16 +2651,89 @@
       }, 4000);
     }
 
-    function switchSection(section) {
+    function syncFinanceTabsAndBanner() {
+      document.querySelectorAll('[data-txfilter]').forEach((b) => {
+        const match = b.dataset.txfilter === state.txFilter && (b.dataset.txstatus || 'all') === state.txStatusFilter;
+        b.classList.toggle('active', match);
+      });
+      const titleEl = document.getElementById('financeModeTitle');
+      const descEl = document.getElementById('financeModeDesc');
+      const cardTitleEl = document.getElementById('financeTableCardTitle');
+      if (!titleEl || !descEl || !cardTitleEl) return;
+
+      if (state.txFilter === 'deposit' && state.txStatusFilter === 'pending') {
+        titleEl.textContent = 'Recharge List — Pending Approval';
+        descEl.textContent = 'Inspect 12-digit UTR numbers submitted by players and click Approve to credit funds.';
+        cardTitleEl.textContent = 'Pending Recharge Queue';
+      } else if (state.txFilter === 'deposit' && state.txStatusFilter === 'approved') {
+        titleEl.textContent = 'Approved Recharge Records';
+        descEl.textContent = 'Verified deposit history credited across UPI, QR, and USDT channels.';
+        cardTitleEl.textContent = 'Approved Deposits';
+      } else if (state.txFilter === 'withdrawal' && state.txStatusFilter === 'pending') {
+        titleEl.textContent = 'Withdrawal List — Pending Payouts';
+        descEl.textContent = 'Verify user bank accounts / IFSC details before approving payout or rejecting back to wallet.';
+        cardTitleEl.textContent = 'Pending Withdrawals Queue';
+      } else if (state.txFilter === 'withdrawal' && state.txStatusFilter === 'approved') {
+        titleEl.textContent = 'Approved Withdrawal Records';
+        descEl.textContent = 'Completed member payout records and transaction references.';
+        cardTitleEl.textContent = 'Approved Withdrawals';
+      } else {
+        titleEl.textContent = 'All Deposit & Withdrawal Requests';
+        descEl.textContent = 'Search Order ID, mobile, channel, or UTR reference across all deposits and withdrawals.';
+        cardTitleEl.textContent = 'Deposit & Withdrawal Queue';
+      }
+    }
+
+    function setSidebarNavActive(navKey) {
+      state.navKey = navKey;
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const key = btn.dataset.nav || btn.dataset.section;
+        btn.classList.toggle('active', key === navKey);
+      });
+    }
+
+    function switchSection(targetKey) {
+      const lotMap = { wingo: 'wingo', '5d': 'd5', d5: 'd5', k3: 'k3', trx: 'trx' };
+      let section = targetKey;
+      let navKey = targetKey;
+
+      if (targetKey === 'wingo' || targetKey === '5d' || targetKey === 'd5' || targetKey === 'k3' || targetKey === 'trx') {
+        section = 'wingo';
+        navKey = targetKey === 'd5' ? '5d' : targetKey;
+        state.lotteryFamily = lotMap[targetKey];
+        document.querySelectorAll('[data-lotfam]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.lotfam === state.lotteryFamily);
+        });
+      } else if (targetKey === 'recharge') {
+        section = 'finance';
+        state.txFilter = 'deposit';
+        state.txStatusFilter = 'pending';
+      } else if (targetKey === 'rechargeRecord') {
+        section = 'finance';
+        state.txFilter = 'deposit';
+        state.txStatusFilter = 'approved';
+      } else if (targetKey === 'withdraw') {
+        section = 'finance';
+        state.txFilter = 'withdrawal';
+        state.txStatusFilter = 'pending';
+      } else if (targetKey === 'withdrawRecord') {
+        section = 'finance';
+        state.txFilter = 'withdrawal';
+        state.txStatusFilter = 'approved';
+      } else if (targetKey === 'finance') {
+        section = 'finance';
+        state.txFilter = 'all';
+        state.txStatusFilter = 'all';
+      }
+
       state.section = section;
-      document.getElementById('sectionHeading').textContent = sectionTitles[section] || 'Admin Panel';
+      document.getElementById('sectionHeading').textContent = sectionTitles[navKey] || sectionTitles[section] || 'Admin Panel';
       document.querySelectorAll('[id^="sec-"]').forEach((el) => el.classList.add('hidden'));
       const target = document.getElementById('sec-' + section);
       if (target) target.classList.remove('hidden');
 
-      document.querySelectorAll('.nav-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.section === section);
-      });
+      setSidebarNavActive(navKey);
+      if (section === 'finance') syncFinanceTabsAndBanner();
       closeMobileMenu();
       refreshCurrentSection();
     }
@@ -2476,6 +2750,7 @@
         else if (state.section === 'wingo') await loadWingo();
         else if (state.section === 'aviator') await loadAviator();
         else if (state.section === 'users') await loadUsers();
+        else if (state.section === 'collaborators') await loadCollaborators();
         else if (state.section === 'finance') await loadTransactions();
         else if (state.section === 'depositqr') await loadDepositQr();
         else if (state.section === 'tickets') await loadTickets();
@@ -2497,6 +2772,17 @@
       badge.textContent = String(totalPending);
       badge.classList.toggle('hidden', totalPending === 0);
 
+      const depBadge = document.getElementById('pendingDepositBadge');
+      if (depBadge) {
+        depBadge.textContent = String(stats.pendingRechargeCount || 0);
+        depBadge.classList.toggle('hidden', !stats.pendingRechargeCount);
+      }
+      const wdrBadge = document.getElementById('pendingWithdrawBadge');
+      if (wdrBadge) {
+        wdrBadge.textContent = String(stats.pendingWithdrawalCount || 0);
+        wdrBadge.classList.toggle('hidden', !stats.pendingWithdrawalCount);
+      }
+
       const ticketAlertCount = Number(stats.unreadTicketsCount || stats.openTicketsCount || 0);
       const tBadge = document.getElementById('ticketsBadge');
       if (tBadge) {
@@ -2515,11 +2801,11 @@
         { label: 'Total Members', value: String(stats.totalUsers), sub: `${stats.todayUsers} joined today`, tone: 'bg-aw-blue', glyph: 'U', jump: 'users' },
         { label: 'Locked / Banned', value: `${stats.lockedWithdrawUsersCount || 0} / ${stats.bannedUsersCount || 0}`, sub: 'Withdraw locked · Banned accounts', tone: 'bg-aw-amber', glyph: '!', jump: 'users' },
         { label: 'Total User Balance', value: formatRs(stats.totalUserBalance), sub: 'Live across all accounts', tone: 'bg-aw-slate', glyph: '₹', jump: 'users' },
-        { label: 'Approved Recharge', value: formatRs(stats.successRecharge), sub: `Today: ${formatRs(stats.todayRecharge || 0)}`, tone: 'bg-aw-emerald', glyph: '✓', jump: 'finance' },
-        { label: 'Pending Recharge', value: formatRs(stats.pendingRecharge), sub: `${stats.pendingRechargeCount} deposit requests waiting`, tone: 'bg-aw-amber', glyph: '⏳', jump: 'finance' },
-        { label: 'Withdrawal Paid', value: formatRs(stats.totalWithdrawal), sub: `Today: ${formatRs(stats.todayWithdrawal || 0)}`, tone: 'bg-aw-violet', glyph: '↗', jump: 'finance' },
-        { label: 'Pending Withdrawal', value: formatRs(stats.pendingWithdrawal), sub: `${stats.pendingWithdrawalCount} payout requests waiting`, tone: 'bg-aw-red', glyph: '⏱', jump: 'finance' },
-        { label: "Total Bet / Win", value: formatRs(stats.totalBet), sub: `Won: ${formatRs(stats.totalWin)} · ${stats.activeBetsCount} live`, tone: 'bg-aw-blue', glyph: '◈', jump: 'wingo' },
+        { label: 'Approved Recharge', value: formatRs(stats.successRecharge), sub: `Today: ${formatRs(stats.todayRecharge || 0)}`, tone: 'bg-aw-emerald', glyph: '✓', jump: 'rechargeRecord' },
+        { label: 'Pending Recharge', value: formatRs(stats.pendingRecharge), sub: `${stats.pendingRechargeCount} deposit requests waiting`, tone: 'bg-aw-amber', glyph: '⏳', jump: 'recharge' },
+        { label: 'Withdrawal Paid', value: formatRs(stats.totalWithdrawal), sub: `Today: ${formatRs(stats.todayWithdrawal || 0)}`, tone: 'bg-aw-violet', glyph: '↗', jump: 'withdrawRecord' },
+        { label: 'Pending Withdrawal', value: formatRs(stats.pendingWithdrawal), sub: `${stats.pendingWithdrawalCount} payout requests waiting`, tone: 'bg-aw-red', glyph: '⏱', jump: 'withdraw' },
+        { label: 'Total Bet / Win', value: formatRs(stats.totalBet), sub: `Won: ${formatRs(stats.totalWin)} · ${stats.activeBetsCount} live`, tone: 'bg-aw-blue', glyph: '◈', jump: 'wingo' },
         { label: 'Net Profit (P/L)', value: formatRs(stats.profit ?? (stats.totalBet - stats.totalWin)), sub: 'Total bet stakes minus wins', tone: Number(stats.profit || 0) >= 0 ? 'bg-aw-emerald' : 'bg-aw-red', glyph: '%', jump: 'wingo' },
         { label: 'Support & Live Chat', value: `${stats.openTicketsCount || 0} / ${stats.liveChatActiveCount || 0}`, sub: `${stats.liveChatPendingCount || 0} waiting chat · ${stats.unreadTicketsCount || 0} unread`, tone: 'bg-aw-slate', glyph: '✉', jump: 'tickets' },
       ];
@@ -2606,17 +2892,18 @@
           if (!ints.some((it) => it.typeId === state.otherLotteryTypeId)) {
             state.otherLotteryTypeId = ints[0]?.typeId ?? null;
           }
+          const tones = ['bg-aw-blue', 'bg-aw-emerald', 'bg-aw-violet', 'bg-aw-slate'];
           const intGrid = document.getElementById('otherLotteryIntervals');
           if (intGrid) {
             intGrid.innerHTML = ints
-              .map((it) => `
-                <div class="lottery-interval-box ${it.typeId === state.otherLotteryTypeId ? 'active' : ''}" data-other-typeid="${it.typeId}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <strong style="font-size:14px;">${escapeHtml(it.label)}</strong>
-                    <span style="font-family:monospace;font-weight:800;color:var(--primary);">${formatTimerMmSs(it.remainingSec)}</span>
+              .map((it, idx) => `
+                <div class="info-box ${it.typeId === state.otherLotteryTypeId ? 'active' : ''}" style="${it.typeId === state.otherLotteryTypeId ? 'border:2px solid var(--primary);background:#eff6ff;' : ''}" data-other-typeid="${it.typeId}">
+                  <span class="info-box-icon ${tones[idx % tones.length]}">⏱</span>
+                  <div class="info-box-content">
+                    <span class="info-box-text">${escapeHtml(it.label)}</span>
+                    <span class="info-box-number" style="font-family:monospace;color:var(--primary);">${formatTimerMmSs(it.remainingSec)}</span>
+                    <span class="info-box-sub" style="font-family:monospace;">#${escapeHtml(it.issueNumber)} &bull; ${it.activeBetCount} bets (${formatRs(it.activeBetVolume)})</span>
                   </div>
-                  <div style="font-size:12px;color:var(--muted);font-family:monospace;">#${escapeHtml(it.issueNumber)}</div>
-                  <div style="font-size:12px;color:var(--muted);margin-top:4px;">Bets: <strong>${it.activeBetCount}</strong> · ${formatRs(it.activeBetVolume)}</div>
                 </div>`)
               .join('');
           }
@@ -3097,6 +3384,44 @@
       const { users } = await api('/users' + (q ? '?q=' + encodeURIComponent(q) : ''));
       state.usersCache = users || [];
       renderUsersTable();
+    }
+
+    function renderCollaboratorsTable() {
+      const tbody = document.getElementById('collabTableBody');
+      if (!tbody) return;
+      const list = state.collabCache || [];
+      const sumBadge = document.getElementById('collabSummaryBadge');
+      if (sumBadge) sumBadge.textContent = `${list.length} Collaborators`;
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);">No collaborators found matching this filter.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list
+        .map(
+          (c, idx) => `
+          <tr>
+            <td><strong>${idx + 1}</strong></td>
+            <td><strong>#${c.id}</strong><br/><span style="font-size:12px;color:var(--muted);">+91 ${escapeHtml(c.mobile)}</span></td>
+            <td>${escapeHtml(c.nickName)}</td>
+            <td style="font-family:monospace;font-weight:700;color:var(--primary);">${escapeHtml(c.owncode || '—')}</td>
+            <td><span class="status-tag tag-active">VIP ${c.vipLevel}</span></td>
+            <td><strong>F1: ${c.f1Count}</strong> &middot; F2: ${c.f2Count}</td>
+            <td><strong>${formatRs(c.teamDepositTotal)}</strong></td>
+            <td><strong>${formatRs(c.balance)}</strong></td>
+            <td><span class="status-tag ${c.status === 1 ? 'tag-active' : 'tag-banned'}">${c.status === 1 ? 'Active' : 'Locked'}</span></td>
+            <td>
+              <button type="button" class="btn btn-primary btn-sm" data-profile-user="${c.id}">Profile</button>
+            </td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    async function loadCollaborators() {
+      const q = (document.getElementById('collabSearchInput')?.value || '').trim();
+      const res = await api('/collaborators' + (q ? '?search=' + encodeURIComponent(q) : ''));
+      state.collabCache = res.collaborators || [];
+      renderCollaboratorsTable();
     }
 
     function renderTransactionsTable() {
@@ -3674,10 +3999,63 @@
     });
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchSection(btn.dataset.section));
+      btn.addEventListener('click', () => switchSection(btn.dataset.nav || btn.dataset.section));
     });
     document.querySelectorAll('[data-jump]').forEach((btn) => {
       btn.addEventListener('click', () => switchSection(btn.dataset.jump));
+    });
+
+    // Statistics page quick wallet adjustment (Tiranga statistical.ejs desk)
+    document.getElementById('statWalletForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const targetRaw = document.getElementById('statWalletTarget').value.trim();
+      const dir = Number(document.getElementById('statWalletDir').value);
+      const amt = Number(document.getElementById('statWalletAmount').value);
+      if (!targetRaw || !Number.isFinite(amt) || amt <= 0) {
+        showToast('Enter a valid User ID / mobile and positive amount.', true);
+        return;
+      }
+      const btn = document.getElementById('statWalletSubmitBtn');
+      btn.disabled = true;
+      try {
+        let uid = Number(targetRaw);
+        const searchTerm = targetRaw.replace(/^\+91/, '').replace(/\D/g, '');
+        if (!Number.isInteger(uid) || uid >= 1000000 || uid < 10000) {
+          const { users } = await api('/users?q=' + encodeURIComponent(searchTerm || targetRaw));
+          const exact = (users || []).find(
+            (u) => String(u.id) === targetRaw || u.mobile === searchTerm || u.mobile === targetRaw
+          ) || (users || [])[0];
+          if (!exact) throw new Error('Member not found for "' + targetRaw + '"');
+          uid = exact.id;
+        }
+        const delta = dir * amt;
+        await api(`/users/${uid}/balance`, {
+          method: 'POST',
+          body: JSON.stringify({ delta }),
+        });
+        showToast(`User #${uid} balance updated (${delta >= 0 ? '+' : '-'}${formatRs(Math.abs(delta))})`);
+        document.getElementById('statWalletTarget').value = '';
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Collaborators events
+    document.getElementById('collabSearchBtn')?.addEventListener('click', () => {
+      loadCollaborators().catch((err) => showToast(err.message, true));
+    });
+    document.getElementById('collabSearchInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loadCollaborators().catch((err) => showToast(err.message, true));
+      }
+    });
+    document.getElementById('collabTableBody')?.addEventListener('click', (e) => {
+      const pBtn = e.target.closest('[data-profile-user]');
+      if (pBtn) openMemberProfile(Number(pBtn.dataset.profileUser));
     });
 
     // All-Lottery & WinGo controls
@@ -3686,6 +4064,10 @@
       document.querySelectorAll('[data-lotfam]').forEach((b) => {
         b.classList.toggle('active', b.dataset.lotfam === fam);
       });
+      const navByFam = { wingo: 'wingo', d5: '5d', k3: 'k3', trx: 'trx' };
+      const navKey = navByFam[fam] || 'wingo';
+      setSidebarNavActive(navKey);
+      document.getElementById('sectionHeading').textContent = sectionTitles[navKey] || 'All Lottery Manager';
       renderLotteryOverview();
     }
 
@@ -4094,10 +4476,9 @@
     // Finance controls
     document.querySelectorAll('[data-txfilter]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-txfilter]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
         state.txFilter = btn.dataset.txfilter;
         state.txStatusFilter = btn.dataset.txstatus || 'all';
+        syncFinanceTabsAndBanner();
         loadTransactions().catch((err) => showToast(err.message, true));
       });
     });

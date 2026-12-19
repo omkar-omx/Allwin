@@ -19,51 +19,234 @@
       width: 100%;
       max-width: 520px;
       min-height: 100vh;
-      background: #f8fafc;
+      background: #f7f8ff;
       display: flex;
       flex-direction: column;
       box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+      position: relative;
     }
-    .hero {
-      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+    .customer-container-header {
+      background: linear-gradient(135deg, #00b977 0%, #059669 65%, #047857 100%);
       color: #ffffff;
-      padding: 16px 18px 22px;
+      padding: 0 0 26px;
+      position: relative;
+      overflow: hidden;
+    }
+    .customer-container-header::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 82% 24%, rgba(255, 255, 255, 0.16), transparent 55%);
+      pointer-events: none;
     }
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.14);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      position: relative;
+      z-index: 2;
+    }
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: #ffffff;
+      text-align: center;
+      flex: 1;
     }
     .back-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 7px 12px;
+      gap: 5px;
+      padding: 6px 11px;
       border-radius: 99px;
       background: rgba(255, 255, 255, 0.2);
       color: #ffffff;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       text-decoration: none;
       border: none;
       cursor: pointer;
+      white-space: nowrap;
     }
     .back-btn:hover { background: rgba(255, 255, 255, 0.3); }
     .brand-logo {
-      height: 36px;
+      height: 30px;
       width: auto;
       object-fit: contain;
       filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
     }
-    .hero h1 { font-size: 20px; font-weight: 800; }
-    .hero p { font-size: 13px; opacity: 0.92; margin-top: 4px; line-height: 1.45; }
+    .customer-container-header-belly {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 14px 18px 8px;
+      position: relative;
+      z-index: 2;
+    }
+    .customer-belly-art {
+      width: 240px;
+      max-width: 78%;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 22px rgba(15, 23, 42, 0.22));
+      margin-bottom: 6px;
+    }
+    .customer-container-header-belly h1 { font-size: 19px; font-weight: 800; color: #ffffff; }
+    .customer-container-header-belly p { font-size: 12.5px; opacity: 0.94; margin-top: 3px; line-height: 1.4; max-width: 380px; }
+
+    .support-sheet {
+      margin-top: -14px;
+      background: #f7f8ff;
+      border-radius: 18px 18px 0 0;
+      padding: 16px 14px 0;
+      position: relative;
+      z-index: 3;
+    }
+    .tiranga-menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tiranga-item {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+      cursor: pointer;
+      text-align: left;
+      text-decoration: none;
+      color: #0f172a;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .tiranga-item:hover {
+      transform: translateY(-1px);
+      border-color: #10b981;
+      box-shadow: 0 6px 16px rgba(5, 150, 105, 0.12);
+    }
+    .tiranga-item.active-card {
+      border-color: #059669;
+      background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);
+    }
+    .tiranga-item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .tiranga-item-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .tiranga-item-icon img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+    .tiranga-item-icon.tg-icon {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+    .tiranga-item-icon.slate-icon {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+    .tiranga-item-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .tiranga-item-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .tiranga-item-sub {
+      font-size: 11.5px;
+      color: #64748b;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tiranga-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: #d1fae5;
+      color: #047857;
+    }
+    .tiranga-pill.slate {
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .tiranga-pill.live {
+      background: #059669;
+      color: #ffffff;
+    }
+    .tiranga-arrow {
+      color: #94a3b8;
+      font-size: 18px;
+      font-weight: 800;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .customer-float-btn {
+      position: fixed;
+      bottom: 20px;
+      right: max(16px, calc(50% - 244px));
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      border: 2px solid #059669;
+      background: #ffffff;
+      box-shadow: 0 8px 24px rgba(5, 150, 105, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 40;
+      transition: transform 0.16s ease;
+    }
+    .customer-float-btn:hover { transform: scale(1.06); }
+    .customer-float-btn img { width: 34px; height: 34px; object-fit: contain; }
 
     .tabs {
       display: flex;
       background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .tab-btn {
       flex: 1;
@@ -98,7 +281,7 @@
     }
 
     .content {
-      padding: 16px;
+      padding: 12px 14px 88px;
       flex: 1;
     }
     .card {
@@ -518,21 +701,90 @@
   </style>
 </head>
 <body>
-  <div class="app">
-    <header class="hero">
-      <div class="topbar">
-        <a href="/#/" class="back-btn" id="backHomeBtn">&larr; Back to All Win</a>
+  <div class="app customer-container">
+    <header class="customer-container-header">
+      <div class="topbar navbar-fixed">
+        <a href="/#/" class="back-btn" id="backHomeBtn">&larr; All Win</a>
+        <div class="topbar-title">Customer Service</div>
         <img src="/src/assets/images/allwin_logo.png" alt="All Win" class="brand-logo" />
       </div>
-      <h1>24/7 Customer Support</h1>
-      <p>Submit a support ticket for QR deposit, withdrawal, Aviator, or account help. Our admin team replies directly here.</p>
+      <div class="customer-container-header-belly">
+        <img src="/src/assets/images/customerBg-1f590d5d.png" alt="All Win Customer Care" class="customer-belly-art" />
+        <h1>All Win 24/7 Customer Care</h1>
+        <p>Live Chat Executive Support, Official Telegram, UTR Deposit Verification &amp; Account Assistance.</p>
+      </div>
     </header>
 
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
-      <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
-      <button type="button" class="tab-btn hidden" id="tabLiveChat" role="tab" aria-selected="false">Live Chat <span id="liveChatTabDot" class="tab-dot hidden"></span></button>
-    </div>
+    <section class="support-sheet">
+      <div class="tiranga-menu-list" aria-label="Customer Service Channels">
+        <button type="button" class="tiranga-item" id="menuCardLiveChat">
+          <span class="tiranga-item-left">
+            <span class="tiranga-item-icon">
+              <img src="/src/assets/images/CStype3-7588d980.png" alt="LiveChat" />
+            </span>
+            <span class="tiranga-item-text">
+              <span class="tiranga-item-title">
+                LiveChat Support
+                <span class="tiranga-pill" id="menuLiveChatBadge">24/7 Desk</span>
+              </span>
+              <span class="tiranga-item-sub" id="menuLiveChatSub">Connect directly with an All Win customer executive</span>
+            </span>
+          </span>
+          <span class="tiranga-arrow">&rsaquo;</span>
+        </button>
+
+        <a href="#telegram" class="tiranga-item" id="menuCardTelegram" target="_blank" rel="noopener noreferrer">
+          <span class="tiranga-item-left">
+            <span class="tiranga-item-icon tg-icon">
+              <img src="/src/assets/images/icon_Telegram.webp" alt="Telegram" />
+            </span>
+            <span class="tiranga-item-text">
+              <span class="tiranga-item-title">
+                Official Telegram
+                <span class="tiranga-pill slate" id="menuTelegramBadge">Channel</span>
+              </span>
+              <span class="tiranga-item-sub" id="menuTelegramSub">Official All Win announcements &amp; support updates</span>
+            </span>
+          </span>
+          <span class="tiranga-arrow">&rsaquo;</span>
+        </a>
+
+        <button type="button" class="tiranga-item active-card" id="menuCardNewTicket">
+          <span class="tiranga-item-left">
+            <span class="tiranga-item-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </span>
+            <span class="tiranga-item-text">
+              <span class="tiranga-item-title">Submit Support Ticket</span>
+              <span class="tiranga-item-sub">QR Deposit UTR, Withdrawal Lock &amp; Game Inquiries</span>
+            </span>
+          </span>
+          <span class="tiranga-arrow">&rsaquo;</span>
+        </button>
+
+        <button type="button" class="tiranga-item" id="menuCardMyTickets">
+          <span class="tiranga-item-left">
+            <span class="tiranga-item-icon slate-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <span class="tiranga-item-text">
+              <span class="tiranga-item-title">
+                My Support Tickets
+                <span class="tiranga-pill slate" id="menuTicketCountBadge">0</span>
+              </span>
+              <span class="tiranga-item-sub">Track admin replies, links &amp; proof photos</span>
+            </span>
+          </span>
+          <span class="tiranga-arrow">&rsaquo;</span>
+        </button>
+      </div>
+
+      <div class="tabs" role="tablist" id="supportWorkspace">
+        <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
+        <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
+        <button type="button" class="tab-btn hidden" id="tabLiveChat" role="tab" aria-selected="false">Live Chat <span id="liveChatTabDot" class="tab-dot hidden"></span></button>
+      </div>
+    </section>
 
     <main class="content">
       <div id="withdrawLockNotice" class="alert alert-error" role="status"></div>
@@ -727,9 +979,31 @@
       });
     }
 
+    let lcManuallyOpenedLiveChat = false;
+    let configuredTelegramLink = '';
+
+    function syncMenuCardHighlights(which) {
+      const cNew = document.getElementById('menuCardNewTicket');
+      const cMine = document.getElementById('menuCardMyTickets');
+      const cLive = document.getElementById('menuCardLiveChat');
+      if (cNew) cNew.classList.toggle('active-card', which === 'new');
+      if (cMine) cMine.classList.toggle('active-card', which === 'mine');
+      if (cLive) cLive.classList.toggle('active-card', which === 'livechat');
+    }
+
+    function scrollToWorkspace() {
+      const ws = document.getElementById('supportWorkspace');
+      if (ws) ws.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function switchTab(which) {
       clearAlert();
       lcActiveTab = which;
+      if (which === 'livechat') {
+        lcManuallyOpenedLiveChat = true;
+        const tabBtn = document.getElementById('tabLiveChat');
+        if (tabBtn) tabBtn.classList.remove('hidden');
+      }
       const isNew = which === 'new';
       const isMine = which === 'mine';
       const isLive = which === 'livechat';
@@ -742,6 +1016,7 @@
       document.getElementById('panelNew').classList.toggle('hidden', !isNew);
       document.getElementById('panelMine').classList.toggle('hidden', !isMine);
       document.getElementById('panelLiveChat').classList.toggle('hidden', !isLive);
+      syncMenuCardHighlights(which);
       if (isMine) loadMyTickets();
       if (isLive) loadLiveChatStatus({ markRead: true, renderForce: true });
     }
@@ -749,6 +1024,26 @@
     document.getElementById('tabNew').addEventListener('click', () => switchTab('new'));
     document.getElementById('tabMine').addEventListener('click', () => switchTab('mine'));
     document.getElementById('tabLiveChat').addEventListener('click', () => switchTab('livechat'));
+
+    document.getElementById('menuCardNewTicket').addEventListener('click', () => {
+      switchTab('new');
+      scrollToWorkspace();
+    });
+    document.getElementById('menuCardMyTickets').addEventListener('click', () => {
+      switchTab('mine');
+      scrollToWorkspace();
+    });
+    document.getElementById('menuCardLiveChat').addEventListener('click', () => {
+      switchTab('livechat');
+      scrollToWorkspace();
+    });
+    document.getElementById('menuCardTelegram').addEventListener('click', (e) => {
+      if (!configuredTelegramLink) {
+        e.preventDefault();
+        showAlert('Official Telegram link is not configured yet. Please open LiveChat or Submit a Ticket below.', 'error');
+        scrollToWorkspace();
+      }
+    });
 
     const presetCategory = urlParams.get('category');
     if (presetCategory && ['deposit', 'withdrawal', 'game', 'account', 'other'].includes(presetCategory)) {
@@ -779,6 +1074,20 @@
       try {
         const res = await fetch('/api/support/me', { headers: authHeaders() });
         const data = await res.json();
+        configuredTelegramLink = (data && data.telegramLink) ? String(data.telegramLink).trim() : '';
+        const tgCard = document.getElementById('menuCardTelegram');
+        const tgBadge = document.getElementById('menuTelegramBadge');
+        const tgSub = document.getElementById('menuTelegramSub');
+        if (tgCard) {
+          if (configuredTelegramLink) {
+            tgCard.href = configuredTelegramLink;
+            if (tgBadge) { tgBadge.textContent = 'Join Now'; tgBadge.className = 'tiranga-pill live'; }
+            if (tgSub) tgSub.textContent = configuredTelegramLink;
+          } else {
+            tgCard.href = '#telegram';
+            if (tgBadge) { tgBadge.textContent = 'Support Desk'; tgBadge.className = 'tiranga-pill slate'; }
+          }
+        }
         if (data && data.ok && data.user && data.user.mobile) {
           document.getElementById('supMobile').value = data.user.mobile;
           document.getElementById('lookupMobile').value = data.user.mobile;
@@ -828,6 +1137,8 @@
         const data = await res.json();
         const tickets = (data && data.ok && Array.isArray(data.tickets)) ? data.tickets : [];
         document.getElementById('ticketCountBadge').textContent = String(tickets.length);
+        const menuBadge = document.getElementById('menuTicketCountBadge');
+        if (menuBadge) menuBadge.textContent = String(tickets.length);
 
         const sig = tickets
           .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${(t.messages || []).length}`)
@@ -1533,6 +1844,7 @@
         liveChatState = data;
 
         const hasAccessOrHistory = Boolean(
+          lcManuallyOpenedLiveChat ||
           data.allowed ||
           data.pendingInvite ||
           data.waitingSession ||
@@ -1544,6 +1856,25 @@
         tabBtn.classList.toggle('hidden', !hasAccessOrHistory);
         const hasUnreadOrLive = Boolean(data.pendingInvite || data.waitingSession || data.activeSession);
         document.getElementById('liveChatTabDot').classList.toggle('hidden', !hasUnreadOrLive);
+        const lcMenuBadge = document.getElementById('menuLiveChatBadge');
+        if (lcMenuBadge) {
+          if (data.activeSession) {
+            lcMenuBadge.textContent = 'Live Now';
+            lcMenuBadge.className = 'tiranga-pill live';
+          } else if (data.pendingInvite) {
+            lcMenuBadge.textContent = 'Invite Waiting';
+            lcMenuBadge.className = 'tiranga-pill live';
+          } else if (data.waitingSession) {
+            lcMenuBadge.textContent = 'Assigning...';
+            lcMenuBadge.className = 'tiranga-pill';
+          } else if (data.allowed) {
+            lcMenuBadge.textContent = 'Available';
+            lcMenuBadge.className = 'tiranga-pill';
+          } else {
+            lcMenuBadge.textContent = '24/7 Desk';
+            lcMenuBadge.className = 'tiranga-pill slate';
+          }
+        }
 
         // If user was waiting on Assigning Executive modal and admin just accepted, jump straight into chat!
         if (prevStatusHadWait && nowActive && lcActiveTab !== 'livechat') {
@@ -1569,6 +1900,17 @@
         // ignore transient poll errors
       }
     }
+  </script>
+  <button type="button" class="customer-float-btn" id="customerId" title="Open LiveChat Support" aria-label="Open LiveChat Support">
+    <img src="/src/assets/images/icon_sevice-1ca64bcf.png" alt="Support" />
+  </button>
+  <script>
+    document.getElementById('customerId').addEventListener('click', function () {
+      if (typeof switchTab === 'function') {
+        switchTab('livechat');
+        scrollToWorkspace();
+      }
+    });
   </script>
 </body>
 </html>

@@ -2590,6 +2590,7 @@ app.get('/api/support/me', (req, res) => {
       user: null,
       liveChatAllowed: false,
       liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
+      telegramLink: siteSettings.telegramLink || '',
     });
   }
   return res.json({
@@ -2602,9 +2603,11 @@ app.get('/api/support/me', (req, res) => {
       withdrawLockReason: active.withdrawLockReason || '',
       liveChatAllowed: isUserLiveChatAllowed(active),
       liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
+      telegramLink: siteSettings.telegramLink || '',
     },
     liveChatAllowed: isUserLiveChatAllowed(active),
     liveChatGlobalEnabled: Boolean(siteSettings.liveChatEnabled),
+    telegramLink: siteSettings.telegramLink || '',
   });
 });
 
