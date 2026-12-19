@@ -25,6 +25,7 @@ import {
   allocateLiveChatId,
   allocateUserId,
   appendLiveChatMessage,
+  bankCardsByUser,
   betsByUser,
   clearDepositQrBinary,
   createAdminLiveChatInviteWindow,
@@ -208,6 +209,15 @@ export function createAdminRouter(): express.Router {
     const todayUsers = allUsers.filter((u) => u.createdate.startsWith(todayPrefix)).length;
     const totalUserBalance = Number(allUsers.reduce((acc, u) => acc + u.balance, 0).toFixed(2));
 
+    const todayRecharge = transactions
+      .filter((t) => t.type === 'deposit' && t.status === 'approved' && t.createdAt.startsWith(todayPrefix))
+      .reduce((acc, t) => acc + t.amount, 0);
+    const todayWithdrawal = transactions
+      .filter((t) => t.type === 'withdrawal' && t.status === 'approved' && t.createdAt.startsWith(todayPrefix))
+      .reduce((acc, t) => acc + t.amount, 0);
+    const lockedWithdrawUsersCount = allUsers.filter((u) => Boolean(u.withdrawLocked)).length;
+    const bannedUsersCount = allUsers.filter((u) => u.status !== 1).length;
+
     const successRecharge = transactions
       .filter((t) => t.type === 'deposit' && t.status === 'approved')
       .reduce((acc, t) => acc + t.amount, 0);
@@ -244,7 +254,11 @@ export function createAdminRouter(): express.Router {
       stats: {
         todayUsers,
         totalUsers: allUsers.length,
+        lockedWithdrawUsersCount,
+        bannedUsersCount,
         totalUserBalance,
+        todayRecharge: Number(todayRecharge.toFixed(2)),
+        todayWithdrawal: Number(todayWithdrawal.toFixed(2)),
         successRecharge: Number(successRecharge.toFixed(2)),
         pendingRecharge: Number(pendingRecharge.toFixed(2)),
         pendingRechargeCount: transactions.filter((t) => t.type === 'deposit' && t.status === 'pending').length,
@@ -302,6 +316,82 @@ export function createAdminRouter(): express.Router {
     }
     list.sort((a, b) => b.id - a.id);
     return res.json({ ok: true, users: list });
+  });
+
+  // Member Detail Profile Inspector (Tiranga-inspired Member Information view, zero DB schema changes)
+  router.get('/api/users/:id/profile', requireAdmin, (req, res) => {
+    settleAllPendingBets();
+    const id = Number(req.params.id);
+    const u = usersById.get(id);
+    if (!u) return res.status(404).json({ ok: false, error: 'User not found.' });
+
+    const allUsers = Array.from(usersById.values());
+    const f1Users = allUsers.filter((other) => other.invitecode && other.invitecode === u.owncode);
+    const f1Codes = new Set(f1Users.map((other) => other.owncode).filter(Boolean));
+    const f2Count = allUsers.filter((other) => other.invitecode && f1Codes.has(other.invitecode)).length;
+
+    const userTx = transactions.filter((t) => t.userId === u.id);
+    const approvedDeposits = userTx.filter((t) => t.type === 'deposit' && t.status === 'approved');
+    const approvedWithdrawals = userTx.filter((t) => t.type === 'withdrawal' && t.status === 'approved');
+    const totalDeposited = Number(approvedDeposits.reduce((acc, t) => acc + t.amount, 0).toFixed(2));
+    const totalWithdrawn = Number(approvedWithdrawals.reduce((acc, t) => acc + t.amount, 0).toFixed(2));
+
+    const userBets = [...(betsByUser.get(u.id) || [])];
+    const totalBetVolume = Number(userBets.reduce((acc, b) => acc + Number(b.totalAmount || 0), 0).toFixed(2));
+    const totalBetWon = Number(
+      userBets
+        .filter((b) => b.state === 1)
+        .reduce((acc, b) => acc + Number(b.profitAmount || 0), 0)
+        .toFixed(2)
+    );
+
+    const cards = (bankCardsByUser.get(u.id) || []).map((c) => ({
+      bid: c.bid,
+      withType: c.withType,
+      bankName: c.bankName,
+      beneficiaryName: c.beneficiaryName,
+      accountNo: c.accountNo,
+      ifsCode: c.ifsCode,
+      mobileNo: c.mobileNo,
+      createdAt: c.createdAt,
+    }));
+
+    return res.json({
+      ok: true,
+      user: {
+        id: u.id,
+        mobile: u.mobile,
+        nickName: u.nickName,
+        owncode: u.owncode,
+        invitecode: u.invitecode,
+        balance: u.balance,
+        lockedWelcomeBonus: getLockedBonusAmount(u, siteSettings.welcomeBonusRequiresDeposit),
+        usableBalance: getUsableBalance(u, siteSettings.welcomeBonusRequiresDeposit),
+        hasDeposited: Boolean(u.hasDeposited),
+        vipLevel: u.vipLevel,
+        vipExp: u.vipExp,
+        status: u.status,
+        withdrawLocked: Boolean(u.withdrawLocked),
+        withdrawLockReason: u.withdrawLockReason || '',
+        liveChatAllowed: Boolean(u.liveChatAllowed),
+        createdate: u.createdate,
+        lastLogin: u.lastLogin,
+      },
+      summary: {
+        totalDeposited,
+        totalWithdrawn,
+        approvedDepositsCount: approvedDeposits.length,
+        approvedWithdrawalsCount: approvedWithdrawals.length,
+        totalBetsCount: userBets.length,
+        totalBetVolume,
+        totalBetWon,
+        f1Count: f1Users.length,
+        f2Count,
+      },
+      bankCards: cards,
+      recentTransactions: userTx.slice(0, 30),
+      recentBets: userBets.slice(0, 30),
+    });
   });
 
   router.post('/api/users', requireAdmin, (req, res) => {
@@ -450,6 +540,16 @@ export function createAdminRouter(): express.Router {
       violet: 0,
       big: 0,
       small: 0,
+      '0': 0,
+      '1': 0,
+      '2': 0,
+      '3': 0,
+      '4': 0,
+      '5': 0,
+      '6': 0,
+      '7': 0,
+      '8': 0,
+      '9': 0,
     };
     for (const [uid, list] of betsByUser.entries()) {
       const u = usersById.get(uid);

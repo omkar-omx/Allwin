@@ -97,6 +97,7 @@ export interface PlatformSettingsLike extends PlatformLimits {
   usdtRate: number;
   maintenanceMode: boolean;
   telegramLink: string;
+  upiId?: string;
   usdtAddress: string;
   welcomeBonusAmount: number;
   welcomeBonusRequiresDeposit: boolean;
@@ -346,6 +347,9 @@ export function validatePlatformSettingsUpdate(
   }
   if (typeof patch.telegramLink === 'string') {
     updates.telegramLink = patch.telegramLink.trim().slice(0, 240);
+  }
+  if (typeof patch.upiId === 'string') {
+    updates.upiId = patch.upiId.trim().slice(0, 120);
   }
   if (typeof patch.usdtAddress === 'string') {
     updates.usdtAddress = patch.usdtAddress.trim().slice(0, 120);

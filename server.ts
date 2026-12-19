@@ -2359,6 +2359,8 @@ app.get('/api/deposit/info', (_req, res) => {
     qrNote:
       siteSettings.depositQrNote ||
       'Scan QR using GPay, PhonePe, Paytm or any UPI app, then enter your 12-digit UTR within 5 minutes.',
+    upiId: siteSettings.upiId || '',
+    usdtAddress: siteSettings.usdtAddress || '',
     hasCustomQr: Boolean(siteSettings.depositQrHasCustom),
     minDeposit: siteSettings.minDeposit,
     maxDeposit: siteSettings.maxDeposit,
