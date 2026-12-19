@@ -17,7 +17,7 @@
     backBtn.classList.add('hidden');
   }
 
-  // Reliable Audio & Ambient Aviator Background Music Engine
+  // Reliable Audio & Flight-Only Aviator Background Music Engine
   let soundEnabled = true;
   let musicEnabled = true;
   let animationEnabled = true;
@@ -27,22 +27,42 @@
     crash: '/aviator/audio/plane-crash.mp3',
     cashout: '/aviator/audio/cashout.mp3',
   };
+  const BGM_URL = '/aviator/audio/bgm.mp3';
   const fallbackAudioEls = {};
   Object.entries(SFX_URLS).forEach(([key, url]) => {
     const a = new Audio(url);
-    a.volume = 0.52;
+    a.volume = 0.56;
     a.preload = 'auto';
     fallbackAudioEls[key] = a;
   });
+  const bgmFallbackEl = new Audio(BGM_URL);
+  bgmFallbackEl.loop = true;
+  bgmFallbackEl.volume = 0.28;
+  bgmFallbackEl.preload = 'auto';
 
   let audioCtx = null;
   let sfxGain = null;
   let bgmGain = null;
   const decodedSfx = {};
-  let sfxPreloadStarted = false;
+  let decodedBgm = null;
+  let audioPreloadStarted = false;
   let htmlAudioUnlocked = false;
-  let bgmTimer = null;
-  let bgmStepIdx = 0;
+  let bgmSource = null;
+  let bgmStartedCtxTime = 0;
+  let bgmStartedOffsetSec = 0;
+  let bgmPausedAtSec = 0;
+  let bgmFadeStopTimer = null;
+
+  function isFlightBgmActive() {
+    return Boolean(
+      soundEnabled &&
+        musicEnabled &&
+        !document.hidden &&
+        typeof serverState !== 'undefined' &&
+        serverState &&
+        serverState.phase === 'flying'
+    );
+  }
 
   function ensureAudioContext() {
     if (audioCtx) return audioCtx;
@@ -51,10 +71,10 @@
     try {
       audioCtx = new AudioCtx();
       sfxGain = audioCtx.createGain();
-      sfxGain.gain.value = 0.58;
+      sfxGain.gain.value = 0.64;
       sfxGain.connect(audioCtx.destination);
       bgmGain = audioCtx.createGain();
-      bgmGain.gain.value = soundEnabled && musicEnabled ? 0.14 : 0;
+      bgmGain.gain.value = 0;
       bgmGain.connect(audioCtx.destination);
     } catch {
       audioCtx = null;
@@ -62,11 +82,11 @@
     return audioCtx;
   }
 
-  function preloadSfxBuffers() {
-    if (sfxPreloadStarted) return;
+  function preloadAudioBuffers() {
+    if (audioPreloadStarted) return;
     const ctxAudio = ensureAudioContext();
     if (!ctxAudio) return;
-    sfxPreloadStarted = true;
+    audioPreloadStarted = true;
     Object.entries(SFX_URLS).forEach(([key, url]) => {
       fetch(url)
         .then((res) => (res.ok ? res.arrayBuffer() : null))
@@ -78,79 +98,140 @@
           // Keep HTML5 audio fallback cleanly
         });
     });
+    fetch(BGM_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? ctxAudio.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        if (!decoded) return;
+        decodedBgm = decoded;
+        if (isFlightBgmActive()) {
+          if (!bgmFallbackEl.paused && Number.isFinite(bgmFallbackEl.currentTime)) {
+            bgmPausedAtSec = bgmFallbackEl.currentTime % decoded.duration;
+          }
+          try {
+            bgmFallbackEl.pause();
+          } catch {
+            // Ignore
+          }
+          syncBgmPlayback();
+        }
+      })
+      .catch(() => {
+        // Keep bgmFallbackEl cleanly
+      });
   }
 
-  // Smooth chill electronic aviation lounge progression (Am9 -> Fmaj7 -> Dm9 -> E7sus4)
-  const BGM_CHORDS = [
-    { bass: 110.0, pad: [220.0, 261.63, 329.63, 493.88], arp: [440.0, 523.25, 659.25, 493.88] },
-    { bass: 87.31, pad: [174.61, 220.0, 261.63, 329.63], arp: [349.23, 440.0, 523.25, 659.25] },
-    { bass: 146.83, pad: [146.83, 220.0, 261.63, 329.63], arp: [440.0, 523.25, 659.25, 587.33] },
-    { bass: 82.41, pad: [164.81, 220.0, 246.94, 329.63], arp: [329.63, 440.0, 493.88, 659.25] },
-  ];
-
-  function playBgmVoice(freq, startTime, durationSec, type, peakGain, filterHz) {
-    if (!audioCtx || !bgmGain) return;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, startTime);
-
-    let targetNode = gain;
-    if (filterHz) {
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(filterHz, startTime);
-      osc.connect(filter);
-      filter.connect(gain);
-    } else {
-      osc.connect(targetNode);
+  function stopBgmSourceImmediate(saveOffset = true) {
+    clearTimeout(bgmFadeStopTimer);
+    bgmFadeStopTimer = null;
+    const active = bgmSource;
+    if (!active) return;
+    bgmSource = null;
+    if (saveOffset && audioCtx && decodedBgm && decodedBgm.duration > 0) {
+      const elapsed = Math.max(0, audioCtx.currentTime - bgmStartedCtxTime);
+      bgmPausedAtSec = (bgmStartedOffsetSec + elapsed) % decodedBgm.duration;
     }
-
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.28, durationSec * 0.25));
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec);
-    gain.connect(bgmGain);
-
-    osc.start(startTime);
-    osc.stop(startTime + durationSec + 0.04);
-  }
-
-  function scheduleBgmBar() {
-    if (!audioCtx || !bgmGain || audioCtx.state !== 'running' || !soundEnabled || !musicEnabled || document.hidden) {
-      return;
+    try {
+      active.stop(0);
+    } catch {
+      // Ignore already stopped
     }
-    const chord = BGM_CHORDS[bgmStepIdx % BGM_CHORDS.length];
-    bgmStepIdx += 1;
-    const t0 = audioCtx.currentTime + 0.04;
-    const barDur = 2.4;
-
-    chord.pad.forEach((freq) => playBgmVoice(freq, t0, barDur + 0.15, 'triangle', 0.14, 920));
-    playBgmVoice(chord.bass, t0, barDur * 0.45, 'sine', 0.28, 320);
-    playBgmVoice(chord.bass, t0 + barDur * 0.5, barDur * 0.45, 'sine', 0.22, 320);
-
-    chord.arp.forEach((freq, idx) => {
-      playBgmVoice(freq, t0 + idx * 0.6, 0.52, 'sine', 0.085, 1600);
-    });
   }
 
   function syncBgmPlayback() {
-    const shouldPlay = Boolean(soundEnabled && musicEnabled && !document.hidden);
-    if (audioCtx && bgmGain) {
-      try {
-        bgmGain.gain.setTargetAtTime(shouldPlay ? 0.15 : 0, audioCtx.currentTime, 0.08);
-      } catch {
-        // Ignore teardown timing
-      }
-    }
+    const shouldPlay = isFlightBgmActive();
     if (!shouldPlay) {
-      clearInterval(bgmTimer);
-      bgmTimer = null;
+      if (bgmGain && audioCtx) {
+        try {
+          bgmGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          bgmGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.045);
+        } catch {
+          // Ignore teardown timing
+        }
+      }
+      if (bgmSource) {
+        const fadingSrc = bgmSource;
+        bgmSource = null;
+        if (audioCtx && decodedBgm && decodedBgm.duration > 0) {
+          const elapsed = Math.max(0, audioCtx.currentTime - bgmStartedCtxTime);
+          bgmPausedAtSec = (bgmStartedOffsetSec + elapsed) % decodedBgm.duration;
+        }
+        clearTimeout(bgmFadeStopTimer);
+        bgmFadeStopTimer = setTimeout(() => {
+          try {
+            fadingSrc.stop(0);
+          } catch {
+            // Ignore
+          }
+        }, 140);
+      }
+      if (!bgmFallbackEl.paused) {
+        try {
+          if (Number.isFinite(bgmFallbackEl.currentTime)) {
+            bgmPausedAtSec = bgmFallbackEl.currentTime;
+          }
+          bgmFallbackEl.pause();
+        } catch {
+          // Ignore
+        }
+      }
       return;
     }
-    if (!audioCtx || audioCtx.state !== 'running') return;
-    if (!bgmTimer) {
-      scheduleBgmBar();
-      bgmTimer = setInterval(scheduleBgmBar, 2400);
+
+    if (audioCtx && audioCtx.state === 'running' && decodedBgm) {
+      if (!bgmFallbackEl.paused) {
+        try {
+          if (Number.isFinite(bgmFallbackEl.currentTime) && decodedBgm.duration > 0) {
+            bgmPausedAtSec = bgmFallbackEl.currentTime % decodedBgm.duration;
+          }
+          bgmFallbackEl.pause();
+        } catch {
+          // Ignore
+        }
+      }
+      if (!bgmSource) {
+        clearTimeout(bgmFadeStopTimer);
+        bgmFadeStopTimer = null;
+        const dur = Math.max(0.1, decodedBgm.duration || 1);
+        const offset = ((bgmPausedAtSec % dur) + dur) % dur;
+        const src = audioCtx.createBufferSource();
+        src.buffer = decodedBgm;
+        src.loop = true;
+        src.connect(bgmGain);
+        if (bgmGain) {
+          try {
+            bgmGain.gain.cancelScheduledValues(audioCtx.currentTime);
+            bgmGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+            bgmGain.gain.setTargetAtTime(0.30, audioCtx.currentTime, 0.08);
+          } catch {
+            // Ignore
+          }
+        }
+        src.start(0, offset);
+        bgmSource = src;
+        bgmStartedCtxTime = audioCtx.currentTime;
+        bgmStartedOffsetSec = offset;
+      } else if (bgmGain) {
+        try {
+          bgmGain.gain.setTargetAtTime(0.30, audioCtx.currentTime, 0.06);
+        } catch {
+          // Ignore
+        }
+      }
+      return;
+    }
+
+    // Smooth fallback if decodedBgm is still loading during the very first flight
+    try {
+      bgmFallbackEl.muted = false;
+      bgmFallbackEl.volume = 0.28;
+      if (bgmPausedAtSec > 0 && Number.isFinite(bgmFallbackEl.duration) && bgmFallbackEl.duration > 0) {
+        bgmFallbackEl.currentTime = bgmPausedAtSec % bgmFallbackEl.duration;
+      }
+      const p = bgmFallbackEl.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      // Ignore autoplay blocks until user gesture
     }
   }
 
@@ -159,7 +240,7 @@
     if (ctxAudio && ctxAudio.state === 'suspended') {
       ctxAudio.resume().then(() => syncBgmPlayback()).catch(() => {});
     }
-    preloadSfxBuffers();
+    preloadAudioBuffers();
     if (!htmlAudioUnlocked) {
       htmlAudioUnlocked = true;
       Object.values(fallbackAudioEls).forEach((el) => {
@@ -181,6 +262,27 @@
           el.muted = false;
         }
       });
+      if (!isFlightBgmActive() && bgmFallbackEl.paused) {
+        try {
+          bgmFallbackEl.muted = true;
+          const pb = bgmFallbackEl.play();
+          if (pb && typeof pb.then === 'function') {
+            pb.then(() => {
+              if (!isFlightBgmActive()) {
+                bgmFallbackEl.pause();
+                bgmFallbackEl.currentTime = bgmPausedAtSec || 0;
+              }
+              bgmFallbackEl.muted = false;
+            }).catch(() => {
+              bgmFallbackEl.muted = false;
+            });
+          } else {
+            bgmFallbackEl.muted = false;
+          }
+        } catch {
+          bgmFallbackEl.muted = false;
+        }
+      }
     }
     syncBgmPlayback();
   }
@@ -330,7 +432,45 @@
   const slotActionInFlight = [false, false];
   const slotPendingAction = [null, null];
   const slotDesiredQueue = [null, null];
+  const slotOptimisticTx = [null, null];
+  const optimisticCashoutToastActive = [false, false];
   const lastPointerTriggerPerf = [0, 0];
+
+  function getSlotOptimisticDelta(slot, state) {
+    const opt = slotOptimisticTx[slot];
+    if (!opt || !state) return 0;
+    if (performance.now() - opt.createdPerf > 5000) {
+      slotOptimisticTx[slot] = null;
+      return 0;
+    }
+    const activeBet = (state.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
+    const queuedBet = (state.myQueuedBets || []).find((b) => b.slot === slot);
+
+    if (opt.action === 'bet') {
+      if (activeBet || queuedBet) return 0;
+      return -opt.amount;
+    }
+    if (opt.action === 'cancel') {
+      if (!activeBet && !queuedBet) return 0;
+      return opt.amount;
+    }
+    if (opt.action === 'cashout') {
+      if (!activeBet || activeBet.status !== 'active') return 0;
+      return opt.payout;
+    }
+    return 0;
+  }
+
+  function getDisplayBalance(state = serverState) {
+    if (!state || typeof state.balance !== 'number') return 0;
+    const delta = getSlotOptimisticDelta(0, state) + getSlotOptimisticDelta(1, state);
+    return Math.max(0, Math.round((Number(state.balance) + delta) * 100) / 100);
+  }
+
+  function renderWalletBalance(state = serverState) {
+    if (!walletBalanceEl || !state || typeof state.balance !== 'number') return;
+    walletBalanceEl.textContent = formatMoney(getDisplayBalance(state));
+  }
 
   function apiHeaders() {
     const h = { 'Content-Type': 'application/json' };
@@ -375,6 +515,22 @@
       networkErrorShown = false;
       networkErrorBanner.classList.add('hidden');
     }
+  }
+
+  function hideWinToast() {
+    clearTimeout(winToastTimer);
+    winToast?.classList.add('hidden');
+  }
+
+  function updateWinToastQuiet(mult, payout) {
+    if (!winToast) return;
+    winToastMult.textContent = `${Number(mult).toFixed(2)}x`;
+    winToastPayout.textContent = `${Number(payout).toFixed(2)}`;
+    winToast.classList.remove('hidden');
+    clearTimeout(winToastTimer);
+    winToastTimer = setTimeout(() => {
+      winToast.classList.add('hidden');
+    }, 3200);
   }
 
   function showWinToast(mult, payout) {
@@ -485,7 +641,7 @@
     else if (queued === 'cashout') cashOut(slot);
   }
 
-  async function sendSlotAction(slot, endpoint, payload, networkErrMsg, fallbackErrMsg, onSuccess) {
+  async function sendSlotAction(slot, endpoint, payload, networkErrMsg, fallbackErrMsg, onSuccess, onError) {
     slotActionInFlight[slot] = true;
     updateBetButtonLabels(getInterpolatedMultiplier());
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -495,6 +651,7 @@
         method: 'POST',
         headers: apiHeaders(),
         body: JSON.stringify(payload),
+        priority: 'high',
         signal: controller ? controller.signal : undefined,
       });
       const json = await res.json();
@@ -503,14 +660,18 @@
       if (!res.ok || !json.ok) {
         if (!hasQueued) {
           slotPendingAction[slot] = null;
+          slotOptimisticTx[slot] = null;
+          renderWalletBalance();
           updateBetButtonLabels(getInterpolatedMultiplier());
         }
+        if (onError) onError(json.error || fallbackErrMsg);
         showError(json.error || fallbackErrMsg);
         drainDesiredSlotAction(slot);
         return;
       }
       if (!hasQueued) {
         slotPendingAction[slot] = null;
+        slotOptimisticTx[slot] = null;
       }
       if (onSuccess) onSuccess(json);
       latestAppliedPollSeq = ++pollSeqCounter;
@@ -521,8 +682,11 @@
       const hasQueued = Boolean(slotDesiredQueue[slot]);
       if (!hasQueued) {
         slotPendingAction[slot] = null;
+        slotOptimisticTx[slot] = null;
+        renderWalletBalance();
         updateBetButtonLabels(getInterpolatedMultiplier());
       }
+      if (onError) onError('Network connection error');
       showError('Network connection error');
       updateNetworkStatus(true, 'Network connection error — reconnecting...');
       drainDesiredSlotAction(slot);
@@ -541,7 +705,7 @@
     if (
       typeof serverState?.balance === 'number' &&
       !serverState?.user?.requiresDeposit &&
-      amount > Number(serverState.balance)
+      amount > getDisplayBalance(serverState)
     ) {
       if (slotActionInFlight[slot]) {
         slotDesiredQueue[slot] = null;
@@ -551,6 +715,14 @@
     }
     const autoCashout = getAutoCashout(slot);
     const viewPhase = serverState?.phase || 'betting';
+    slotOptimisticTx[slot] = {
+      action: 'bet',
+      roundId: serverState?.roundId || 0,
+      amount,
+      payout: 0,
+      createdPerf: performance.now(),
+    };
+    renderWalletBalance();
     slotPendingAction[slot] =
       viewPhase === 'betting'
         ? { intended: 'bet', mode: 'cancel', title: 'Cancel', amtText: `${amount.toFixed(2)} `, curText: 'INR', expiresAt: performance.now() + 4500 }
@@ -570,6 +742,17 @@
   }
 
   async function cancelBet(slot) {
+    const activeBet = (serverState?.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
+    const queuedBet = (serverState?.myQueuedBets || []).find((b) => b.slot === slot);
+    const refundAmt = activeBet?.amount ?? queuedBet?.amount ?? slotOptimisticTx[slot]?.amount ?? getStake(slot);
+    slotOptimisticTx[slot] = {
+      action: 'cancel',
+      roundId: serverState?.roundId || 0,
+      amount: refundAmt,
+      payout: 0,
+      createdPerf: performance.now(),
+    };
+    renderWalletBalance();
     slotPendingAction[slot] = {
       intended: 'cancel',
       mode: 'bet',
@@ -594,6 +777,21 @@
 
   async function cashOut(slot) {
     const activeBet = (serverState?.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
+    const tapMult = getInterpolatedMultiplier();
+    const estPayout = activeBet ? Math.floor(activeBet.amount * tapMult * 100) / 100 : 0;
+    if (activeBet) {
+      slotOptimisticTx[slot] = {
+        action: 'cashout',
+        roundId: serverState?.roundId || 0,
+        amount: activeBet.amount,
+        payout: estPayout,
+        createdPerf: performance.now(),
+      };
+      renderWalletBalance();
+      shownCashoutIds.add(activeBet.id);
+      optimisticCashoutToastActive[slot] = true;
+      showWinToast(tapMult, estPayout);
+    }
     slotPendingAction[slot] = {
       intended: 'cashout',
       mode: 'bet',
@@ -615,7 +813,19 @@
       'Could not cash out',
       (json) => {
         if (activeBet?.id) shownCashoutIds.add(activeBet.id);
-        showWinToast(json.multiplier, json.payout);
+        if (optimisticCashoutToastActive[slot]) {
+          optimisticCashoutToastActive[slot] = false;
+          updateWinToastQuiet(json.multiplier, json.payout);
+        } else {
+          showWinToast(json.multiplier, json.payout);
+        }
+      },
+      () => {
+        if (optimisticCashoutToastActive[slot]) {
+          optimisticCashoutToastActive[slot] = false;
+          hideWinToast();
+        }
+        if (activeBet?.id) shownCashoutIds.delete(activeBet.id);
       }
     );
   }
@@ -700,9 +910,7 @@
 
     document.body.setAttribute('data-phase', nextState.phase);
     if (fairRoundIdEl) fairRoundIdEl.textContent = `#${nextState.roundId}`;
-    if (walletBalanceEl && typeof nextState.balance === 'number') {
-      walletBalanceEl.textContent = formatMoney(nextState.balance);
-    }
+    renderWalletBalance(nextState);
     syncStakeInputLimits();
 
     if (prevPhase !== nextState.phase) {
@@ -727,6 +935,9 @@
         if (flewAwayLabel) flewAwayLabel.classList.add('hidden');
       }
       lastPhase = nextState.phase;
+      syncBgmPlayback();
+    } else if (nextState.phase === 'flying') {
+      syncBgmPlayback();
     }
 
     // Check newly auto-cashed bets for toast
@@ -1259,6 +1470,10 @@
       scheduleNextPoll(900);
       return;
     }
+    if (slotActionInFlight[0] || slotActionInFlight[1]) {
+      scheduleNextPoll(120);
+      return;
+    }
     if (pollInFlight) return;
     pollInFlight = true;
     const mySeq = ++pollSeqCounter;
@@ -1494,6 +1709,9 @@
     setTimeout(resizeCanvas, 20);
   });
 
+  window.addEventListener('pagehide', () => {
+    stopBgmSourceImmediate(true);
+  });
   window.addEventListener('resize', resizeCanvas);
   if (typeof ResizeObserver !== 'undefined' && stageBoard) {
     new ResizeObserver(() => resizeCanvas()).observe(stageBoard);
