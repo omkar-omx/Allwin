@@ -40,6 +40,20 @@
       line-height: 1.5;
       min-height: 100vh;
     }
+    body.light-mode {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #dee2e6;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f4f6f9 !important;
+      color: #0f172a !important;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
 
     .hidden { display: none !important; }
 
@@ -97,18 +111,18 @@
       display: block;
       font-size: 13px;
       font-weight: 600;
-      color: #cbd5e1;
+      color: var(--muted);
       margin-bottom: 6px;
     }
     .field input, .field select, .field textarea, .mini-input, .vip-num-input, .form-control, .form-select {
       width: 100%;
       height: 40px;
       padding: 0 12px;
-      border: 1px solid #334155 !important;
+      border: 1px solid var(--border) !important;
       border-radius: 8px;
       font-size: 14px;
-      color: #f8fafc !important;
-      background: #0f172a !important;
+      color: var(--text) !important;
+      background: var(--surface-alt) !important;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
     .field textarea {
@@ -137,8 +151,8 @@
     .btn-primary:hover { background: #047857 !important; }
     .btn-success { background: #059669 !important; border-color: #059669 !important; color: #fff !important; }
     .btn-danger { background: #dc2626 !important; border-color: #dc2626 !important; color: #fff !important; }
-    .btn-outline { background: #0f172a !important; color: #e2e8f0 !important; border: 1px solid #334155 !important; }
-    .btn-outline:hover { background: #1e293b !important; color: #ffffff !important; }
+    .btn-outline { background: var(--surface-alt) !important; color: var(--text) !important; border: 1px solid var(--border) !important; }
+    .btn-outline:hover { background: var(--surface) !important; color: var(--text) !important; }
     .btn-sm { height: 32px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
     .btn-full { width: 100%; height: 42px; }
 
@@ -441,7 +455,8 @@
       background-color: #0f172a !important;
       border-bottom: 1px solid #1e293b !important;
     }
-    .dark-mode .main-sidebar {
+    .dark-mode .main-sidebar,
+    .light-mode .main-sidebar {
       background-color: #0f172a !important;
       border-right: 1px solid #1e293b !important;
     }
@@ -454,19 +469,175 @@
       border-top: 1px solid #1e293b !important;
       color: #94a3b8 !important;
     }
-    .dark-mode .main-sidebar .brand-link {
+    .dark-mode .main-sidebar .brand-link,
+    .light-mode .main-sidebar .brand-link {
       background-color: #0f172a !important;
       border-bottom: 1px solid #1e293b !important;
       padding: 0.72rem 1rem !important;
       position: relative !important;
       width: 100% !important;
+      color: #ffffff !important;
     }
-    .dark-mode .main-sidebar .sidebar {
+    .dark-mode .main-sidebar .sidebar,
+    .light-mode .main-sidebar .sidebar {
       overflow-x: hidden !important;
       overflow-y: auto !important;
       margin-top: 0 !important;
       height: calc(100vh - 57px) !important;
       padding: 0.5rem !important;
+    }
+    .main-sidebar .user-panel .info a {
+      color: #f8fafc !important;
+    }
+
+    /* Tiranga Light-Mode AdminLTE Overrides (with All Win Emerald-Slate Palette) */
+    .light-mode .login-shell {
+      background: linear-gradient(135deg, #ecfdf5 0%, #f1f5f9 55%, #e0f2fe 100%) !important;
+    }
+    .light-mode .login-card {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1) !important;
+    }
+    .light-mode .main-header {
+      background-color: #ffffff !important;
+      border-bottom: 1px solid #dee2e6 !important;
+      color: #0f172a !important;
+    }
+    .light-mode .main-header .nav-link,
+    .light-mode .main-header .navbar-text,
+    .light-mode #sectionHeading {
+      color: #0f172a !important;
+    }
+    .light-mode .content-wrapper {
+      background-color: #f4f6f9 !important;
+      color: #0f172a !important;
+    }
+    .light-mode .main-footer {
+      background-color: #ffffff !important;
+      border-top: 1px solid #dee2e6 !important;
+      color: #64748b !important;
+    }
+    .light-mode .info-box {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border: 1px solid #e2e8f0 !important;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .light-mode .info-box:hover { border-color: #059669 !important; }
+    .light-mode .info-box-text { color: #64748b !important; }
+    .light-mode .info-box-number { color: #0f172a !important; }
+    .light-mode .card {
+      background-color: #ffffff !important;
+      border: 1px solid #e2e8f0 !important;
+      color: #0f172a !important;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      flex-direction: column;
+    }
+    .light-mode .card-header {
+      background-color: #ffffff !important;
+      border-bottom: 1px solid #e9ecef !important;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .light-mode .card-header::after { content: none !important; display: none !important; }
+    .light-mode .card-primary > .card-header {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%) !important;
+      color: #ffffff !important;
+    }
+    .light-mode .card-title {
+      float: none !important;
+      margin: 0 !important;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a !important;
+    }
+    .light-mode .card-primary > .card-header .card-title,
+    .light-mode .card-primary > .card-header .issue-number {
+      color: #ffffff !important;
+    }
+    .light-mode .card-body { padding: 18px; }
+    .light-mode .card-footer {
+      background-color: #f8fafc !important;
+      border-top: 1px solid #e9ecef !important;
+    }
+    .light-mode .table { color: #0f172a !important; }
+    .light-mode .table th {
+      background-color: #f8fafc !important;
+      color: #475569 !important;
+      border-bottom: 1px solid #dee2e6 !important;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .light-mode .table td { border-top: 1px solid #e9ecef !important; vertical-align: middle; }
+    .light-mode .table-striped tbody tr:nth-of-type(odd) { background-color: #f8fafc !important; }
+    .light-mode .tab-btn { background: #ffffff; color: #475569; border-color: #cbd5e1; }
+    .light-mode .tab-btn.active {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      border-color: #059669;
+      color: #ffffff;
+    }
+    .light-mode .wb-toggle-row,
+    .light-mode .lc-toggle-pill,
+    .light-mode .qr-preview-box,
+    .light-mode .qr-file-box,
+    .light-mode .ticket-row,
+    .light-mode .av-limit-box,
+    .light-mode .lottery-game-card,
+    .light-mode .mp-modal-box,
+    .light-mode .gift-result-bar,
+    .light-mode .finance-mode-banner {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    .light-mode .ticket-card,
+    .light-mode .lc-session-card {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #e2e8f0 !important;
+    }
+    .light-mode .ticket-card.selected,
+    .light-mode .lc-session-card.selected {
+      background: #ecfdf5 !important;
+      border-color: #059669 !important;
+    }
+    .light-mode .ticket-thread,
+    .light-mode .lc-admin-thread {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    .light-mode .ticket-msg.user,
+    .light-mode .lc-msg-bubble.user {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    .light-mode .av-preset-btn {
+      background: #f8fafc !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    .light-mode .av-hist-strip { background: #0f172a; }
+    .light-mode .copy-ref-btn {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+    .light-mode .tiranga-time-sub {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      padding: 2px 8px;
+      border-radius: 4px;
+      display: inline-block;
     }
     .nav-sidebar > .nav-item {
       margin-bottom: 8px !important;
@@ -1384,7 +1555,10 @@
 <body class="hold-transition dark-mode sidebar-mini layout-fixed layout-navbar-fixed">
 
   <!-- Login View -->
-  <main id="loginView" class="login-shell">
+  <main id="loginView" class="login-shell" style="position:relative;">
+    <button type="button" id="loginThemeToggleBtn" class="btn btn-outline btn-sm" style="position:fixed;top:16px;right:16px;z-index:20;" title="Switch Light / Dark Theme">
+      <i class="fas fa-sun"></i> <span>Light Theme</span>
+    </button>
     <section class="login-card" aria-labelledby="loginHeading">
       <div class="login-brand">
         <img src="/src/assets/images/allwin_logo.png" alt="All Win Logo" />
@@ -1423,6 +1597,11 @@
       <ul class="navbar-nav ml-auto align-items-center" style="gap: 8px;">
         <li class="nav-item d-none d-md-inline-block">
           <span id="lastSyncLabel" class="text-muted small mr-2"></span>
+        </li>
+        <li class="nav-item">
+          <button type="button" id="themeToggleBtn" class="btn btn-outline btn-sm" title="Switch Light / Dark Theme">
+            <i class="fas fa-sun"></i> <span id="themeToggleLabel">Light</span>
+          </button>
         </li>
         <li class="nav-item">
           <button type="button" id="cloudSyncBtn" class="btn btn-success btn-sm"><i class="fas fa-cloud mr-1"></i> Connect Firestore</button>
@@ -1793,7 +1972,7 @@
                 <button type="button" id="clearOverrideBtn" class="btn btn-outline btn-sm">Reset to Auto</button>
               </div>
               <div class="card-body">
-                <p class="mb-2" style="font-size:13px;color:#cbd5e1;">
+                <p class="mb-2" style="font-size:13px;color:var(--muted);">
                   <strong>0 (Red &amp; Violet)</strong> | <strong>5 (Green &amp; Violet)</strong> | <strong>1, 3, 7, 9 (Green)</strong> | <strong>2, 4, 6, 8 (Red)</strong>
                 </p>
                 <div id="wingoOverrideStatus" style="font-size:16px;font-weight:800;color:#fbbf24;margin-bottom:10px;">Next result: Auto (Random)</div>
@@ -2598,14 +2777,14 @@
   </div>
 
   <div id="withdrawLockModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="withdrawLockTitle" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div style="background:#1e293b;border:1px solid #334155;color:#f8fafc;border-radius:14px;width:100%;max-width:440px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,0.45);">
-      <h3 id="withdrawLockTitle" style="font-size:17px;font-weight:800;color:#ffffff;margin-bottom:6px;">Lock User Withdrawal</h3>
-      <p id="withdrawLockSubtitle" style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">Enter the text reason shown to this user when they attempt to withdraw. They can contact 24/7 Customer Support to resolve it.</p>
+    <div style="background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:14px;width:100%;max-width:440px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,0.35);">
+      <h3 id="withdrawLockTitle" style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:6px;">Lock User Withdrawal</h3>
+      <p id="withdrawLockSubtitle" style="font-size:13px;color:var(--muted);margin-bottom:12px;">Enter the text reason shown to this user when they attempt to withdraw. They can contact 24/7 Customer Support to resolve it.</p>
       <form id="withdrawLockForm" novalidate>
         <input type="hidden" id="withdrawLockUserId" />
         <div class="field" style="margin-bottom:14px;">
           <label for="withdrawLockReasonInput">Lock Reason (Text shown to user)</label>
-          <textarea id="withdrawLockReasonInput" maxlength="300" rows="3" placeholder="e.g. Account under security review. Please contact Customer Support." required style="width:100%;padding:10px 12px;border:1px solid #334155;border-radius:8px;font-size:13px;font-family:inherit;background:#0f172a;color:#f8fafc;"></textarea>
+          <textarea id="withdrawLockReasonInput" maxlength="300" rows="3" placeholder="e.g. Account under security review. Please contact Customer Support." required style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;background:var(--surface-alt);color:var(--text);"></textarea>
         </div>
         <div class="inline-actions" style="justify-content:flex-end;">
           <button type="button" id="cancelWithdrawLockBtn" class="btn btn-outline btn-sm">Cancel</button>
@@ -3943,8 +4122,8 @@
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:8px;">
-              <label for="adminTicketReplyStatus" style="font-size:12px;font-weight:700;color:#334155;">Set Status:</label>
-              <select id="adminTicketReplyStatus" style="padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;">
+              <label for="adminTicketReplyStatus" style="font-size:12px;font-weight:700;color:var(--muted);">Set Status:</label>
+              <select id="adminTicketReplyStatus" style="padding:7px 10px;border:1.5px solid var(--border);background:var(--surface-alt);color:var(--text);border-radius:8px;font-size:13px;">
                 <option value="in_progress" ${ticket.status === 'open' || ticket.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
                 <option value="resolved" ${ticket.status === 'resolved' ? 'selected' : ''}>Resolved</option>
                 <option value="closed" ${ticket.status === 'closed' ? 'selected' : ''}>Closed</option>
@@ -5050,6 +5229,47 @@
     window.__club99ShowToast = showToast;
     window.__club99Refresh = refreshCurrentSection;
 
+    // Theme Switcher (Dark Mode & Light Mode)
+    const THEME_STORAGE_KEY = 'allwin_admin_theme';
+    function applyAdminTheme(mode) {
+      const theme = mode === 'light' ? 'light' : 'dark';
+      document.body.classList.toggle('dark-mode', theme === 'dark');
+      document.body.classList.toggle('light-mode', theme === 'light');
+      const mainNav = document.querySelector('#adminShell .main-header');
+      if (mainNav) {
+        mainNav.classList.toggle('navbar-dark', theme === 'dark');
+        mainNav.classList.toggle('navbar-light', theme === 'light');
+        mainNav.classList.toggle('navbar-white', theme === 'light');
+      }
+      const nextLabel = theme === 'dark' ? 'Light' : 'Dark';
+      const nextIcon = theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+      const topBtn = document.getElementById('themeToggleBtn');
+      if (topBtn) {
+        topBtn.innerHTML = `<i class="${nextIcon}"></i> <span id="themeToggleLabel">${nextLabel}</span>`;
+      }
+      const loginBtn = document.getElementById('loginThemeToggleBtn');
+      if (loginBtn) {
+        loginBtn.innerHTML = `<i class="${nextIcon}"></i> <span>${nextLabel} Theme</span>`;
+      }
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+      } catch (_err) {
+        // ignore storage restrictions
+      }
+    }
+
+    function toggleAdminTheme() {
+      const isLight = document.body.classList.contains('light-mode');
+      applyAdminTheme(isLight ? 'dark' : 'light');
+    }
+
+    applyAdminTheme((() => {
+      try { return localStorage.getItem(THEME_STORAGE_KEY) || 'dark'; } catch { return 'dark'; }
+    })());
+
+    document.getElementById('themeToggleBtn')?.addEventListener('click', toggleAdminTheme);
+    document.getElementById('loginThemeToggleBtn')?.addEventListener('click', toggleAdminTheme);
+
     // Boot session check
     (async function init() {
       const params = new URLSearchParams(window.location.search);
@@ -5299,7 +5519,7 @@
             <form id="lcAdminReplyForm" novalidate style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <input type="file" id="lcAdminPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
               <button type="button" id="lcAdminPickPhotoBtn" class="btn btn-outline btn-sm">&#128247; Photo / Screenshot</button>
-              <input type="text" id="lcAdminMsgInput" maxlength="2000" placeholder="Reply to customer or paste screenshot (Ctrl+V)..." style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;" />
+              <input type="text" id="lcAdminMsgInput" maxlength="2000" placeholder="Reply to customer or paste screenshot (Ctrl+V)..." style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid var(--border);background:var(--surface-alt);color:var(--text);border-radius:8px;font-size:13px;" />
               <button type="submit" id="lcAdminSendBtn" class="btn btn-primary btn-sm">Send Message</button>
             </form>
           `
