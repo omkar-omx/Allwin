@@ -126,6 +126,7 @@ export interface SupportTicketMessage {
   sender: 'user' | 'admin';
   senderName: string;
   text: string;
+  editedAt?: string;
   createdAt: string;
 }
 
@@ -152,7 +153,7 @@ export type LiveChatStatus =
   | 'expired'
   | 'closed';
 
-export type LiveChatMessage = StoredLiveChatMessage;
+export type LiveChatMessage = StoredLiveChatMessage & { editedAt?: string };
 
 export interface LiveChatSessionRecord {
   id: string;
@@ -975,4 +976,94 @@ export function settleAllPendingBets() {
   for (const user of usersById.values()) {
     settleUserBets(user);
   }
+}
+
+export function parseRecordTimestampMs(value?: string): number {
+  const raw = String(value || '').trim();
+  if (!raw) return 0;
+  const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(raw) ? raw.replace(/\s+/, 'T') : raw;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function compareDescTimestamp(
+  a: { updatedAt?: string; createdAt?: string; addTime?: string },
+  b: { updatedAt?: string; createdAt?: string; addTime?: string }
+): number {
+  const aStr = String(a.updatedAt || a.createdAt || a.addTime || '');
+  const bStr = String(b.updatedAt || b.createdAt || b.addTime || '');
+  const diff = parseRecordTimestampMs(bStr) - parseRecordTimestampMs(aStr);
+  if (diff !== 0) return diff;
+  return bStr.localeCompare(aStr);
+}
+
+const TX_STATUS_PRIORITY: Record<string, number> = {
+  pending: 0,
+  approved: 1,
+  rejected: 2,
+};
+
+export function sortTransactionsQueue<
+  T extends { status: string; updatedAt?: string; createdAt?: string }
+>(list: T[]): T[] {
+  return [...list].sort((a, b) => {
+    const ra = TX_STATUS_PRIORITY[String(a.status || '').toLowerCase()] ?? 3;
+    const rb = TX_STATUS_PRIORITY[String(b.status || '').toLowerCase()] ?? 3;
+    if (ra !== rb) return ra - rb;
+    return compareDescTimestamp(a, b);
+  });
+}
+
+const TICKET_STATUS_PRIORITY: Record<string, number> = {
+  open: 0,
+  in_progress: 1,
+  resolved: 2,
+  closed: 3,
+};
+
+export function sortSupportTicketsQueue<
+  T extends { status: string; unreadByAdmin?: boolean; updatedAt?: string; createdAt?: string }
+>(list: T[], prioritizeUnreadAdmin = false): T[] {
+  return [...list].sort((a, b) => {
+    const ra = TICKET_STATUS_PRIORITY[String(a.status || '').toLowerCase()] ?? 9;
+    const rb = TICKET_STATUS_PRIORITY[String(b.status || '').toLowerCase()] ?? 9;
+    if (ra !== rb) return ra - rb;
+    if (prioritizeUnreadAdmin) {
+      const ua = a.unreadByAdmin ? 1 : 0;
+      const ub = b.unreadByAdmin ? 1 : 0;
+      if (ua !== ub) return ub - ua;
+    }
+    return compareDescTimestamp(a, b);
+  });
+}
+
+const LIVE_CHAT_STATUS_PRIORITY: Record<string, number> = {
+  pending_admin: 0,
+  active: 1,
+  pending_user: 2,
+  closed: 3,
+  rejected: 4,
+  expired: 5,
+};
+
+export function sortLiveChatSessionsQueue<
+  T extends { status: string; unreadByAdmin?: boolean; updatedAt?: string; createdAt?: string }
+>(list: T[], prioritizeUnreadAdmin = false): T[] {
+  return [...list].sort((a, b) => {
+    const ra = LIVE_CHAT_STATUS_PRIORITY[String(a.status || '').toLowerCase()] ?? 9;
+    const rb = LIVE_CHAT_STATUS_PRIORITY[String(b.status || '').toLowerCase()] ?? 9;
+    if (ra !== rb) return ra - rb;
+    if (prioritizeUnreadAdmin) {
+      const ua = a.unreadByAdmin ? 1 : 0;
+      const ub = b.unreadByAdmin ? 1 : 0;
+      if (ua !== ub) return ub - ua;
+    }
+    return compareDescTimestamp(a, b);
+  });
+}
+
+export function sortByNewestTimestamp<
+  T extends { updatedAt?: string; createdAt?: string; addTime?: string }
+>(list: T[]): T[] {
+  return [...list].sort((a, b) => compareDescTimestamp(a, b));
 }

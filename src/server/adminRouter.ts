@@ -36,12 +36,17 @@ import {
   liveChatSessions,
   type LiveChatSessionRecord,
   nowStr,
+  parseRecordTimestampMs,
   persistLiveChatSessionNow,
   persistStoreToDisk,
   saveDepositQrBinary,
   serializeLiveChatSession,
   settleAllPendingBets,
   siteSettings,
+  sortByNewestTimestamp,
+  sortLiveChatSessionsQueue,
+  sortSupportTicketsQueue,
+  sortTransactionsQueue,
   supportTickets,
   transactions,
   type TransactionRecord,
@@ -318,9 +323,10 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, users: list });
   });
 
-  // Member Detail Profile Inspector (Tiranga-inspired Member Information view, zero DB schema changes)
-  router.get('/api/users/:id/profile', requireAdmin, (req, res) => {
+  // Member Detail Profile Inspector (complete history + profile-level admin actions, zero DB schema changes)
+  router.get('/api/users/:id/profile', requireAdmin, async (req, res) => {
     settleAllPendingBets();
+    await ensureAviatorSynced().catch(() => {});
     const id = Number(req.params.id);
     const u = usersById.get(id);
     if (!u) return res.status(404).json({ ok: false, error: 'User not found.' });
@@ -329,14 +335,28 @@ export function createAdminRouter(): express.Router {
     const f1Users = allUsers.filter((other) => other.invitecode && other.invitecode === u.owncode);
     const f1Codes = new Set(f1Users.map((other) => other.owncode).filter(Boolean));
     const f2Count = allUsers.filter((other) => other.invitecode && f1Codes.has(other.invitecode)).length;
+    const f1Members = f1Users
+      .map((other) => ({
+        id: other.id,
+        mobile: other.mobile,
+        nickName: other.nickName,
+        vipLevel: other.vipLevel,
+        balance: other.balance,
+        status: other.status,
+        withdrawLocked: Boolean(other.withdrawLocked),
+        createdate: other.createdate,
+      }))
+      .sort((a, b) => b.id - a.id);
 
-    const userTx = transactions.filter((t) => t.userId === u.id);
+    const userTx = sortTransactionsQueue(transactions.filter((t) => t.userId === u.id));
     const approvedDeposits = userTx.filter((t) => t.type === 'deposit' && t.status === 'approved');
     const approvedWithdrawals = userTx.filter((t) => t.type === 'withdrawal' && t.status === 'approved');
+    const pendingDepositsCount = userTx.filter((t) => t.type === 'deposit' && t.status === 'pending').length;
+    const pendingWithdrawalsCount = userTx.filter((t) => t.type === 'withdrawal' && t.status === 'pending').length;
     const totalDeposited = Number(approvedDeposits.reduce((acc, t) => acc + t.amount, 0).toFixed(2));
     const totalWithdrawn = Number(approvedWithdrawals.reduce((acc, t) => acc + t.amount, 0).toFixed(2));
 
-    const userBets = [...(betsByUser.get(u.id) || [])];
+    const userBets = sortByNewestTimestamp(betsByUser.get(u.id) || []);
     const totalBetVolume = Number(userBets.reduce((acc, b) => acc + Number(b.totalAmount || 0), 0).toFixed(2));
     const totalBetWon = Number(
       userBets
@@ -344,6 +364,25 @@ export function createAdminRouter(): express.Router {
         .reduce((acc, b) => acc + Number(b.profitAmount || 0), 0)
         .toFixed(2)
     );
+
+    const rawAvBets = (aviatorEngine.myBetHistory || [])
+      .filter((b) => b.userId === u.id)
+      .sort((a, b) => {
+        const ams = typeof a.createdAt === 'number' ? a.createdAt : parseRecordTimestampMs(String(a.createdAt || ''));
+        const bms = typeof b.createdAt === 'number' ? b.createdAt : parseRecordTimestampMs(String(b.createdAt || ''));
+        return bms - ams;
+      });
+    const avTotalStaked = Number(rawAvBets.reduce((acc, b) => acc + Number(b.amount || 0), 0).toFixed(2));
+    const avTotalPayout = Number(rawAvBets.reduce((acc, b) => acc + Number(b.payout || 0), 0).toFixed(2));
+
+    const userTickets = sortSupportTicketsQueue(
+      supportTickets.filter((t) => t.userId === u.id || (u.mobile && t.mobile === u.mobile)),
+      true
+    );
+    const userLiveChats = sortLiveChatSessionsQueue(
+      liveChatSessions.filter((s) => s.userId === u.id || (u.mobile && s.mobile === u.mobile)),
+      true
+    ).map(serializeLiveChatSession);
 
     const cards = (bankCardsByUser.get(u.id) || []).map((c) => ({
       bid: c.bid,
@@ -374,6 +413,7 @@ export function createAdminRouter(): express.Router {
         withdrawLocked: Boolean(u.withdrawLocked),
         withdrawLockReason: u.withdrawLockReason || '',
         liveChatAllowed: Boolean(u.liveChatAllowed),
+        liveChatEffectiveAllowed: isUserLiveChatAllowed(u),
         createdate: u.createdate,
         lastLogin: u.lastLogin,
       },
@@ -382,15 +422,28 @@ export function createAdminRouter(): express.Router {
         totalWithdrawn,
         approvedDepositsCount: approvedDeposits.length,
         approvedWithdrawalsCount: approvedWithdrawals.length,
+        pendingDepositsCount,
+        pendingWithdrawalsCount,
         totalBetsCount: userBets.length,
         totalBetVolume,
         totalBetWon,
+        aviatorBetsCount: rawAvBets.length,
+        aviatorTotalStaked: avTotalStaked,
+        aviatorTotalPayout: avTotalPayout,
+        aviatorNetPnl: Number((avTotalPayout - avTotalStaked).toFixed(2)),
+        ticketsCount: userTickets.length,
+        openTicketsCount: userTickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length,
+        liveChatsCount: userLiveChats.length,
         f1Count: f1Users.length,
         f2Count,
       },
       bankCards: cards,
-      recentTransactions: userTx.slice(0, 30),
-      recentBets: userBets.slice(0, 30),
+      recentTransactions: userTx.slice(0, 100),
+      recentBets: userBets.slice(0, 100),
+      aviatorBets: rawAvBets.slice(0, 100),
+      userTickets: userTickets.slice(0, 50),
+      userLiveChats: userLiveChats.slice(0, 50),
+      f1Members: f1Members.slice(0, 100),
     });
   });
 
@@ -909,7 +962,9 @@ export function createAdminRouter(): express.Router {
   // Finance: Deposits & Withdrawals
   router.get('/api/transactions', requireAdmin, (req, res) => {
     const typeFilter = String(req.query.type || 'all');
-    const list = transactions.filter((t) => (typeFilter === 'all' ? true : t.type === typeFilter));
+    const list = sortTransactionsQueue(
+      transactions.filter((t) => (typeFilter === 'all' ? true : t.type === typeFilter))
+    );
     return res.json({ ok: true, transactions: list });
   });
 
@@ -1062,7 +1117,9 @@ export function createAdminRouter(): express.Router {
       unread: supportTickets.filter((t) => t.unreadByAdmin).length,
     };
 
-    const enriched = list.map((t) => {
+    const sorted = sortSupportTicketsQueue(list, true);
+
+    const enriched = sorted.map((t) => {
       const u = t.userId ? usersById.get(t.userId) : undefined;
       return {
         ...t,
@@ -1107,6 +1164,28 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, ticket });
   });
 
+  router.post('/api/tickets/:id/messages/:msgId/edit', requireAdmin, async (req, res) => {
+    const ticket = supportTickets.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
+    const msg = (ticket.messages || []).find((m) => m.id === req.params.msgId);
+    if (!msg) return res.status(404).json({ ok: false, error: 'Message not found.' });
+    if (msg.sender !== 'admin') {
+      return res.status(403).json({ ok: false, error: 'Only admin support messages can be edited.' });
+    }
+    const text = String(req.body?.message ?? req.body?.text ?? '').trim().slice(0, 2000);
+    if (text.length < 1) {
+      return res.status(400).json({ ok: false, error: 'Edited message cannot be empty.' });
+    }
+    const now = nowStr();
+    msg.text = text;
+    msg.editedAt = now;
+    ticket.unreadByAdmin = false;
+    ticket.updatedAt = now;
+    persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
+    return res.json({ ok: true, ticket });
+  });
+
   router.post('/api/tickets/:id/status', requireAdmin, async (req, res) => {
     const ticket = supportTickets.find((t) => t.id === req.params.id);
     if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
@@ -1123,23 +1202,9 @@ export function createAdminRouter(): express.Router {
   });
 
   // Live Chat Management
-  const liveChatStatusRank: Record<string, number> = {
-    pending_admin: 0,
-    active: 1,
-    pending_user: 2,
-    closed: 3,
-    rejected: 4,
-    expired: 5,
-  };
-
   router.get('/api/live-chat', requireAdmin, (_req, res) => {
     if (expireStaleLiveChatSessions()) persistStoreToDisk();
-    const ordered = [...liveChatSessions].sort((a, b) => {
-      const ra = liveChatStatusRank[a.status] ?? 9;
-      const rb = liveChatStatusRank[b.status] ?? 9;
-      if (ra !== rb) return ra - rb;
-      return String(b.updatedAt).localeCompare(String(a.updatedAt));
-    });
+    const ordered = sortLiveChatSessionsQueue(liveChatSessions, true);
     const counts = {
       pendingAdmin: liveChatSessions.filter((s) => s.status === 'pending_admin').length,
       pendingUser: liveChatSessions.filter((s) => s.status === 'pending_user').length,
@@ -1341,6 +1406,28 @@ export function createAdminRouter(): express.Router {
       return res.status(result.status).json({ ok: false, error: result.error });
     }
     return res.json({ ok: true, session: serializeLiveChatSession(result.session) });
+  });
+
+  router.post('/api/live-chat/:id/messages/:msgId/edit', requireAdmin, async (req, res) => {
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    const msg = (session.messages || []).find((m) => m.id === req.params.msgId);
+    if (!msg) return res.status(404).json({ ok: false, error: 'Message not found.' });
+    if (msg.sender !== 'admin') {
+      return res.status(403).json({ ok: false, error: 'Only admin executive messages can be edited.' });
+    }
+    const text = String(req.body?.message ?? req.body?.text ?? '').trim().slice(0, 2000);
+    if (text.length < 1 && !msg.imageId) {
+      return res.status(400).json({ ok: false, error: 'Edited message cannot be empty.' });
+    }
+    const now = nowStr();
+    msg.text = text;
+    msg.editedAt = now;
+    session.updatedAt = now;
+    session.unreadByUser = true;
+    await persistLiveChatSessionNow(session);
+    await flushSqlSync().catch(() => {});
+    return res.json({ ok: true, session: serializeLiveChatSession(session) });
   });
 
   router.post('/api/live-chat/:id/end', requireAdmin, async (req, res) => {

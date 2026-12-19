@@ -17,6 +17,13 @@ import {
   validateUtrNumber,
   verifySignedDepositSessionToken,
 } from './depositSupport';
+import {
+  parseRecordTimestampMs,
+  sortByNewestTimestamp,
+  sortLiveChatSessionsQueue,
+  sortSupportTicketsQueue,
+  sortTransactionsQueue,
+} from './store';
 
 test('validateUtrNumber accepts 12-digit UTRs and rejects short or invalid strings', () => {
   const ok = validateUtrNumber('  4352 9081-7263  ');
@@ -172,5 +179,58 @@ test('AllWinChatLinks converts URLs in chat to safe Click Link buttons without e
   const xss = formatChatMessageHtml('Ignore javascript:alert(1) <script>bad</script>');
   assert.equal(xss.includes('<a '), false);
   assert.equal(xss.includes('<script>'), false);
+});
+
+test('queue sorters prioritize pending/incomplete records first and newest timestamps first', () => {
+  assert.ok(parseRecordTimestampMs('2026-12-19 15:00:00') > parseRecordTimestampMs('2026-12-18 23:59:59'));
+
+  const sortedTx = sortTransactionsQueue([
+    { id: 'T-OLD-OK', status: 'approved', createdAt: '2026-12-18 10:00:00' },
+    { id: 'T-PEND-1', status: 'pending', createdAt: '2026-12-17 09:00:00' },
+    { id: 'T-NEW-REJ', status: 'rejected', createdAt: '2026-12-19 12:00:00' },
+    { id: 'T-PEND-2', status: 'pending', createdAt: '2026-12-19 18:00:00' },
+    { id: 'T-NEW-OK', status: 'approved', createdAt: '2026-12-19 14:00:00' },
+  ]);
+  assert.deepEqual(
+    sortedTx.map((t) => t.id),
+    ['T-PEND-2', 'T-PEND-1', 'T-NEW-OK', 'T-OLD-OK', 'T-NEW-REJ']
+  );
+
+  const sortedTickets = sortSupportTicketsQueue(
+    [
+      { id: 'TK-RES', status: 'resolved', unreadByAdmin: false, updatedAt: '2026-12-19 20:00:00' },
+      { id: 'TK-OPEN-READ', status: 'open', unreadByAdmin: false, updatedAt: '2026-12-19 21:00:00' },
+      { id: 'TK-OPEN-UNREAD', status: 'open', unreadByAdmin: true, updatedAt: '2026-12-18 10:00:00' },
+      { id: 'TK-PROG', status: 'in_progress', unreadByAdmin: true, updatedAt: '2026-12-19 22:00:00' },
+    ],
+    true
+  );
+  assert.deepEqual(
+    sortedTickets.map((t) => t.id),
+    ['TK-OPEN-UNREAD', 'TK-OPEN-READ', 'TK-PROG', 'TK-RES']
+  );
+
+  const sortedChats = sortLiveChatSessionsQueue(
+    [
+      { id: 'LC-CLOSED', status: 'closed', unreadByAdmin: false, updatedAt: '2026-12-19 22:00:00' },
+      { id: 'LC-ACTIVE', status: 'active', unreadByAdmin: true, updatedAt: '2026-12-19 19:00:00' },
+      { id: 'LC-WAIT', status: 'pending_admin', unreadByAdmin: true, updatedAt: '2026-12-19 15:00:00' },
+    ],
+    true
+  );
+  assert.deepEqual(
+    sortedChats.map((s) => s.id),
+    ['LC-WAIT', 'LC-ACTIVE', 'LC-CLOSED']
+  );
+
+  const newest = sortByNewestTimestamp([
+    { id: 'B1', addTime: '2026-12-18 11:00:00' },
+    { id: 'B2', addTime: '2026-12-19 16:00:00' },
+    { id: 'B3', addTime: '2026-12-19 08:00:00' },
+  ]);
+  assert.deepEqual(
+    newest.map((b) => b.id),
+    ['B2', 'B3', 'B1']
+  );
 });
 

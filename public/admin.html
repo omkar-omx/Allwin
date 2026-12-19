@@ -426,27 +426,108 @@
       background: #ffffff;
       border-radius: 16px;
       width: 100%;
-      max-width: 940px;
-      max-height: 90vh;
+      max-width: 1120px;
+      max-height: 92vh;
       overflow-y: auto;
       padding: 22px;
       box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
     }
     .mp-grid {
       display: grid;
-      grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+      grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
       gap: 18px;
       align-items: start;
     }
     .mp-stat-row {
       display: flex;
       justify-content: space-between;
+      gap: 10px;
       padding: 7px 0;
       border-bottom: 1px solid var(--border);
-      font-size: 13px;
+      font-size: 12.5px;
     }
     .mp-stat-row:last-child { border-bottom: none; }
-    @media (max-width: 820px) {
+    .mp-action-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mp-action-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .msg-edit-btn {
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.14);
+      color: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-left: 8px;
+      opacity: 0.88;
+      transition: opacity 0.12s ease, background 0.12s ease;
+    }
+    .msg-edit-btn:hover { opacity: 1; background: rgba(15, 23, 42, 0.28); }
+    .msg-edited-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.78;
+      margin-left: 6px;
+      font-style: italic;
+    }
+    .msg-edit-box {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 240px;
+    }
+    .msg-edit-box textarea {
+      width: 100%;
+      min-height: 60px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+    }
+    .support-hub-nav {
+      display: inline-flex;
+      gap: 8px;
+      padding: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .support-hub-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .support-hub-tab.active {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+    }
+    @media (max-width: 880px) {
       .mp-grid { grid-template-columns: 1fr; }
     }
 
@@ -1721,15 +1802,9 @@
               </a>
             </li>
             <li class="nav-item">
-              <a href="#" class="nav-link nav-btn" data-nav="tickets" data-section="tickets" onclick="return false;">
+              <a href="#" class="nav-link nav-btn" data-nav="support" data-section="support" onclick="return false;">
                 <i class="nav-icon fas fa-headset"></i>
-                <p>Support Tickets <span id="ticketsBadge" class="right badge badge-danger hidden">0</span></p>
-              </a>
-            </li>
-            <li class="nav-item">
-              <a href="#" class="nav-link nav-btn" data-nav="livechat" data-section="livechat" onclick="return false;">
-                <i class="nav-icon fas fa-comments"></i>
-                <p>Live Chat <span id="liveChatBadge" class="right badge badge-success hidden">0</span></p>
+                <p>Customer Support <span id="supportTotalBadge" class="right badge badge-danger hidden">0</span></p>
               </a>
             </li>
             <li class="nav-item">
@@ -2465,106 +2540,125 @@
           </div>
         </section>
 
-        <!-- Section: Support Tickets -->
-        <section id="sec-tickets" class="hidden">
-          <div class="ticket-toolbar">
-            <div class="tabs" style="margin:0;" role="tablist" aria-label="Ticket status filter">
-              <button type="button" class="tab-btn active" data-tfilter="all">All (<span id="tcAll">0</span>)</button>
-              <button type="button" class="tab-btn" data-tfilter="open">Open (<span id="tcOpen">0</span>)</button>
-              <button type="button" class="tab-btn" data-tfilter="in_progress">In Progress (<span id="tcProg">0</span>)</button>
-              <button type="button" class="tab-btn" data-tfilter="resolved">Resolved (<span id="tcRes">0</span>)</button>
-              <button type="button" class="tab-btn" data-tfilter="closed">Closed (<span id="tcClosed">0</span>)</button>
+        <!-- Section: Unified Customer Support (Tickets + Live Chat) -->
+        <section id="sec-support" class="hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+            <div class="support-hub-nav" role="tablist" aria-label="Customer Support views">
+              <button type="button" class="support-hub-tab active" data-suphub="tickets">
+                <i class="fas fa-ticket-alt"></i>
+                <span>Support Tickets</span>
+                <span id="ticketsBadge" class="badge badge-danger hidden">0</span>
+              </button>
+              <button type="button" class="support-hub-tab" data-suphub="livechat">
+                <i class="fas fa-comments"></i>
+                <span>Live Chat</span>
+                <span id="liveChatBadge" class="badge badge-success hidden">0</span>
+              </button>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input id="ticketSearchInput" type="search" placeholder="Search ticket ID, mobile, UTR..." style="padding:8px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:13px;min-width:230px;" />
-              <button type="button" id="ticketSearchBtn" class="btn btn-outline btn-sm">Search</button>
+            <div style="font-size:12px;color:var(--muted);">
+              Sorted automatically by pending / open priority, unread replies &amp; newest timestamp
+            </div>
+          </div>
+
+          <div id="supportTicketsPane">
+            <div class="ticket-toolbar">
+              <div class="tabs" style="margin:0;" role="tablist" aria-label="Ticket status filter">
+                <button type="button" class="tab-btn active" data-tfilter="all">All (<span id="tcAll">0</span>)</button>
+                <button type="button" class="tab-btn" data-tfilter="open">Open (<span id="tcOpen">0</span>)</button>
+                <button type="button" class="tab-btn" data-tfilter="in_progress">In Progress (<span id="tcProg">0</span>)</button>
+                <button type="button" class="tab-btn" data-tfilter="resolved">Resolved (<span id="tcRes">0</span>)</button>
+                <button type="button" class="tab-btn" data-tfilter="closed">Closed (<span id="tcClosed">0</span>)</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input id="ticketSearchInput" type="search" placeholder="Search ticket ID, mobile, UTR..." style="padding:8px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:13px;min-width:230px;" />
+                <button type="button" id="ticketSearchBtn" class="btn btn-outline btn-sm">Search</button>
+              </div>
+            </div>
+
+            <div class="ticket-split">
+              <div class="card" style="margin:0;">
+                <div class="card-header">
+                  <h2 class="card-title">Incoming Tickets</h2>
+                  <span id="ticketsUnreadLabel" style="font-size:12px;font-weight:700;color:var(--danger);"></span>
+                </div>
+                <div class="card-body" style="padding:12px;">
+                  <div id="ticketListCol" class="ticket-list"></div>
+                </div>
+              </div>
+
+              <div class="card" style="margin:0;">
+                <div class="card-header">
+                  <h2 class="card-title" id="ticketDetailHeading">Select a Ticket</h2>
+                  <span id="ticketDetailStatus" class="status-tag hidden"></span>
+                </div>
+                <div class="card-body" id="ticketDetailCol">
+                  <p style="font-size:13px;color:var(--muted);">Choose a support ticket from the left list to read user messages, view UTR/order references, and send a reply.</p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="ticket-split">
-            <div class="card" style="margin:0;">
+          <div id="supportLiveChatPane" class="hidden">
+            <div class="card">
               <div class="card-header">
-                <h2 class="card-title">Incoming Tickets</h2>
-                <span id="ticketsUnreadLabel" style="font-size:12px;font-weight:700;color:var(--danger);"></span>
-              </div>
-              <div class="card-body" style="padding:12px;">
-                <div id="ticketListCol" class="ticket-list"></div>
-              </div>
-            </div>
-
-            <div class="card" style="margin:0;">
-              <div class="card-header">
-                <h2 class="card-title" id="ticketDetailHeading">Select a Ticket</h2>
-                <span id="ticketDetailStatus" class="status-tag hidden"></span>
-              </div>
-              <div class="card-body" id="ticketDetailCol">
-                <p style="font-size:13px;color:var(--muted);">Choose a support ticket from the left list to read user messages, view UTR/order references, and send a reply.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Section: Live Chat -->
-        <section id="sec-livechat" class="hidden">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2 class="card-title">Live Chat Access &amp; Direct Invite</h2>
-                <p style="font-size:12px;color:var(--muted);margin-top:2px;">Enable Live Chat globally or invite any user (customer must accept within 5 minutes). Users allowed to Live Chat can request an executive anytime.</p>
-              </div>
-              <div class="inline-actions">
-                <label class="lc-toggle-pill" for="lcGlobalEnableToggle">
-                  <input id="lcGlobalEnableToggle" type="checkbox" />
-                  <span>Allow Live Chat for All Users</span>
-                </label>
-                <span id="lcGlobalStatusTag" class="status-tag tag-closed">Per-User Approval Only</span>
-              </div>
-            </div>
-            <div class="card-body">
-              <form id="lcQuickInviteForm" class="form-grid" novalidate>
-                <div class="field" style="margin:0;">
-                  <label for="lcInviteTargetInput">User ID or Mobile (+91)</label>
-                  <input id="lcInviteTargetInput" type="text" placeholder="e.g. 10002 or 9876543210" required />
-                </div>
-                <div class="field" style="margin:0;grid-column:span 2;">
-                  <label for="lcInviteSubjectInput">Topic / Reason (shown in 5-min popup)</label>
-                  <input id="lcInviteSubjectInput" type="text" maxlength="140" value="Account &amp; Withdrawal Verification Support" />
-                </div>
                 <div>
-                  <button type="submit" id="lcQuickInviteBtn" class="btn btn-primary btn-full">Send 5-Min Live Chat Invite</button>
+                  <h2 class="card-title">Live Chat Access &amp; Direct Invite</h2>
+                  <p style="font-size:12px;color:var(--muted);margin-top:2px;">Enable Live Chat globally or invite any user (customer must accept within 5 minutes). Users allowed to Live Chat can request an executive anytime.</p>
                 </div>
-              </form>
-            </div>
-          </div>
-
-          <div class="ticket-toolbar" style="margin-bottom:14px;">
-            <div class="tabs" style="margin:0;" role="tablist" aria-label="Live chat session filter">
-              <button type="button" class="tab-btn active" data-lcfilter="all">All (<span id="lcCountAll">0</span>)</button>
-              <button type="button" class="tab-btn" data-lcfilter="pending_admin">Waiting Admin (<span id="lcCountPendingAdmin">0</span>)</button>
-              <button type="button" class="tab-btn" data-lcfilter="active">Live Active (<span id="lcCountActive">0</span>)</button>
-              <button type="button" class="tab-btn" data-lcfilter="pending_user">5-Min Invited (<span id="lcCountPendingUser">0</span>)</button>
-            </div>
-            <button type="button" id="lcRefreshListBtn" class="btn btn-outline btn-sm">Refresh Sessions</button>
-          </div>
-
-          <div class="ticket-split">
-            <div class="card" style="margin:0;">
-              <div class="card-header">
-                <h2 class="card-title">Live Chat Queue</h2>
-                <span id="lcUnreadSummary" style="font-size:12px;font-weight:700;color:var(--danger);"></span>
+                <div class="inline-actions">
+                  <label class="lc-toggle-pill" for="lcGlobalEnableToggle">
+                    <input id="lcGlobalEnableToggle" type="checkbox" />
+                    <span>Allow Live Chat for All Users</span>
+                  </label>
+                  <span id="lcGlobalStatusTag" class="status-tag tag-closed">Per-User Approval Only</span>
+                </div>
               </div>
-              <div class="card-body" style="padding:12px;">
-                <div id="lcSessionListCol" class="ticket-list"></div>
+              <div class="card-body">
+                <form id="lcQuickInviteForm" class="form-grid" novalidate>
+                  <div class="field" style="margin:0;">
+                    <label for="lcInviteTargetInput">User ID or Mobile (+91)</label>
+                    <input id="lcInviteTargetInput" type="text" placeholder="e.g. 10002 or 9876543210" required />
+                  </div>
+                  <div class="field" style="margin:0;grid-column:span 2;">
+                    <label for="lcInviteSubjectInput">Topic / Reason (shown in 5-min popup)</label>
+                    <input id="lcInviteSubjectInput" type="text" maxlength="140" value="Account &amp; Withdrawal Verification Support" />
+                  </div>
+                  <div>
+                    <button type="submit" id="lcQuickInviteBtn" class="btn btn-primary btn-full">Send 5-Min Live Chat Invite</button>
+                  </div>
+                </form>
               </div>
             </div>
 
-            <div class="card" style="margin:0;">
-              <div class="card-header">
-                <h2 class="card-title" id="lcRoomHeading">Select a Live Chat Session</h2>
-                <span id="lcRoomStatusTag" class="status-tag hidden"></span>
+            <div class="ticket-toolbar" style="margin-bottom:14px;">
+              <div class="tabs" style="margin:0;" role="tablist" aria-label="Live chat session filter">
+                <button type="button" class="tab-btn active" data-lcfilter="all">All (<span id="lcCountAll">0</span>)</button>
+                <button type="button" class="tab-btn" data-lcfilter="pending_admin">Waiting Admin (<span id="lcCountPendingAdmin">0</span>)</button>
+                <button type="button" class="tab-btn" data-lcfilter="active">Live Active (<span id="lcCountActive">0</span>)</button>
+                <button type="button" class="tab-btn" data-lcfilter="pending_user">5-Min Invited (<span id="lcCountPendingUser">0</span>)</button>
               </div>
-              <div class="card-body" id="lcRoomDetailCol">
-                <p style="font-size:13px;color:var(--muted);">Select a waiting request to accept &amp; start live chat, view an active chat room, or send a 5-minute invite above.</p>
+              <button type="button" id="lcRefreshListBtn" class="btn btn-outline btn-sm">Refresh Sessions</button>
+            </div>
+
+            <div class="ticket-split">
+              <div class="card" style="margin:0;">
+                <div class="card-header">
+                  <h2 class="card-title">Live Chat Queue</h2>
+                  <span id="lcUnreadSummary" style="font-size:12px;font-weight:700;color:var(--danger);"></span>
+                </div>
+                <div class="card-body" style="padding:12px;">
+                  <div id="lcSessionListCol" class="ticket-list"></div>
+                </div>
+              </div>
+
+              <div class="card" style="margin:0;">
+                <div class="card-header">
+                  <h2 class="card-title" id="lcRoomHeading">Select a Live Chat Session</h2>
+                  <span id="lcRoomStatusTag" class="status-tag hidden"></span>
+                </div>
+                <div class="card-body" id="lcRoomDetailCol">
+                  <p style="font-size:13px;color:var(--muted);">Select a waiting request to accept &amp; start live chat, view an active chat room, or send a 5-minute invite above.</p>
+                </div>
               </div>
             </div>
           </div>
@@ -2837,21 +2931,26 @@
       collabCache: [],
       profileCache: null,
       profileTab: 'deposits',
+      supportHubTab: 'tickets',
       ticketFilter: 'all',
       ticketsCache: [],
       selectedTicketId: null,
+      editingTicketMsgId: null,
       lastTicketsSignature: '',
       renderedTicketKey: '',
-      renderedTicketMsgCount: 0,
+      renderedTicketMsgSig: '',
       ticketPollTimer: null,
+      ticketAlertBadgeCount: 0,
+      lcAlertBadgeCount: 0,
       liveChatFilter: 'all',
       liveChatCache: [],
       liveChatGlobalEnabled: false,
       selectedLiveChatId: null,
+      editingLcMsgId: null,
       lcPendingImageDataUrl: '',
       lcPendingImageLabel: '',
       lcRenderedRoomKey: '',
-      lcRenderedMsgCount: 0,
+      lcRenderedMsgSig: '',
       liveChatPollTimer: null,
       liveChatClockTimer: null,
       pendingQrDataUrl: '',
@@ -2874,8 +2973,9 @@
       withdraw: 'Withdrawal List (Pending Payouts)',
       withdrawRecord: 'Approved Withdrawal Records',
       depositqr: 'Deposit QR & UPI Manager',
-      tickets: 'Customer Support Tickets',
-      livechat: 'Customer Live Chat',
+      support: 'Customer Support Center',
+      tickets: 'Customer Support Center',
+      livechat: 'Customer Support Center',
       viprewards: 'Level Setting & VIP Rewards',
       giftcodes: 'Gift Codes',
       settings: 'Platform & Payment Settings',
@@ -2957,9 +3057,40 @@
       startLiveChatLoops();
       clearInterval(state.ticketPollTimer);
       state.ticketPollTimer = setInterval(() => {
-        if (!state.admin || state.section !== 'tickets') return;
+        if (!state.admin || state.section !== 'support' || state.supportHubTab !== 'tickets') return;
         loadTickets({ silent: true }).catch(() => {});
       }, 4000);
+    }
+
+    function updateSupportHubBadges() {
+      const tCount = Number(state.ticketAlertBadgeCount || 0);
+      const lCount = Number(state.lcAlertBadgeCount || 0);
+      const tBadge = document.getElementById('ticketsBadge');
+      if (tBadge) {
+        tBadge.textContent = String(tCount);
+        tBadge.classList.toggle('hidden', tCount === 0);
+      }
+      const lBadge = document.getElementById('liveChatBadge');
+      if (lBadge) {
+        lBadge.textContent = String(lCount);
+        lBadge.classList.toggle('hidden', lCount === 0);
+      }
+      const total = tCount + lCount;
+      const totBadge = document.getElementById('supportTotalBadge');
+      if (totBadge) {
+        totBadge.textContent = String(total);
+        totBadge.classList.toggle('hidden', total === 0);
+      }
+    }
+
+    function syncSupportHubTabs() {
+      document.querySelectorAll('[data-suphub]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.suphub === state.supportHubTab);
+      });
+      const tPane = document.getElementById('supportTicketsPane');
+      const lPane = document.getElementById('supportLiveChatPane');
+      if (tPane) tPane.classList.toggle('hidden', state.supportHubTab !== 'tickets');
+      if (lPane) lPane.classList.toggle('hidden', state.supportHubTab !== 'livechat');
     }
 
     function syncFinanceTabsAndBanner() {
@@ -3035,6 +3166,11 @@
         section = 'finance';
         state.txFilter = 'all';
         state.txStatusFilter = 'all';
+      } else if (targetKey === 'tickets' || targetKey === 'support' || targetKey === 'livechat') {
+        section = 'support';
+        navKey = 'support';
+        if (targetKey === 'tickets') state.supportHubTab = 'tickets';
+        else if (targetKey === 'livechat') state.supportHubTab = 'livechat';
       }
 
       state.section = section;
@@ -3051,6 +3187,7 @@
 
       setSidebarNavActive(navKey);
       if (section === 'finance') syncFinanceTabsAndBanner();
+      if (section === 'support') syncSupportHubTabs();
       closeMobileMenu();
       refreshCurrentSection();
     }
@@ -3069,8 +3206,9 @@
         else if (state.section === 'collaborators') await loadCollaborators();
         else if (state.section === 'finance') await loadTransactions();
         else if (state.section === 'depositqr') await loadDepositQr();
-        else if (state.section === 'tickets') await loadTickets();
-        else if (state.section === 'livechat') await loadLiveChatSessions();
+        else if (state.section === 'support') {
+          await Promise.all([loadTickets(), loadLiveChatSessions()]);
+        }
         else if (state.section === 'viprewards') await loadVipRewards();
         else if (state.section === 'giftcodes') await loadGiftCodes();
         else if (state.section === 'settings') await loadSettings();
@@ -3099,19 +3237,9 @@
         wdrBadge.classList.toggle('hidden', !stats.pendingWithdrawalCount);
       }
 
-      const ticketAlertCount = Number(stats.unreadTicketsCount || stats.openTicketsCount || 0);
-      const tBadge = document.getElementById('ticketsBadge');
-      if (tBadge) {
-        tBadge.textContent = String(ticketAlertCount);
-        tBadge.classList.toggle('hidden', ticketAlertCount === 0);
-      }
-
-      const lcBadgeCount = Number(stats.liveChatUnreadCount || stats.liveChatPendingCount || 0);
-      const lcBadge = document.getElementById('liveChatBadge');
-      if (lcBadge) {
-        lcBadge.textContent = String(lcBadgeCount);
-        lcBadge.classList.toggle('hidden', lcBadgeCount === 0);
-      }
+      state.ticketAlertBadgeCount = Number(stats.unreadTicketsCount || stats.openTicketsCount || 0);
+      state.lcAlertBadgeCount = Number(stats.liveChatUnreadCount || stats.liveChatPendingCount || 0);
+      updateSupportHubBadges();
 
       const cards = [
         { label: 'Number Of Member', value: String(stats.totalUsers), sub: `${stats.todayUsers} joined today`, tone: 'bg-info', icon: 'fas fa-user-circle', jump: 'users' },
@@ -3792,14 +3920,15 @@
             </td>
             <td><span class="status-tag tag-${t.status}">${t.status.toUpperCase()}</span></td>
             <td>
-              ${
-                t.status === 'pending'
-                  ? `<div class="inline-actions">
-                      <button type="button" class="btn btn-success btn-sm" data-tx-id="${escapeHtml(t.id)}" data-tx-decision="approve">Approve</button>
-                      <button type="button" class="btn btn-danger btn-sm" data-tx-id="${escapeHtml(t.id)}" data-tx-decision="reject">Reject</button>
-                    </div>`
-                  : `<span style="font-size:12px;color:var(--muted);">Processed</span>`
-              }
+              <div class="inline-actions">
+                <button type="button" class="btn btn-outline btn-sm" data-profile-user="${t.userId}">Profile</button>
+                ${
+                  t.status === 'pending'
+                    ? `<button type="button" class="btn btn-success btn-sm" data-tx-id="${escapeHtml(t.id)}" data-tx-decision="approve">Approve</button>
+                       <button type="button" class="btn btn-danger btn-sm" data-tx-id="${escapeHtml(t.id)}" data-tx-decision="reject">Reject</button>`
+                    : `<span style="font-size:12px;color:var(--muted);">Processed</span>`
+                }
+              </div>
             </td>
           </tr>`
         )
@@ -3825,25 +3954,150 @@
       const depList = (data.recentTransactions || []).filter((t) => t.type === 'deposit');
       const wdrList = (data.recentTransactions || []).filter((t) => t.type === 'withdrawal');
       const betList = data.recentBets || [];
+      const avList = data.aviatorBets || [];
+      const tList = data.userTickets || [];
+      const lcList = data.userLiveChats || [];
+      const f1List = data.f1Members || [];
 
+      let tabHeaders = '<tr><th>Order ID</th><th>Amount</th><th>Reference / Channel</th><th>Status</th><th>Time &amp; Action</th></tr>';
       let tabHtml = '';
+
       if (state.profileTab === 'deposits') {
         tabHtml = depList.length
-          ? depList.map((t) => `<tr><td style="font-family:monospace;">${escapeHtml(t.id)}</td><td><strong>${formatRs(t.amount)}</strong></td><td style="font-family:monospace;font-size:12px;">${escapeHtml(t.reference)}</td><td><span class="status-tag tag-${t.status}">${escapeHtml(t.status.toUpperCase())}</span></td><td style="font-size:11.5px;color:var(--muted);">${escapeHtml(t.createdAt)}</td></tr>`).join('')
-          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No deposits yet.</td></tr>';
+          ? depList
+              .map(
+                (t) => `
+              <tr>
+                <td style="font-family:monospace;"><strong>${escapeHtml(t.id)}</strong></td>
+                <td><strong>${formatRs(t.amount)}</strong></td>
+                <td style="font-family:monospace;font-size:12px;">${escapeHtml(t.reference || t.channel || '—')}<br/><span style="color:var(--muted);">${escapeHtml(t.channel || '')}</span></td>
+                <td><span class="status-tag tag-${t.status}">${escapeHtml(t.status.toUpperCase())}</span></td>
+                <td style="font-size:11.5px;">
+                  <div style="color:var(--muted);margin-bottom:4px;">${escapeHtml(t.createdAt)}</div>
+                  ${
+                    t.status === 'pending'
+                      ? `<div class="inline-actions">
+                          <button type="button" class="btn btn-success btn-sm" data-mp-tx-id="${escapeHtml(t.id)}" data-mp-tx-decision="approve">Approve</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-mp-tx-id="${escapeHtml(t.id)}" data-mp-tx-decision="reject">Reject</button>
+                        </div>`
+                      : ''
+                  }
+                </td>
+              </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No deposits recorded yet.</td></tr>';
       } else if (state.profileTab === 'withdrawals') {
         tabHtml = wdrList.length
-          ? wdrList.map((t) => `<tr><td style="font-family:monospace;">${escapeHtml(t.id)}</td><td><strong>${formatRs(t.amount)}</strong></td><td style="font-size:12px;">${escapeHtml(t.reference)}</td><td><span class="status-tag tag-${t.status}">${escapeHtml(t.status.toUpperCase())}</span></td><td style="font-size:11.5px;color:var(--muted);">${escapeHtml(t.createdAt)}</td></tr>`).join('')
-          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No withdrawals yet.</td></tr>';
-      } else {
+          ? wdrList
+              .map(
+                (t) => `
+              <tr>
+                <td style="font-family:monospace;"><strong>${escapeHtml(t.id)}</strong></td>
+                <td><strong>${formatRs(t.amount)}</strong></td>
+                <td style="font-size:12px;">${escapeHtml(t.reference || '—')}<br/><span style="color:var(--muted);">${escapeHtml(t.channel || '')}</span></td>
+                <td><span class="status-tag tag-${t.status}">${escapeHtml(t.status.toUpperCase())}</span></td>
+                <td style="font-size:11.5px;">
+                  <div style="color:var(--muted);margin-bottom:4px;">${escapeHtml(t.createdAt)}</div>
+                  ${
+                    t.status === 'pending'
+                      ? `<div class="inline-actions">
+                          <button type="button" class="btn btn-success btn-sm" data-mp-tx-id="${escapeHtml(t.id)}" data-mp-tx-decision="approve">Approve</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-mp-tx-id="${escapeHtml(t.id)}" data-mp-tx-decision="reject">Reject</button>
+                        </div>`
+                      : ''
+                  }
+                </td>
+              </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No withdrawals recorded yet.</td></tr>';
+      } else if (state.profileTab === 'bets') {
+        tabHeaders = '<tr><th>Period</th><th>Choice</th><th>Stake</th><th>Outcome</th><th>Time</th></tr>';
         tabHtml = betList.length
-          ? betList.map((b) => `<tr><td style="font-family:monospace;">${escapeHtml(b.issueNumber)}</td><td>${escapeHtml(b.selectType)}</td><td>${formatRs(b.totalAmount)}</td><td>${b.state === 1 ? `<span class="status-tag tag-approved">+${formatRs(b.profitAmount)}</span>` : b.state === 0 ? '<span class="status-tag tag-rejected">LOST</span>' : '<span class="status-tag tag-pending">WAIT</span>'}</td><td style="font-size:11.5px;color:var(--muted);">${escapeHtml(b.addTime)}</td></tr>`).join('')
-          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No lottery bets yet.</td></tr>';
+          ? betList
+              .map(
+                (b) => `
+              <tr>
+                <td style="font-family:monospace;">${escapeHtml(b.issueNumber)}</td>
+                <td>${escapeHtml(b.selectType)}</td>
+                <td>${formatRs(b.totalAmount)}</td>
+                <td>${b.state === 1 ? `<span class="status-tag tag-approved">+${formatRs(b.profitAmount)}</span>` : b.state === 0 ? '<span class="status-tag tag-rejected">LOST</span>' : '<span class="status-tag tag-pending">WAIT</span>'}</td>
+                <td style="font-size:11.5px;color:var(--muted);">${escapeHtml(b.addTime)}</td>
+              </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No lottery bets recorded yet.</td></tr>';
+      } else if (state.profileTab === 'aviator') {
+        tabHeaders = '<tr><th>Round</th><th>Stake</th><th>Cashout</th><th>Payout / Status</th><th>Time</th></tr>';
+        tabHtml = avList.length
+          ? avList
+              .map((h) => {
+                const timeStr = h.createdAt ? new Date(h.createdAt).toLocaleString() : '—';
+                return `
+                  <tr>
+                    <td style="font-family:monospace;">#${h.roundId} (${escapeHtml(h.slot || '1')})</td>
+                    <td>${formatRs(h.amount)}</td>
+                    <td style="font-family:monospace;font-weight:700;">${h.cashoutMultiplier ? Number(h.cashoutMultiplier).toFixed(2) + 'x' : '—'}</td>
+                    <td>${h.payout > 0 ? `<span class="status-tag tag-approved">${formatRs(h.payout)}</span>` : `<span class="status-tag tag-rejected">${escapeHtml(String(h.status || 'LOST').toUpperCase())}</span>`}</td>
+                    <td style="font-size:11.5px;color:var(--muted);">${escapeHtml(timeStr)}</td>
+                  </tr>`;
+              })
+              .join('')
+          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No Aviator bets recorded yet.</td></tr>';
+      } else if (state.profileTab === 'support') {
+        tabHeaders = '<tr><th>Type &amp; ID</th><th>Subject / Reference</th><th>Status</th><th>Updated</th><th>Action</th></tr>';
+        const combinedRows = [
+          ...lcList.map((c) => ({
+            kind: 'livechat',
+            id: c.id,
+            title: c.subject,
+            sub: `${(c.messages || []).length} messages · ${c.executiveName || 'Support'}`,
+            statusLabel: lcStatusLabel(c.status),
+            tagClass: lcStatusTagClass(c.status),
+            updatedAt: c.updatedAt,
+          })),
+          ...tList.map((t) => ({
+            kind: 'ticket',
+            id: t.id,
+            title: t.subject,
+            sub: `${t.category}${t.referenceId ? ' · Ref: ' + t.referenceId : ''} · ${(t.messages || []).length} msgs`,
+            statusLabel: ticketStatusLabel(t.status),
+            tagClass: 'tag-' + t.status,
+            updatedAt: t.updatedAt,
+          })),
+        ];
+        tabHtml = combinedRows.length
+          ? combinedRows
+              .map(
+                (r) => `
+              <tr>
+                <td><span class="status-tag ${r.kind === 'livechat' ? 'tag-active' : 'tag-open'}">${r.kind === 'livechat' ? 'LIVE CHAT' : 'TICKET'}</span><br/><code style="font-size:11px;">${escapeHtml(r.id)}</code></td>
+                <td><strong>${escapeHtml(r.title)}</strong><br/><span style="font-size:11.5px;color:var(--muted);">${escapeHtml(r.sub)}</span></td>
+                <td><span class="status-tag ${escapeHtml(r.tagClass)}">${escapeHtml(r.statusLabel)}</span></td>
+                <td style="font-size:11.5px;color:var(--muted);">${escapeHtml(r.updatedAt)}</td>
+                <td><button type="button" class="btn btn-primary btn-sm" data-mp-open-support="${r.kind}" data-mp-support-id="${escapeHtml(r.id)}">Open</button></td>
+              </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No support tickets or live chats yet.</td></tr>';
+      } else {
+        tabHeaders = '<tr><th>UID &amp; Name</th><th>Mobile</th><th>VIP / Balance</th><th>Status</th><th>Inspect</th></tr>';
+        tabHtml = f1List.length
+          ? f1List
+              .map(
+                (f) => `
+              <tr>
+                <td><strong>#${f.id}</strong> · ${escapeHtml(f.nickName)}</td>
+                <td>+91 ${escapeHtml(f.mobile)}</td>
+                <td>VIP ${f.vipLevel} · <strong>${formatRs(f.balance)}</strong></td>
+                <td><span class="status-tag ${f.status === 1 ? 'tag-active' : 'tag-banned'}">${f.status === 1 ? 'Active' : 'Banned'}</span></td>
+                <td><button type="button" class="btn btn-outline btn-sm" data-profile-user="${f.id}">Profile</button></td>
+              </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No direct F1 referrals yet.</td></tr>';
       }
-
-      const tabHeaders = state.profileTab === 'bets'
-        ? '<tr><th>Period</th><th>Choice</th><th>Stake</th><th>Outcome</th><th>Time</th></tr>'
-        : '<tr><th>Order ID</th><th>Amount</th><th>Reference / Account</th><th>Status</th><th>Time</th></tr>';
 
       body.innerHTML = `
         <div class="mp-grid">
@@ -3851,16 +4105,52 @@
             <div class="card" style="margin-bottom:14px;">
               <div class="card-header"><h4 class="card-title">Member Overview</h4><span class="status-tag ${u.status === 1 ? 'tag-active' : 'tag-banned'}">${u.status === 1 ? 'Active' : 'Banned'}</span></div>
               <div class="card-body" style="padding:12px 16px;">
-                <div class="mp-stat-row"><span style="color:var(--muted);">Wallet Balance</span><strong>${formatRs(u.balance)}</strong></div>
-                <div class="mp-stat-row"><span style="color:var(--muted);">Total Deposit</span><strong style="color:var(--success);">${formatRs(s.totalDeposited)} (${s.approvedDepositsCount || 0})</strong></div>
-                <div class="mp-stat-row"><span style="color:var(--muted);">Total Withdrawal</span><strong style="color:var(--primary);">${formatRs(s.totalWithdrawn)} (${s.approvedWithdrawalsCount || 0})</strong></div>
-                <div class="mp-stat-row"><span style="color:var(--muted);">Lottery Volume</span><strong>${formatRs(s.totalBetVolume)} (${s.totalBetsCount || 0})</strong></div>
+                <div class="mp-stat-row"><span style="color:var(--muted);">Wallet / Usable</span><strong>${formatRs(u.balance)} / ${formatRs(u.usableBalance)}</strong></div>
+                <div class="mp-stat-row"><span style="color:var(--muted);">Total Deposit</span><strong style="color:var(--success);">${formatRs(s.totalDeposited)} (${s.approvedDepositsCount || 0} ok · ${s.pendingDepositsCount || 0} pend)</strong></div>
+                <div class="mp-stat-row"><span style="color:var(--muted);">Total Withdrawal</span><strong style="color:var(--primary);">${formatRs(s.totalWithdrawn)} (${s.approvedWithdrawalsCount || 0} ok · ${s.pendingWithdrawalsCount || 0} pend)</strong></div>
+                <div class="mp-stat-row"><span style="color:var(--muted);">Lottery Volume / Won</span><strong>${formatRs(s.totalBetVolume)} / ${formatRs(s.totalBetWon)}</strong></div>
+                <div class="mp-stat-row"><span style="color:var(--muted);">Aviator Stake / Payout</span><strong>${formatRs(s.aviatorTotalStaked)} / ${formatRs(s.aviatorTotalPayout)}</strong></div>
                 <div class="mp-stat-row"><span style="color:var(--muted);">Team (F1 / F2)</span><strong>${s.f1Count || 0} / ${s.f2Count || 0}</strong></div>
                 <div class="mp-stat-row"><span style="color:var(--muted);">VIP Level / EXP</span><strong>VIP ${u.vipLevel} (${Number(u.vipExp || 0).toLocaleString('en-IN')})</strong></div>
                 <div class="mp-stat-row"><span style="color:var(--muted);">Own / Invite Code</span><strong style="font-family:monospace;">${escapeHtml(u.owncode)} / ${escapeHtml(u.invitecode || '—')}</strong></div>
                 <div class="mp-stat-row"><span style="color:var(--muted);">Withdraw Lock</span><strong>${u.withdrawLocked ? '<span class="status-tag tag-pending">LOCKED</span>' : 'Unlocked'}</strong></div>
               </div>
             </div>
+
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-header"><h4 class="card-title">Member Actions (#${u.id})</h4></div>
+              <div class="card-body mp-action-group" style="padding:12px 16px;">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">Wallet Balance (+/-)</div>
+                  <div class="mp-action-row">
+                    <input type="number" id="mpBalInput" class="mini-input" value="500" min="1" step="1" style="width:96px;" />
+                    <button type="button" class="btn btn-success btn-sm" data-mp-bal-uid="${u.id}" data-mp-bal-dir="1">+ Add</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-mp-bal-uid="${u.id}" data-mp-bal-dir="-1">- Deduct</button>
+                  </div>
+                </div>
+
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">Withdrawal Lock Verification</div>
+                  ${
+                    u.withdrawLocked
+                      ? `<div style="background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:8px;padding:7px 9px;font-size:11.5px;margin-bottom:6px;">${escapeHtml(u.withdrawLockReason || 'Locked by admin')}</div>
+                         <button type="button" class="btn btn-primary btn-sm" data-mp-wlock-uid="${u.id}" data-mp-wlock-action="unlock">Unlock Withdrawal</button>`
+                      : `<input type="text" id="mpWdrReasonInput" class="form-control" style="height:34px;font-size:12px;margin-bottom:6px;" value="Your withdrawal is temporarily under review. Please contact Customer Support." placeholder="Lock reason shown to user..." />
+                         <button type="button" class="btn btn-danger btn-sm" data-mp-wlock-uid="${u.id}" data-mp-wlock-action="lock">Lock Withdrawal</button>`
+                  }
+                </div>
+
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">Customer Support &amp; Account Status</div>
+                  <div class="mp-action-row">
+                    <button type="button" class="btn ${u.liveChatAllowed ? 'btn-primary' : 'btn-outline'} btn-sm" data-mp-lc-allow-uid="${u.id}" data-mp-lc-allowed="${u.liveChatAllowed ? '1' : '0'}">${u.liveChatAllowed ? 'Live Chat ON' : 'Allow Live Chat'}</button>
+                    <button type="button" class="btn btn-success btn-sm" data-mp-lc-invite-uid="${u.id}">Invite Live Chat</button>
+                    <button type="button" class="btn ${u.status === 1 ? 'btn-danger' : 'btn-primary'} btn-sm" data-mp-ban-uid="${u.id}" data-mp-next-status="${u.status === 1 ? 0 : 1}">${u.status === 1 ? 'Ban Account' : 'Unban Account'}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div class="card" style="margin:0;">
               <div class="card-header"><h4 class="card-title">Bank / USDT Details</h4></div>
               <div class="card-body" style="padding:12px 16px;font-size:12.5px;">
@@ -3868,14 +4158,18 @@
               </div>
             </div>
           </div>
+
           <div>
             <div class="tabs" style="margin-bottom:12px;">
-              <button type="button" class="tab-btn ${state.profileTab === 'deposits' ? 'active' : ''}" data-mp-tab="deposits">Deposits (${depList.length})</button>
-              <button type="button" class="tab-btn ${state.profileTab === 'withdrawals' ? 'active' : ''}" data-mp-tab="withdrawals">Withdrawals (${wdrList.length})</button>
-              <button type="button" class="tab-btn ${state.profileTab === 'bets' ? 'active' : ''}" data-mp-tab="bets">Lottery Bets (${betList.length})</button>
+              <button type="button" class="tab-btn ${state.profileTab === 'deposits' ? 'active' : ''}" data-mp-tab="deposits">Deposits (${depList.length}${s.pendingDepositsCount ? ` · ${s.pendingDepositsCount} pend` : ''})</button>
+              <button type="button" class="tab-btn ${state.profileTab === 'withdrawals' ? 'active' : ''}" data-mp-tab="withdrawals">Withdrawals (${wdrList.length}${s.pendingWithdrawalsCount ? ` · ${s.pendingWithdrawalsCount} pend` : ''})</button>
+              <button type="button" class="tab-btn ${state.profileTab === 'bets' ? 'active' : ''}" data-mp-tab="bets">Lottery (${betList.length})</button>
+              <button type="button" class="tab-btn ${state.profileTab === 'aviator' ? 'active' : ''}" data-mp-tab="aviator">Aviator (${avList.length})</button>
+              <button type="button" class="tab-btn ${state.profileTab === 'support' ? 'active' : ''}" data-mp-tab="support">Support (${tList.length + lcList.length})</button>
+              <button type="button" class="tab-btn ${state.profileTab === 'team' ? 'active' : ''}" data-mp-tab="team">Team F1 (${f1List.length})</button>
             </div>
             <div class="card" style="margin:0;">
-              <div class="table-wrap">
+              <div class="table-wrap" style="max-height:580px;overflow-y:auto;">
                 <table>
                   <thead>${tabHeaders}</thead>
                   <tbody>${tabHtml}</tbody>
@@ -3887,16 +4181,18 @@
       `;
     }
 
-    async function openMemberProfile(uid) {
+    async function openMemberProfile(uid, keepTab = false) {
       const modal = document.getElementById('memberProfileModal');
       modal.classList.remove('hidden');
       document.getElementById('mpTitle').textContent = `Member #${uid}`;
-      document.getElementById('mpSubtitle').textContent = 'Loading member profile...';
-      document.getElementById('mpBody').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">Fetching details...</div>';
+      document.getElementById('mpSubtitle').textContent = 'Loading complete profile & histories...';
+      if (!keepTab) {
+        document.getElementById('mpBody').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">Fetching profile, bets, transactions &amp; support history...</div>';
+      }
       try {
         const data = await api(`/users/${uid}/profile`);
         state.profileCache = data;
-        state.profileTab = 'deposits';
+        if (!keepTab) state.profileTab = 'deposits';
         renderMemberProfileModal();
       } catch (err) {
         document.getElementById('mpBody').innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
@@ -3963,13 +4259,28 @@
 
     function renderTicketMessagesHtml(messages) {
       return (messages || [])
-        .map(
-          (m) => `
-          <div class="ticket-msg ${m.sender === 'admin' ? 'admin' : 'user'}">
-            <div class="ticket-msg-head">${escapeHtml(m.senderName || (m.sender === 'admin' ? 'All Win Support' : 'User'))} · ${escapeHtml(m.createdAt || '')}</div>
-            <div>${formatAdminChatText(m.text, m.sender === 'admin' ? 'on-dark' : '')}</div>
-          </div>`
-        )
+        .map((m) => {
+          const isEditing = m.sender === 'admin' && state.editingTicketMsgId === m.id;
+          const editedBadge = m.editedAt ? '<span class="msg-edited-pill">(Edited)</span>' : '';
+          const editAction =
+            m.sender === 'admin' && !isEditing
+              ? `<button type="button" class="msg-edit-btn" data-edit-ticket-msg="${escapeHtml(m.id)}">Edit</button>`
+              : '';
+          const bodyHtml = isEditing
+            ? `<div class="msg-edit-box">
+                <textarea id="editTicketMsgArea-${escapeHtml(m.id)}" maxlength="2000">${escapeHtml(m.text || '')}</textarea>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-primary btn-sm" data-save-ticket-edit="${escapeHtml(m.id)}">Save</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-cancel-ticket-edit="1">Cancel</button>
+                </div>
+              </div>`
+            : `<div>${formatAdminChatText(m.text, m.sender === 'admin' ? 'on-dark' : '')}</div>`;
+          return `
+            <div class="ticket-msg ${m.sender === 'admin' ? 'admin' : 'user'}">
+              <div class="ticket-msg-head">${escapeHtml(m.senderName || (m.sender === 'admin' ? 'All Win Support' : 'User'))} · ${escapeHtml(m.createdAt || '')}${editedBadge}${editAction}</div>
+              ${bodyHtml}
+            </div>`;
+        })
         .join('');
     }
 
@@ -3981,7 +4292,7 @@
       state.ticketsCache = data.tickets || [];
 
       const sig = state.ticketsCache
-        .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${t.unreadByAdmin ? 1 : 0}:${(t.messages || []).length}:${t.userLiveChatAllowed ? 1 : 0}:${t.userWithdrawLocked ? 1 : 0}`)
+        .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${t.unreadByAdmin ? 1 : 0}:${(t.messages || []).map((m) => m.id + ':' + (m.editedAt || '')).join(',')}:${t.userLiveChatAllowed ? 1 : 0}:${t.userWithdrawLocked ? 1 : 0}`)
         .join('|');
       if (opts.silent && sig === state.lastTicketsSignature) {
         return;
@@ -3997,12 +4308,8 @@
 
       const unreadLbl = document.getElementById('ticketsUnreadLabel');
       unreadLbl.textContent = counts.unread > 0 ? `${counts.unread} unread` : 'All read';
-      const tBadge = document.getElementById('ticketsBadge');
-      if (tBadge) {
-        const badgeCount = counts.unread || counts.open;
-        tBadge.textContent = String(badgeCount);
-        tBadge.classList.toggle('hidden', badgeCount === 0);
-      }
+      state.ticketAlertBadgeCount = counts.unread || counts.open;
+      updateSupportHubBadges();
 
       const listEl = document.getElementById('ticketListCol');
       if (!state.ticketsCache.length) {
@@ -4049,7 +4356,7 @@
 
       if (!ticket) {
         state.renderedTicketKey = '';
-        state.renderedTicketMsgCount = 0;
+        state.renderedTicketMsgSig = '';
         heading.textContent = 'Select a Ticket';
         statusBadge.classList.add('hidden');
         container.innerHTML =
@@ -4062,14 +4369,14 @@
       statusBadge.className = 'status-tag tag-' + ticket.status;
 
       const tKey = `${ticket.id}:${ticket.status}:${ticket.userWithdrawLocked ? 1 : 0}:${ticket.userLiveChatAllowed ? 1 : 0}`;
-      const mCount = (ticket.messages || []).length;
+      const mSig = (ticket.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|') + ':' + (state.editingTicketMsgId || '');
       const existingThread = container.querySelector('.ticket-thread');
       if (opts.silent && existingThread && state.renderedTicketKey === tKey) {
-        if (mCount !== state.renderedTicketMsgCount) {
+        if (!state.editingTicketMsgId && mSig !== state.renderedTicketMsgSig) {
           const nearBottom = existingThread.scrollHeight - existingThread.scrollTop - existingThread.clientHeight < 60;
           existingThread.innerHTML = renderTicketMessagesHtml(ticket.messages);
           if (nearBottom) existingThread.scrollTop = existingThread.scrollHeight;
-          state.renderedTicketMsgCount = mCount;
+          state.renderedTicketMsgSig = mSig;
         }
         return;
       }
@@ -4078,7 +4385,7 @@
       const hadReplyFocus = opts.silent && document.activeElement && document.activeElement.id === 'adminTicketReplyInput';
 
       state.renderedTicketKey = tKey;
-      state.renderedTicketMsgCount = mCount;
+      state.renderedTicketMsgSig = mSig;
 
       const msgsHtml = renderTicketMessagesHtml(ticket.messages);
 
@@ -4092,6 +4399,7 @@
         </div>
 
         <div class="inline-actions" style="margin-bottom:10px;">
+          ${ticket.userId ? `<button type="button" class="btn btn-primary btn-sm" data-profile-user="${ticket.userId}">Manage Profile</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-ticket-status="in_progress">Mark In Progress</button>
           <button type="button" class="btn btn-success btn-sm" data-ticket-status="resolved">Mark Resolved</button>
           <button type="button" class="btn btn-danger btn-sm" data-ticket-status="closed">Close Ticket</button>
@@ -4690,11 +4998,137 @@
         document.getElementById('memberProfileModal').classList.add('hidden');
       }
     });
-    document.getElementById('mpBody').addEventListener('click', (e) => {
+    document.getElementById('mpBody').addEventListener('click', async (e) => {
       const tabBtn = e.target.closest('[data-mp-tab]');
       if (tabBtn) {
         state.profileTab = tabBtn.dataset.mpTab;
         renderMemberProfileModal();
+        return;
+      }
+      const childBtn = e.target.closest('[data-profile-user]');
+      if (childBtn) {
+        openMemberProfile(Number(childBtn.dataset.profileUser));
+        return;
+      }
+      const balBtn = e.target.closest('[data-mp-bal-uid]');
+      if (balBtn) {
+        const uid = Number(balBtn.dataset.mpBalUid);
+        const dir = Number(balBtn.dataset.mpBalDir);
+        const amt = Number(document.getElementById('mpBalInput')?.value || 0);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          showToast('Enter a valid positive amount.', true);
+          return;
+        }
+        try {
+          await api(`/users/${uid}/balance`, {
+            method: 'POST',
+            body: JSON.stringify({ delta: dir * amt }),
+          });
+          showToast(`Balance updated for #${uid}`);
+          await openMemberProfile(uid, true);
+          loadUsers().catch(() => {});
+          loadDashboard().catch(() => {});
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const wlockBtn = e.target.closest('[data-mp-wlock-uid]');
+      if (wlockBtn) {
+        const uid = Number(wlockBtn.dataset.mpWlockUid);
+        const act = wlockBtn.dataset.mpWlockAction;
+        const reason = act === 'lock' ? (document.getElementById('mpWdrReasonInput')?.value || '').trim() : '';
+        if (act === 'lock' && !reason) {
+          showToast('Please enter a withdrawal lock reason.', true);
+          return;
+        }
+        try {
+          await api(`/users/${uid}/withdraw-lock`, {
+            method: 'POST',
+            body: JSON.stringify({ locked: act === 'lock', reason }),
+          });
+          showToast(act === 'lock' ? `Withdrawal locked for #${uid}` : `Withdrawal unlocked for #${uid}`);
+          await openMemberProfile(uid, true);
+          loadUsers().catch(() => {});
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const lcAllowBtn = e.target.closest('[data-mp-lc-allow-uid]');
+      if (lcAllowBtn) {
+        const uid = Number(lcAllowBtn.dataset.mpLcAllowUid);
+        const nextAllowed = lcAllowBtn.dataset.mpLcAllowed !== '1';
+        try {
+          await api(`/users/${uid}/live-chat-allow`, {
+            method: 'POST',
+            body: JSON.stringify({ allowed: nextAllowed }),
+          });
+          showToast(nextAllowed ? `Live Chat enabled for #${uid}` : `Live Chat disabled for #${uid}`);
+          await openMemberProfile(uid, true);
+          loadUsers().catch(() => {});
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const lcInviteBtn = e.target.closest('[data-mp-lc-invite-uid]');
+      if (lcInviteBtn) {
+        const uid = Number(lcInviteBtn.dataset.mpLcInviteUid);
+        document.getElementById('memberProfileModal').classList.add('hidden');
+        await inviteUserToLiveChat({ userId: uid, subject: 'Account & Withdrawal Verification Support' });
+        return;
+      }
+      const banBtn = e.target.closest('[data-mp-ban-uid]');
+      if (banBtn) {
+        const uid = Number(banBtn.dataset.mpBanUid);
+        const nextStatus = Number(banBtn.dataset.mpNextStatus);
+        try {
+          await api(`/users/${uid}/status`, {
+            method: 'POST',
+            body: JSON.stringify({ status: nextStatus }),
+          });
+          showToast(nextStatus === 0 ? `User #${uid} banned` : `User #${uid} unbanned`);
+          await openMemberProfile(uid, true);
+          loadUsers().catch(() => {});
+          loadDashboard().catch(() => {});
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const txBtn = e.target.closest('[data-mp-tx-id]');
+      if (txBtn) {
+        const txId = txBtn.dataset.mpTxId;
+        const decision = txBtn.dataset.mpTxDecision;
+        const uid = state.profileCache && state.profileCache.user ? state.profileCache.user.id : null;
+        try {
+          const res = await api(`/transactions/${encodeURIComponent(txId)}/action`, {
+            method: 'POST',
+            body: JSON.stringify({ decision }),
+          });
+          const suffix = res.bonusUnlocked ? ' (Welcome Bonus unlocked!)' : '';
+          showToast(`Order ${txId} ${decision === 'approve' ? 'approved' : 'rejected'}${suffix}`);
+          if (uid) await openMemberProfile(uid, true);
+          loadTransactions().catch(() => {});
+          loadDashboard().catch(() => {});
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const supBtn = e.target.closest('[data-mp-open-support]');
+      if (supBtn) {
+        const kind = supBtn.dataset.mpOpenSupport;
+        const sid = supBtn.dataset.mpSupportId;
+        document.getElementById('memberProfileModal').classList.add('hidden');
+        if (kind === 'livechat') {
+          state.selectedLiveChatId = sid;
+          switchSection('livechat');
+        } else {
+          state.selectedTicketId = sid;
+          switchSection('tickets');
+        }
       }
     });
 
@@ -4829,6 +5263,11 @@
     });
 
     document.getElementById('txTableBody').addEventListener('click', async (e) => {
+      const profBtn = e.target.closest('[data-profile-user]');
+      if (profBtn) {
+        openMemberProfile(Number(profBtn.dataset.profileUser));
+        return;
+      }
       const copyBtn = e.target.closest('[data-copy-ref]');
       if (copyBtn) {
         const txt = copyBtn.dataset.copyRef || '';
@@ -5006,6 +5445,15 @@
       }
     });
 
+    document.querySelectorAll('[data-suphub]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.supportHubTab = btn.dataset.suphub;
+        syncSupportHubTabs();
+        if (state.supportHubTab === 'tickets') loadTickets().catch((err) => showToast(err.message, true));
+        else loadLiveChatSessions().catch((err) => showToast(err.message, true));
+      });
+    });
+
     // Support Tickets controls
     document.querySelectorAll('[data-tfilter]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -5030,6 +5478,7 @@
       const card = e.target.closest('[data-ticket-select]');
       if (!card) return;
       state.selectedTicketId = card.dataset.ticketSelect;
+      state.editingTicketMsgId = null;
       document.querySelectorAll('.ticket-card').forEach((c) => {
         c.classList.toggle('selected', c.dataset.ticketSelect === state.selectedTicketId);
       });
@@ -5038,6 +5487,56 @@
     });
 
     document.getElementById('ticketDetailCol').addEventListener('click', async (e) => {
+      const profBtn = e.target.closest('[data-profile-user]');
+      if (profBtn) {
+        openMemberProfile(Number(profBtn.dataset.profileUser));
+        return;
+      }
+      const editBtn = e.target.closest('[data-edit-ticket-msg]');
+      if (editBtn) {
+        state.editingTicketMsgId = editBtn.dataset.editTicketMsg;
+        const active = state.ticketsCache.find((t) => t.id === state.selectedTicketId) || null;
+        if (active) {
+          const thr = document.getElementById('ticketDetailCol').querySelector('.ticket-thread');
+          if (thr) thr.innerHTML = renderTicketMessagesHtml(active.messages);
+          document.getElementById('editTicketMsgArea-' + state.editingTicketMsgId)?.focus();
+        }
+        return;
+      }
+      if (e.target.closest('[data-cancel-ticket-edit]')) {
+        state.editingTicketMsgId = null;
+        const active = state.ticketsCache.find((t) => t.id === state.selectedTicketId) || null;
+        if (active) {
+          const thr = document.getElementById('ticketDetailCol').querySelector('.ticket-thread');
+          if (thr) thr.innerHTML = renderTicketMessagesHtml(active.messages);
+        }
+        return;
+      }
+      const saveEditBtn = e.target.closest('[data-save-ticket-edit]');
+      if (saveEditBtn && state.selectedTicketId) {
+        const msgId = saveEditBtn.dataset.saveTicketEdit;
+        const area = document.getElementById('editTicketMsgArea-' + msgId);
+        const text = (area?.value || '').trim();
+        if (!text) {
+          showToast('Message cannot be empty.', true);
+          return;
+        }
+        saveEditBtn.disabled = true;
+        try {
+          await api(`/tickets/${encodeURIComponent(state.selectedTicketId)}/messages/${encodeURIComponent(msgId)}/edit`, {
+            method: 'POST',
+            body: JSON.stringify({ message: text }),
+          });
+          state.editingTicketMsgId = null;
+          showToast('Message edited');
+          await loadTickets();
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          saveEditBtn.disabled = false;
+        }
+        return;
+      }
       const unlockBtn = e.target.closest('[data-ticket-unlock-user]');
       if (unlockBtn) {
         const uid = Number(unlockBtn.dataset.ticketUnlockUser);
@@ -5378,10 +5877,12 @@
     function startLiveChatLoops() {
       clearInterval(state.liveChatPollTimer);
       clearInterval(state.liveChatClockTimer);
-      loadLiveChatSessions({ badgeOnly: state.section !== 'livechat' }).catch(() => {});
+      const isViewingLiveChat = state.section === 'support' && state.supportHubTab === 'livechat';
+      loadLiveChatSessions({ badgeOnly: !isViewingLiveChat }).catch(() => {});
       state.liveChatPollTimer = setInterval(() => {
         if (!state.admin) return;
-        loadLiveChatSessions({ badgeOnly: state.section !== 'livechat' }).catch(() => {});
+        const activeTabLive = state.section === 'support' && state.supportHubTab === 'livechat';
+        loadLiveChatSessions({ badgeOnly: !activeTabLive }).catch(() => {});
       }, 3000);
       state.liveChatClockTimer = setInterval(tickAdminLiveChatCountdowns, 1000);
     }
@@ -5397,7 +5898,7 @@
         document.querySelectorAll('[data-lcfilter]').forEach((b) => {
           b.classList.toggle('active', b.dataset.lcfilter === 'all');
         });
-        if (state.section !== 'livechat') {
+        if (state.section !== 'support' || state.supportHubTab !== 'livechat') {
           switchSection('livechat');
         } else {
           await loadLiveChatSessions();
@@ -5424,10 +5925,27 @@
           if (role === 'system') {
             return `<div class="lc-msg-bubble system">${formatAdminChatText(m.text, 'system')} · <span style="opacity:0.7;">${escapeHtml(m.createdAt)}</span></div>`;
           }
+          const isEditing = role === 'admin' && state.editingLcMsgId === m.id;
+          const editedBadge = m.editedAt ? '<span class="msg-edited-pill">(Edited)</span>' : '';
+          const editBtn =
+            role === 'admin' && !isEditing
+              ? `<button type="button" class="msg-edit-btn" data-edit-lc-msg="${escapeHtml(m.id)}">Edit</button>`
+              : '';
+          const textBodyHtml = isEditing
+            ? `<div class="msg-edit-box">
+                <textarea id="editLcMsgArea-${escapeHtml(m.id)}" maxlength="2000">${escapeHtml(m.text || '')}</textarea>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-primary btn-sm" data-save-lc-edit="${escapeHtml(m.id)}">Save</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-cancel-lc-edit="1">Cancel</button>
+                </div>
+              </div>`
+            : m.text
+              ? `<div>${formatAdminChatText(m.text, '')}</div>`
+              : '';
           return `
             <div class="lc-msg-bubble ${role}">
-              <div class="ticket-msg-head">${escapeHtml(m.senderName || role)} · ${escapeHtml(m.createdAt || '')}</div>
-              ${m.text ? `<div>${formatAdminChatText(m.text, '')}</div>` : ''}
+              <div class="ticket-msg-head">${escapeHtml(m.senderName || role)} · ${escapeHtml(m.createdAt || '')}${editedBadge}${editBtn}</div>
+              ${textBodyHtml}
               ${imgHtml}
             </div>
           `;
@@ -5442,7 +5960,7 @@
 
       if (!session) {
         state.lcRenderedRoomKey = '';
-        state.lcRenderedMsgCount = 0;
+        state.lcRenderedMsgSig = '';
         heading.textContent = 'Select a Live Chat Session';
         statusTag.classList.add('hidden');
         col.innerHTML =
@@ -5455,20 +5973,20 @@
       statusTag.className = 'status-tag ' + lcStatusTagClass(session.status);
 
       const roomKey = `${session.id}:${session.status}`;
-      const msgCount = (session.messages || []).length;
+      const msgSig = (session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|') + ':' + (state.editingLcMsgId || '');
       if (session.status === 'active' && state.lcRenderedRoomKey === roomKey && document.getElementById('lcAdminThread')) {
-        if (msgCount !== state.lcRenderedMsgCount) {
+        if (!state.editingLcMsgId && msgSig !== state.lcRenderedMsgSig) {
           const thread = document.getElementById('lcAdminThread');
           const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
           thread.innerHTML = renderAdminLcMessagesHtml(session.messages);
           if (nearBottom) thread.scrollTop = thread.scrollHeight;
-          state.lcRenderedMsgCount = msgCount;
+          state.lcRenderedMsgSig = msgSig;
         }
         return;
       }
 
       state.lcRenderedRoomKey = roomKey;
-      state.lcRenderedMsgCount = msgCount;
+      state.lcRenderedMsgSig = msgSig;
 
       let actionBar = '';
       if (session.status === 'pending_admin') {
@@ -5518,7 +6036,7 @@
             <div id="lcAdminPreviewSlot"></div>
             <form id="lcAdminReplyForm" novalidate style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <input type="file" id="lcAdminPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-              <button type="button" id="lcAdminPickPhotoBtn" class="btn btn-outline btn-sm">&#128247; Photo / Screenshot</button>
+              <button type="button" id="lcAdminPickPhotoBtn" class="btn btn-outline btn-sm"><i class="fas fa-camera"></i> Photo / Screenshot</button>
               <input type="text" id="lcAdminMsgInput" maxlength="2000" placeholder="Reply to customer or paste screenshot (Ctrl+V)..." style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid var(--border);background:var(--surface-alt);color:var(--text);border-radius:8px;font-size:13px;" />
               <button type="submit" id="lcAdminSendBtn" class="btn btn-primary btn-sm">Send Message</button>
             </form>
@@ -5526,11 +6044,12 @@
           : '';
 
       col.innerHTML = `
-        <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);margin-bottom:10px;">
           <span><strong>User ID:</strong> #${session.userId}</span>
           <span><strong>Mobile:</strong> +91 ${escapeHtml(session.mobile)}</span>
           <span><strong>Initiated By:</strong> ${session.initiatedBy === 'admin' ? 'Admin Invite' : 'Customer Request'}</span>
           ${session.userWithdrawLocked ? `<span class="status-tag tag-pending">Withdraw Locked</span>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" data-profile-user="${session.userId}">Manage Profile</button>
         </div>
         ${actionBar}
         <div id="lcAdminThread" class="lc-admin-thread">${renderAdminLcMessagesHtml(session.messages)}</div>
@@ -5564,12 +6083,8 @@
       state.liveChatCache = sessions || [];
       state.liveChatGlobalEnabled = Boolean(globalEnabled);
 
-      const badgeCount = Number((counts && counts.unread) || (counts && counts.pendingAdmin) || 0);
-      const badgeEl = document.getElementById('liveChatBadge');
-      if (badgeEl) {
-        badgeEl.textContent = String(badgeCount);
-        badgeEl.classList.toggle('hidden', badgeCount === 0);
-      }
+      state.lcAlertBadgeCount = Number((counts && counts.unread) || (counts && counts.pendingAdmin) || 0);
+      updateSupportHubBadges();
 
       if (opts.badgeOnly) return;
 
@@ -5587,7 +6102,7 @@
       document.getElementById('lcCountPendingUser').textContent = String(counts.pendingUser || 0);
       const unreadEl = document.getElementById('lcUnreadSummary');
       if (unreadEl) {
-        unreadEl.textContent = badgeCount > 0 ? `${badgeCount} needing attention` : '';
+        unreadEl.textContent = state.lcAlertBadgeCount > 0 ? `${state.lcAlertBadgeCount} needing attention` : '';
       }
 
       const filtered =
@@ -5673,6 +6188,7 @@
       const card = e.target.closest('[data-lc-select]');
       if (!card) return;
       state.selectedLiveChatId = card.dataset.lcSelect;
+      state.editingLcMsgId = null;
       state.lcPendingImageDataUrl = '';
       state.lcPendingImageLabel = '';
       try {
@@ -5701,6 +6217,57 @@
 
     const lcDetailColEl = document.getElementById('lcRoomDetailCol');
     lcDetailColEl.addEventListener('click', async (e) => {
+      const profBtn = e.target.closest('[data-profile-user]');
+      if (profBtn) {
+        openMemberProfile(Number(profBtn.dataset.profileUser));
+        return;
+      }
+      const editBtn = e.target.closest('[data-edit-lc-msg]');
+      if (editBtn) {
+        state.editingLcMsgId = editBtn.dataset.editLcMsg;
+        const active = state.liveChatCache.find((s) => s.id === state.selectedLiveChatId);
+        const thread = document.getElementById('lcAdminThread');
+        if (active && thread) {
+          thread.innerHTML = renderAdminLcMessagesHtml(active.messages);
+          document.getElementById('editLcMsgArea-' + state.editingLcMsgId)?.focus();
+        }
+        return;
+      }
+      if (e.target.closest('[data-cancel-lc-edit]')) {
+        state.editingLcMsgId = null;
+        const active = state.liveChatCache.find((s) => s.id === state.selectedLiveChatId);
+        const thread = document.getElementById('lcAdminThread');
+        if (active && thread) thread.innerHTML = renderAdminLcMessagesHtml(active.messages);
+        return;
+      }
+      const saveEditBtn = e.target.closest('[data-save-lc-edit]');
+      if (saveEditBtn && state.selectedLiveChatId) {
+        const msgId = saveEditBtn.dataset.saveLcEdit;
+        const area = document.getElementById('editLcMsgArea-' + msgId);
+        const text = (area?.value || '').trim();
+        if (!text) {
+          showToast('Message cannot be empty.', true);
+          return;
+        }
+        saveEditBtn.disabled = true;
+        try {
+          const res = await api(`/live-chat/${encodeURIComponent(state.selectedLiveChatId)}/messages/${encodeURIComponent(msgId)}/edit`, {
+            method: 'POST',
+            body: JSON.stringify({ message: text }),
+          });
+          state.editingLcMsgId = null;
+          const idx = state.liveChatCache.findIndex((s) => s.id === res.session.id);
+          if (idx >= 0) state.liveChatCache[idx] = res.session;
+          state.lcRenderedMsgSig = '';
+          renderLiveChatRoom(res.session);
+          showToast('Live chat message edited');
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          saveEditBtn.disabled = false;
+        }
+        return;
+      }
       const lbImg = e.target.closest('[data-admin-lightbox]');
       if (lbImg) {
         openAdminLightbox(lbImg.dataset.adminLightbox);
@@ -5810,7 +6377,7 @@
         if (thread) {
           thread.innerHTML = renderAdminLcMessagesHtml(res.session.messages);
           thread.scrollTop = thread.scrollHeight;
-          state.lcRenderedMsgCount = (res.session.messages || []).length;
+          state.lcRenderedMsgSig = (res.session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|') + ':' + (state.editingLcMsgId || '');
         }
       } catch (err) {
         showToast(err.message, true);

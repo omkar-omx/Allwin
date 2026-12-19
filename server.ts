@@ -44,6 +44,8 @@ import {
   serializeLiveChatSession,
   settleUserBets,
   siteSettings,
+  sortLiveChatSessionsQueue,
+  sortSupportTicketsQueue,
   supportTickets,
   type SupportTicketRecord,
   transactions,
@@ -2620,11 +2622,14 @@ app.get('/api/support/tickets', (req, res) => {
     return res.json({ ok: true, tickets: [] });
   }
 
-  const list = supportTickets.filter((t) => {
-    if (active && t.userId === active.id) return true;
-    if (normalizedQueryMobile && extractMobileDigits(t.mobile) === normalizedQueryMobile) return true;
-    return false;
-  });
+  const list = sortSupportTicketsQueue(
+    supportTickets.filter((t) => {
+      if (active && t.userId === active.id) return true;
+      if (normalizedQueryMobile && extractMobileDigits(t.mobile) === normalizedQueryMobile) return true;
+      return false;
+    }),
+    false
+  );
 
   return res.json({ ok: true, tickets: list });
 });
@@ -2761,7 +2766,10 @@ app.get('/api/live-chat/status', async (req, res) => {
     });
   }
 
-  const userSessions = liveChatSessions.filter((s) => s.userId === active.id);
+  const userSessions = sortLiveChatSessionsQueue(
+    liveChatSessions.filter((s) => s.userId === active.id),
+    false
+  );
   const pendingInvite = userSessions.find((s) => s.status === 'pending_user') || null;
   const waitingSession = userSessions.find((s) => s.status === 'pending_admin') || null;
   const activeSession = userSessions.find((s) => s.status === 'active') || null;

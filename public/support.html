@@ -452,6 +452,13 @@
       opacity: 0.75;
       margin-bottom: 3px;
     }
+    .msg-edited-tag {
+      font-style: italic;
+      font-weight: 600;
+      opacity: 0.72;
+      margin-left: 5px;
+      font-size: 10.5px;
+    }
     .reply-form {
       display: flex;
       gap: 8px;
@@ -460,10 +467,16 @@
     .reply-form input {
       flex: 1;
       height: 36px;
-      padding: 0 10px;
+      padding: 0 12px;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      border-radius: 999px;
+      background: #f8fafc;
       font-size: 13px;
+    }
+    .reply-form input:focus {
+      outline: none;
+      border-color: #059669;
+      background: #ffffff;
     }
     .empty-box {
       text-align: center;
@@ -472,17 +485,106 @@
       font-size: 13px;
     }
 
-    /* Live Chat UI */
+    /* Flipkart / Amazon Executive Live Chat UI */
+    .fk-chat-shell {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+    }
+    .fk-chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 15px;
+      background: #ffffff;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .fk-agent-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .fk-agent-avatar {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0f172a 0%, #059669 100%);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22);
+    }
+    .fk-agent-online-dot {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background: #10b981;
+      border: 2px solid #ffffff;
+    }
+    .fk-agent-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fk-agent-sub {
+      font-size: 11.5px;
+      color: #059669;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .fk-case-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 15px;
+      background: #f8fafc;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 11.5px;
+      color: #475569;
+    }
+    .fk-case-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #047857;
+      font-weight: 700;
+      font-size: 11px;
+    }
     .lc-banner {
       border-radius: 14px;
       padding: 15px;
       margin-bottom: 14px;
-      border: 1.5px solid #34d399;
-      background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+      border: 1px solid #a7f3d0;
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
     }
     .lc-banner-warn {
-      border-color: #fb923c;
-      background: linear-gradient(135deg, #fff7ed 0%, #fffbeb 100%);
+      border-color: #cbd5e1;
+      background: #ffffff;
+      border-left: 4px solid #059669;
     }
     .lc-timer-badge {
       display: inline-flex;
@@ -490,121 +592,194 @@
       gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
-      background: #9a3412;
+      background: #0f172a;
       color: #ffffff;
-      font-size: 12px;
-      font-weight: 800;
+      font-size: 11.5px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-    .lc-room-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid #e2e8f0;
-      margin-bottom: 10px;
-    }
     .lc-thread {
-      height: 330px;
+      height: 365px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      padding: 4px 2px 8px;
-      margin-bottom: 10px;
+      gap: 10px;
+      padding: 14px 14px 12px;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
     }
     .lc-bubble {
-      max-width: 86%;
-      padding: 9px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      line-height: 1.45;
+      max-width: 82%;
+      padding: 10px 13px;
+      border-radius: 16px;
+      font-size: 13.5px;
+      line-height: 1.48;
       word-break: break-word;
     }
     .lc-bubble-user {
       align-self: flex-end;
-      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
       color: #ffffff;
       border-bottom-right-radius: 4px;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.18);
     }
     .lc-bubble-admin {
       align-self: flex-start;
-      background: #f1f5f9;
+      background: #ffffff;
       color: #0f172a;
       border: 1px solid #e2e8f0;
       border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
     }
     .lc-bubble-system {
       align-self: center;
-      max-width: 96%;
-      background: #fef3c7;
-      color: #92400e;
+      max-width: 92%;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      color: #475569;
       font-size: 11.5px;
       font-weight: 600;
       text-align: center;
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .lc-bubble-time {
+      font-size: 10.5px;
+      opacity: 0.72;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    .lc-bubble-admin .lc-bubble-time {
+      justify-content: flex-start;
+      color: #64748b;
     }
     .lc-msg-img {
       display: block;
       max-width: 100%;
       max-height: 220px;
-      border-radius: 8px;
-      margin-top: 6px;
+      border-radius: 10px;
+      margin-top: 7px;
       cursor: zoom-in;
-      border: 1px solid rgba(15, 23, 42, 0.12);
+      border: 1px solid rgba(15, 23, 42, 0.1);
       background: #ffffff;
+    }
+    .fk-quick-chips {
+      display: flex;
+      gap: 7px;
+      padding: 8px 12px;
+      background: #ffffff;
+      border-top: 1px solid #f1f5f9;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .fk-quick-chips::-webkit-scrollbar { display: none; }
+    .fk-chip {
+      flex-shrink: 0;
+      height: 29px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .fk-chip:hover {
+      background: #ecfdf5;
+      border-color: #059669;
+      color: #047857;
     }
     .lc-preview-bar {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 10px;
+      padding: 8px 12px;
       background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      margin-bottom: 8px;
+      border-top: 1px solid #e2e8f0;
       font-size: 12px;
       color: #334155;
     }
     .lc-preview-bar img {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       object-fit: cover;
-      border-radius: 6px;
+      border-radius: 8px;
       border: 1px solid #cbd5e1;
     }
     .lc-composer {
       display: flex;
-      gap: 7px;
+      gap: 8px;
       align-items: center;
+      padding: 10px 12px;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
     }
     .lc-composer input[type="text"] {
       flex: 1;
       height: 40px;
-      padding: 0 11px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
+      padding: 0 15px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 999px;
       font-size: 13.5px;
       min-width: 0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .lc-composer input[type="text"]:focus {
+      outline: none;
+      border-color: #059669;
+      background: #ffffff;
     }
     .lc-icon-btn {
+      width: 40px;
       height: 40px;
-      padding: 0 11px;
-      border-radius: 10px;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 13px;
-      font-weight: 700;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
       flex-shrink: 0;
+      transition: all 0.15s ease;
     }
-    .lc-icon-btn:hover { background: #f8fafc; border-color: #059669; }
+    .lc-icon-btn:hover { background: #ecfdf5; border-color: #059669; color: #059669; }
+    .fk-send-circle {
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .fk-send-circle:hover { transform: scale(1.04); }
+    .fk-send-circle:disabled { opacity: 0.55; cursor: not-allowed; }
+    .fk-trust-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #f8fafc;
+      border-top: 1px solid #f1f5f9;
+      font-size: 11px;
+      color: #64748b;
+    }
     .lc-modal-backdrop {
       position: fixed;
       inset: 0;
@@ -895,7 +1070,6 @@
     let lcDraftImageDataUrl = '';
     let lcDraftImageLabel = '';
     let lcDismissedWaitModal = false;
-    let lcLastMessageCount = 0;
     let lcLastActiveId = '';
     let lcPollTimer = null;
     let lcCountdownTimer = null;
@@ -1121,7 +1295,7 @@
         .map(
           (m) => `
           <div class="msg ${m.sender === 'admin' ? 'msg-admin' : 'msg-user'}">
-            <div class="msg-meta">${escapeHtml(m.sender === 'admin' ? 'All Win Support' : m.senderName)} · ${escapeHtml(m.createdAt)}</div>
+            <div class="msg-meta">${escapeHtml(m.sender === 'admin' ? 'All Win Priority Support' : m.senderName)} · ${escapeHtml(m.createdAt)}${m.editedAt ? '<span class="msg-edited-tag">(Edited)</span>' : ''}</div>
             <div>${formatChatText(m.text, '')}</div>
           </div>`
         )
@@ -1141,7 +1315,7 @@
         if (menuBadge) menuBadge.textContent = String(tickets.length);
 
         const sig = tickets
-          .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${(t.messages || []).length}`)
+          .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${(t.messages || []).map((m) => m.id + ':' + (m.editedAt || '')).join(',')}`)
           .join('|');
         if (opts.silent && sig === lastTicketsSignature) {
           return;
@@ -1445,6 +1619,8 @@
       }
     }
 
+    let lcLastMessageSig = '';
+
     function renderMessagesHtml(messages) {
       return (messages || [])
         .map((m) => {
@@ -1455,13 +1631,18 @@
             ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat screenshot" class="lc-msg-img" data-lightbox-url="${escapeHtml(m.imageUrl)}" />`
             : '';
           if (isSys) {
-            return `<div class="${cls}">${formatChatText(m.text, 'system')}<div style="font-size:10px;opacity:0.75;margin-top:2px;">${escapeHtml(m.createdAt)}</div></div>`;
+            return `<div class="${cls}">${formatChatText(m.text, 'system')}<div style="font-size:10px;opacity:0.7;margin-top:2px;">${escapeHtml(m.createdAt)}</div></div>`;
           }
+          const senderTag = m.sender === 'admin'
+            ? `<div style="font-size:11px;font-weight:700;color:#059669;margin-bottom:3px;">${escapeHtml(m.senderName || 'All Win Specialist')}</div>`
+            : '';
+          const editedNote = m.editedAt ? '<span class="msg-edited-tag">(Edited)</span>' : '';
           return `
             <div class="${cls}">
-              <div class="msg-meta">${escapeHtml(m.senderName || m.sender)} &bull; ${escapeHtml(m.createdAt)}</div>
+              ${senderTag}
               ${m.text ? `<div>${formatChatText(m.text, linkVariant)}</div>` : ''}
               ${imgHtml}
+              <div class="lc-bubble-time">${escapeHtml(m.createdAt)}${editedNote}</div>
             </div>
           `;
         })
@@ -1480,11 +1661,11 @@
         inlineEl.className = 'lc-banner lc-banner-warn';
         inlineEl.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-            <strong style="font-size:14px;color:#9a3412;">Live Chat Invite from ${escapeHtml(invite.executiveName)}</strong>
+            <strong style="font-size:14px;color:#0f172a;">Specialist Ready — ${escapeHtml(invite.executiveName)}</strong>
             <span class="lc-timer-badge" data-lc-invite-timer>${formatMmSs(sec)}</span>
           </div>
-          <div style="font-size:12.5px;color:#7c2d12;margin-bottom:10px;">
-            Topic: <strong>${escapeHtml(invite.subject)}</strong>. Accept within 5 minutes to connect immediately.
+          <div style="font-size:12.5px;color:#475569;margin-bottom:10px;">
+            Topic: <strong>${escapeHtml(invite.subject)}</strong>. Tap below within 5 minutes to start your live chat.
           </div>
           <div style="display:flex;gap:8px;">
             <button type="button" class="btn btn-primary btn-sm" id="lcBannerAcceptBtn">Accept &amp; Chat Now</button>
@@ -1498,7 +1679,7 @@
         inlineEl.innerHTML = '';
       }
 
-      // Modal for "Assigning Customer Executive..." (when waiting) OR urgent 5-min Admin invite popup on LiveChat tab
+      // Modal for "Assigning Customer Executive..." OR 5-min Admin invite popup on LiveChat tab
       if (waiting && !lcDismissedWaitModal) {
         modalRoot.innerHTML = `
           <div class="lc-modal-backdrop" role="dialog" aria-modal="true">
@@ -1506,13 +1687,13 @@
               <div class="lc-spinner"></div>
               <h3 style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:6px;">Assigning Customer Executive...</h3>
               <p style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:12px;">
-                Please hold on while a Customer Support Executive accepts your live chat request for <strong>${escapeHtml(waiting.subject)}</strong>.
+                Connecting you to our specialist desk for <strong>${escapeHtml(waiting.subject)}</strong>. You'll enter chat automatically once accepted.
               </p>
               <div style="margin-bottom:14px;">
                 <span class="lc-timer-badge" style="background:#059669;" data-lc-wait-elapsed>Waiting 00:00</span>
               </div>
               <div style="display:flex;gap:8px;">
-                <button type="button" class="btn btn-outline" id="lcMinimizeWaitBtn" style="flex:1;height:40px;">Keep Waiting</button>
+                <button type="button" class="btn btn-outline" id="lcMinimizeWaitBtn" style="flex:1;height:40px;">Continue Waiting</button>
                 <button type="button" class="btn btn-outline" id="lcCancelWaitModalBtn" style="flex:1;height:40px;color:#b91c1c;border-color:#fecaca;">Cancel</button>
               </div>
             </div>
@@ -1532,14 +1713,16 @@
         modalRoot.innerHTML = `
           <div class="lc-modal-backdrop" role="dialog" aria-modal="true">
             <div class="lc-modal-card">
-              <div style="width:48px;height:48px;margin:0 auto 10px;border-radius:999px;background:#fff7ed;border:2px solid #fb923c;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#ea580c;">!</div>
-              <h3 style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:6px;">Live Chat Request from Support</h3>
+              <div style="width:48px;height:48px;margin:0 auto 10px;border-radius:999px;background:#ecfdf5;border:2px solid #10b981;display:flex;align-items:center;justify-content:center;color:#059669;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <h3 style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:6px;">Customer Executive Connected</h3>
               <p style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:10px;">
-                <strong>${escapeHtml(invite.executiveName)}</strong> invited you to a live chat regarding <strong>${escapeHtml(invite.subject)}</strong>.
+                <strong>${escapeHtml(invite.executiveName)}</strong> is ready to assist you with <strong>${escapeHtml(invite.subject)}</strong>.
               </p>
               <div style="margin-bottom:14px;">
                 <span class="lc-timer-badge" data-lc-invite-timer>${formatMmSs(sec)}</span>
-                <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Accept within 5 minutes to join</div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Accept within 5 minutes to join chat</div>
               </div>
               <div style="display:flex;gap:8px;">
                 <button type="button" class="btn btn-primary" id="lcModalAcceptBtn" style="flex:1;height:42px;">Accept &amp; Join</button>
@@ -1564,53 +1747,82 @@
       if (!authenticated) {
         container.innerHTML = `
           <div class="card">
-            <h2>Live Chat</h2>
-            <div class="empty-box">Please log in on the All Win app first to use Customer Live Chat.</div>
+            <h2>Live Chat Support</h2>
+            <div class="empty-box">Please log in to your All Win account to connect with our live customer support team.</div>
           </div>
         `;
         return;
       }
 
       if (activeSession) {
-        const msgCount = (activeSession.messages || []).length;
+        const msgSig = (activeSession.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|');
         const alreadyMounted =
           !forceRebuild &&
           document.getElementById('lcThread') &&
           lcLastActiveId === activeSession.id;
 
         if (alreadyMounted) {
-          if (msgCount !== lcLastMessageCount) {
+          if (msgSig !== lcLastMessageSig) {
             const thread = document.getElementById('lcThread');
             const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
             thread.innerHTML = renderMessagesHtml(activeSession.messages);
             if (nearBottom) thread.scrollTop = thread.scrollHeight;
-            lcLastMessageCount = msgCount;
+            lcLastMessageSig = msgSig;
           }
           return;
         }
 
         lcLastActiveId = activeSession.id;
-        lcLastMessageCount = msgCount;
+        lcLastMessageSig = msgSig;
+        const execName = activeSession.executiveName || 'Customer Executive';
+        const execInitials = execName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0].toUpperCase())
+          .join('') || 'AW';
+
         container.innerHTML = `
-          <div class="card">
-            <div class="lc-room-head">
-              <div>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <span class="tab-dot"></span>
-                  <strong style="font-size:15px;color:#0f172a;">${escapeHtml(activeSession.executiveName || 'Customer Executive')}</strong>
+          <div class="fk-chat-shell">
+            <div class="fk-chat-header">
+              <div class="fk-agent-wrap">
+                <div class="fk-agent-avatar" aria-hidden="true">
+                  ${escapeHtml(execInitials)}
+                  <span class="fk-agent-online-dot"></span>
                 </div>
-                <div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(activeSession.id)} &bull; ${escapeHtml(activeSession.subject)}</div>
+                <div style="min-width:0;">
+                  <div class="fk-agent-name">${escapeHtml(execName)}</div>
+                  <div class="fk-agent-sub">All Win Priority Care &bull; Online</div>
+                </div>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" id="lcEndChatBtn" style="color:#b91c1c;border-color:#fecaca;">End Chat</button>
+              <button type="button" class="btn btn-outline btn-sm" id="lcEndChatBtn" style="height:32px;padding:0 12px;font-size:12px;color:#dc2626;border-color:#fecaca;border-radius:999px;">End Chat</button>
+            </div>
+            <div class="fk-case-strip">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>Topic:</strong> ${escapeHtml(activeSession.subject)}</span>
+              <span class="fk-case-pill">${escapeHtml(activeSession.id)}</span>
             </div>
             <div class="lc-thread" id="lcThread">${renderMessagesHtml(activeSession.messages)}</div>
+            <div class="fk-quick-chips" id="lcQuickChips">
+              <button type="button" class="fk-chip" data-lc-chip="Checking withdrawal status">Withdrawal status</button>
+              <button type="button" class="fk-chip" data-lc-chip="Deposit UTR verification help">Deposit UTR help</button>
+              <button type="button" class="fk-chip" data-lc-chip="Please check my attached screenshot">Attached proof</button>
+              <button type="button" class="fk-chip" data-lc-chip="Bank account verification">Bank verification</button>
+            </div>
             <div id="lcDraftPreviewSlot"></div>
             <form class="lc-composer" id="lcSendForm">
               <input type="file" id="lcPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-              <button type="button" class="lc-icon-btn" id="lcPickPhotoBtn" title="Attach screenshot or photo">&#128247; Photo</button>
-              <input type="text" id="lcMsgInput" maxlength="2000" placeholder="Type message or paste screenshot..." autocomplete="off" />
-              <button type="submit" class="btn btn-primary btn-sm" id="lcSendMsgBtn">Send</button>
+              <button type="button" class="lc-icon-btn" id="lcPickPhotoBtn" title="Attach screenshot or photo" aria-label="Attach screenshot or photo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              </button>
+              <input type="text" id="lcMsgInput" maxlength="2000" placeholder="Write a message or paste screenshot..." autocomplete="off" />
+              <button type="submit" class="fk-send-circle" id="lcSendMsgBtn" title="Send message" aria-label="Send message">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
             </form>
+            <div class="fk-trust-bar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>All Win Verified Help Desk &middot; Screenshots &amp; transcripts saved to your case</span>
+            </div>
           </div>
         `;
         const thread = document.getElementById('lcThread');
@@ -1618,6 +1830,15 @@
         thread.addEventListener('click', (e) => {
           const img = e.target.closest('[data-lightbox-url]');
           if (img) openImageLightbox(img.dataset.lightboxUrl);
+        });
+        document.getElementById('lcQuickChips')?.addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-lc-chip]');
+          if (!chip) return;
+          const inp = document.getElementById('lcMsgInput');
+          if (inp) {
+            inp.value = chip.dataset.lcChip || '';
+            inp.focus();
+          }
         });
 
         const renderDraftPreview = () => {
@@ -1699,7 +1920,7 @@
             const thr = document.getElementById('lcThread');
             thr.innerHTML = renderMessagesHtml(data.session.messages);
             thr.scrollTop = thr.scrollHeight;
-            lcLastMessageCount = (data.session.messages || []).length;
+            lcLastMessageSig = (data.session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|');
           } catch (err) {
             showAlert(err.message, true);
           } finally {
@@ -1714,15 +1935,15 @@
 
       if (waitingSession) {
         html += `
-          <div class="card" style="text-align:center;">
+          <div class="fk-chat-shell" style="padding:26px 18px;text-align:center;">
             <div class="lc-spinner"></div>
-            <h2 style="margin-bottom:6px;">Assigning Customer Executive...</h2>
-            <p style="font-size:13px;color:#475569;margin-bottom:12px;">
-              Waiting for support executive acceptance for <strong>${escapeHtml(waitingSession.subject)}</strong>.
+            <h2 style="margin-bottom:6px;font-size:16px;color:#0f172a;">Assigning Customer Executive...</h2>
+            <p style="font-size:13px;color:#475569;margin-bottom:12px;line-height:1.5;">
+              Your request for <strong>${escapeHtml(waitingSession.subject)}</strong> is in priority queue. Chat opens automatically once accepted.
             </p>
-            <div style="margin-bottom:12px;"><span class="lc-timer-badge" style="background:#059669;" data-lc-wait-elapsed>Waiting 00:00</span></div>
+            <div style="margin-bottom:14px;"><span class="lc-timer-badge" style="background:#059669;" data-lc-wait-elapsed>Waiting 00:00</span></div>
             <div style="display:flex;gap:8px;justify-content:center;">
-              <button type="button" class="btn btn-primary btn-sm" id="lcShowWaitPopupBtn">Open Popup</button>
+              <button type="button" class="btn btn-primary btn-sm" id="lcShowWaitPopupBtn">Show Status Popup</button>
               <button type="button" class="btn btn-outline btn-sm" id="lcCancelWaitBtn" style="color:#b91c1c;border-color:#fecaca;">Cancel Request</button>
             </div>
           </div>
@@ -1732,10 +1953,10 @@
         html += `
           <div class="lc-banner lc-banner-warn">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong>Live Chat Invitation Ready</strong>
+              <strong style="color:#0f172a;">Specialist Live Chat Invitation</strong>
               <span class="lc-timer-badge" data-lc-invite-timer>${formatMmSs(sec)}</span>
             </div>
-            <p style="font-size:13px;color:#7c2d12;margin-bottom:10px;">
+            <p style="font-size:13px;color:#475569;margin-bottom:10px;line-height:1.5;">
               <strong>${escapeHtml(pendingInvite.executiveName)}</strong> is ready to assist with <strong>${escapeHtml(pendingInvite.subject)}</strong>.
             </p>
             <div style="display:flex;gap:8px;">
@@ -1746,22 +1967,39 @@
         `;
       } else if (allowed) {
         html += `
-          <div class="card">
-            <h2>Start Live Chat with Support Executive</h2>
-            <p style="font-size:12.5px;color:#475569;margin-bottom:12px;">
-              Live Chat is enabled for your account. Start a request below — you will receive a popup while we assign an executive. Once accepted, you can share text messages and screenshots.
-            </p>
-            <form id="lcStartForm">
-              <div class="field">
-                <label for="lcReqSubject">Topic / Issue</label>
-                <input id="lcReqSubject" type="text" maxlength="140" placeholder="e.g. Withdrawal lock verification / Deposit UTR" />
+          <div class="fk-chat-shell">
+            <div class="fk-chat-header">
+              <div class="fk-agent-wrap">
+                <div class="fk-agent-avatar" aria-hidden="true">AW<span class="fk-agent-online-dot"></span></div>
+                <div>
+                  <div class="fk-agent-name">All Win Priority Care</div>
+                  <div class="fk-agent-sub">Live specialist desk &bull; Online 24/7</div>
+                </div>
               </div>
-              <div class="field">
-                <label for="lcReqMsg">Brief Message (Optional)</label>
-                <textarea id="lcReqMsg" style="min-height:74px;" maxlength="1000" placeholder="Tell the executive what help you need..."></textarea>
+              <span class="fk-case-pill">Instant Connect</span>
+            </div>
+            <div style="padding:16px;">
+              <div style="font-size:12.5px;color:#475569;margin-bottom:12px;line-height:1.5;">
+                Choose a quick topic or describe your question to connect with a dedicated support executive. You can share screenshots anytime inside the chat.
               </div>
-              <button type="submit" class="btn btn-primary" id="lcStartBtn">Start Live Chat</button>
-            </form>
+              <div class="fk-quick-chips" style="padding:0 0 12px;border-top:none;" id="lcStartTopicChips">
+                <button type="button" class="fk-chip" data-start-topic="Withdrawal Lock Verification">Withdrawal Review</button>
+                <button type="button" class="fk-chip" data-start-topic="Deposit UTR Not Credited">Deposit UTR Help</button>
+                <button type="button" class="fk-chip" data-start-topic="Bank Account Verification">Bank Verification</button>
+                <button type="button" class="fk-chip" data-start-topic="Account Help & Bonus">Account Help</button>
+              </div>
+              <form id="lcStartForm">
+                <div class="field">
+                  <label for="lcReqSubject">How can we help?</label>
+                  <input id="lcReqSubject" type="text" maxlength="140" placeholder="e.g. Withdrawal lock verification / Deposit UTR" />
+                </div>
+                <div class="field">
+                  <label for="lcReqMsg">Additional Details (Optional)</label>
+                  <textarea id="lcReqMsg" style="min-height:74px;" maxlength="1000" placeholder="Share order ID, UTR, or a brief note for the executive..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" id="lcStartBtn">Connect to Support Executive</button>
+              </form>
+            </div>
           </div>
         `;
       } else {
@@ -1812,6 +2050,15 @@
       const decBtn = document.getElementById('lcCardDeclineBtn');
       if (decBtn && pendingInvite) decBtn.addEventListener('click', () => declineOrCancelLiveChat(pendingInvite.id));
 
+      document.getElementById('lcStartTopicChips')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-start-topic]');
+        if (!chip) return;
+        const inp = document.getElementById('lcReqSubject');
+        if (inp) {
+          inp.value = chip.dataset.startTopic || '';
+          document.getElementById('lcReqMsg')?.focus();
+        }
+      });
       const startForm = document.getElementById('lcStartForm');
       if (startForm) {
         startForm.addEventListener('submit', async (e) => {
@@ -1891,6 +2138,7 @@
             data.waitingSession ? data.waitingSession.id : '',
             data.activeSession ? data.activeSession.id : '',
             (data.sessions || []).length,
+            (data.sessions || []).map((s) => `${s.id}:${s.updatedAt}`).join(','),
           ].join('|');
           const rebuild = Boolean(opts.renderForce) || stateKey !== containerLastKey;
           containerLastKey = stateKey;
