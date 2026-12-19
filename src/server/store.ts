@@ -706,6 +706,12 @@ export function allocateTxId(prefix: 'DEP' | 'WDR'): string {
   return id;
 }
 
+export function bumpTxSeq(minNextSeq: number): void {
+  if (Number.isInteger(minNextSeq) && minNextSeq > nextTxSeq) {
+    nextTxSeq = minNextSeq;
+  }
+}
+
 export function allocateBankId(): number {
   const id = nextBankId++;
   persistStoreToDisk();

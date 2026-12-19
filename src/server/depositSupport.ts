@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 export const DEPOSIT_SESSION_TTL_MS = 5 * 60 * 1000; // 5 minutes
 export const LIVE_CHAT_INVITE_TTL_MS = 5 * 60 * 1000; // 5 minutes for user to accept admin invite
 export const MAX_QR_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -30,7 +32,7 @@ export const ALLOWED_TICKET_STATUSES: readonly TicketStatus[] = [
 export function validateUtrNumber(raw: unknown): { ok: true; utr: string } | { ok: false; error: string } {
   const cleaned = String(raw ?? '')
     .trim()
-    .replace(/\s+/g, '')
+    .replace(/[\s-]+/g, '')
     .toUpperCase();
   if (!cleaned) {
     return { ok: false, error: 'Please enter your 12-digit UTR number to confirm payment.' };
@@ -42,6 +44,91 @@ export function validateUtrNumber(raw: unknown): { ok: true; utr: string } | { o
     };
   }
   return { ok: true, utr: cleaned };
+}
+
+export interface SignedDepositSessionPayload {
+  nonce: string;
+  userId: number;
+  amount: number;
+  createdAtMs: number;
+  expiresAtMs: number;
+}
+
+function getDepositSessionHmacKey(secret: string): Buffer {
+  return crypto.createHash('sha256').update(secret || 'allwin-deposit-session-secret-v1').digest();
+}
+
+export function createSignedDepositSessionToken(
+  payload: SignedDepositSessionPayload,
+  secret: string
+): string {
+  const bodyObj = {
+    s: String(payload.nonce),
+    u: Number(payload.userId),
+    a: Number(Number(payload.amount).toFixed(2)),
+    c: Math.floor(payload.createdAtMs),
+    e: Math.floor(payload.expiresAtMs),
+  };
+  const encoded = Buffer.from(JSON.stringify(bodyObj), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getDepositSessionHmacKey(secret))
+    .update(encoded)
+    .digest('hex')
+    .slice(0, 32);
+  return `QRS.${encoded}.${sig}`;
+}
+
+export function verifySignedDepositSessionToken(
+  token: unknown,
+  secret: string
+): SignedDepositSessionPayload | null {
+  if (typeof token !== 'string') return null;
+  const trimmed = token.trim();
+  const parts = trimmed.split('.');
+  if (parts.length !== 3 || parts[0] !== 'QRS') return null;
+  const encoded = parts[1];
+  const sig = parts[2];
+  if (!encoded || !sig || sig.length !== 32) return null;
+
+  const expected = crypto
+    .createHmac('sha256', getDepositSessionHmacKey(secret))
+    .update(encoded)
+    .digest('hex')
+    .slice(0, 32);
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expected, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      s?: unknown;
+      u?: unknown;
+      a?: unknown;
+      c?: unknown;
+      e?: unknown;
+    };
+    const nonce = typeof parsed.s === 'string' ? parsed.s.trim() : '';
+    const userId = Number(parsed.u);
+    const amount = Number(parsed.a);
+    const createdAtMs = Number(parsed.c);
+    const expiresAtMs = Number(parsed.e);
+    if (
+      !nonce ||
+      !Number.isInteger(userId) ||
+      userId < 0 ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !Number.isFinite(createdAtMs) ||
+      !Number.isFinite(expiresAtMs)
+    ) {
+      return null;
+    }
+    return { nonce, userId, amount: Number(amount.toFixed(2)), createdAtMs, expiresAtMs };
+  } catch {
+    return null;
+  }
 }
 
 export function createDepositWindow(nowMs = Date.now()): { createdAtMs: number; expiresAtMs: number } {

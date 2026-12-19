@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import {
   buildDefaultDepositQrSvg,
   createDepositWindow,
+  createSignedDepositSessionToken,
   DEPOSIT_SESSION_TTL_MS,
   formatCountdownMMSS,
   getRemainingSeconds,
@@ -14,16 +15,43 @@ import {
   validateQrImageDataUrl,
   validateSupportTicketInput,
   validateUtrNumber,
+  verifySignedDepositSessionToken,
 } from './depositSupport';
 
 test('validateUtrNumber accepts 12-digit UTRs and rejects short or invalid strings', () => {
-  const ok = validateUtrNumber('  4352 9081 7263  ');
+  const ok = validateUtrNumber('  4352 9081-7263  ');
   assert.equal(ok.ok, true);
   if (ok.ok) assert.equal(ok.utr, '435290817263');
 
   assert.equal(validateUtrNumber('').ok, false);
   assert.equal(validateUtrNumber('12345').ok, false);
   assert.equal(validateUtrNumber('43529081<script>').ok, false);
+});
+
+test('signed deposit session tokens verify across lambdas and reject tampering', () => {
+  const secret = 'test-deposit-secret';
+  const win = createDepositWindow(1_700_000_000_000);
+  const token = createSignedDepositSessionToken(
+    {
+      nonce: 'abc12345',
+      userId: 10007,
+      amount: 300,
+      createdAtMs: win.createdAtMs,
+      expiresAtMs: win.expiresAtMs,
+    },
+    secret
+  );
+  assert.ok(token.startsWith('QRS.'));
+  const verified = verifySignedDepositSessionToken(token, secret);
+  assert.ok(verified);
+  assert.equal(verified?.userId, 10007);
+  assert.equal(verified?.amount, 300);
+  assert.equal(verified?.expiresAtMs, win.expiresAtMs);
+
+  const tampered = token.slice(0, -1) + (token.endsWith('a') ? 'b' : 'a');
+  assert.equal(verifySignedDepositSessionToken(tampered, secret), null);
+  assert.equal(verifySignedDepositSessionToken(token, 'wrong-secret'), null);
+  assert.equal(verifySignedDepositSessionToken('QRS-LEGACY-1234', secret), null);
 });
 
 test('5-minute deposit timer calculations handle active and expired windows accurately', () => {

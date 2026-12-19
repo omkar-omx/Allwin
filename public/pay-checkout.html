@@ -362,16 +362,40 @@
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    const amount = Math.max(100, Number(params.get('amount') || 500));
-    const uid = Number(params.get('uid') || 10001);
+    const amount = Math.max(1, Number(params.get('amount') || 500));
+    const paramUid = Number(params.get('uid') || 0);
+    let uid = Number.isInteger(paramUid) && paramUid > 0 ? paramUid : 0;
+
+    function getStoredToken() {
+      try {
+        return (
+          localStorage.getItem('token') ||
+          localStorage.getItem('Authorization') ||
+          sessionStorage.getItem('token') ||
+          ''
+        );
+      } catch {
+        return '';
+      }
+    }
+
+    function authHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      const tok = getStoredToken();
+      if (tok) {
+        headers.Authorization = tok.startsWith('Bearer ') ? tok : 'Bearer ' + tok;
+      }
+      return headers;
+    }
 
     const formattedAmount = '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     document.getElementById('displayAmount').textContent = formattedAmount;
     document.getElementById('displayRowAmount').textContent = formattedAmount;
-    document.getElementById('displayUid').textContent = '#' + uid;
-    document.getElementById('supportHelpLink').href = '/support?category=deposit&uid=' + encodeURIComponent(String(uid));
+    document.getElementById('displayUid').textContent = uid > 0 ? '#' + uid : 'Connecting...';
+    document.getElementById('supportHelpLink').href =
+      '/support?category=deposit' + (uid > 0 ? '&uid=' + encodeURIComponent(String(uid)) : '');
 
-    const storageKey = `allwin_qr_session_${uid}_${amount}`;
+    const storageKey = `allwin_qr_session_${uid || 'auth'}_${amount}`;
     let activeSessionId = '';
     let expiresAtMs = 0;
     let countdownInterval = null;
@@ -478,24 +502,34 @@
       try {
         const res = await fetch('/api/deposit/session', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders(),
           body: JSON.stringify({
-            userId: uid,
+            userId: uid > 0 ? uid : undefined,
             amount,
             sessionId: savedSessionId || undefined,
           }),
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'Unable to start payment session.');
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        if (!res.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || 'Unable to start payment session.');
         }
         activeSessionId = data.sessionId;
+        if (Number(data.userId) > 0) {
+          uid = Number(data.userId);
+          document.getElementById('displayUid').textContent = '#' + uid;
+          document.getElementById('supportHelpLink').href = '/support?category=deposit&uid=' + encodeURIComponent(String(uid));
+        }
         expiresAtMs = Number(data.expiresAtMs);
         sessionStorage.setItem(storageKey, activeSessionId);
         setExpiredState(false);
         startCountdown();
       } catch (err) {
-        showStatus(err.message || 'Could not start deposit timer.', true);
+        showStatus((err && err.message) || 'Could not start deposit timer.', true);
       }
     }
 
@@ -515,7 +549,7 @@
         return;
       }
 
-      const utr = document.getElementById('utrInput').value.trim().replace(/\s+/g, '');
+      const utr = document.getElementById('utrInput').value.trim().replace(/[\s-]+/g, '').toUpperCase();
       if (!/^[A-Za-z0-9]{10,22}$/.test(utr)) {
         showStatus('Please enter a valid 10 to 22 character UTR number (e.g. 12-digit UPI UTR).', true);
         document.getElementById('utrInput').focus();
@@ -527,22 +561,34 @@
       btn.textContent = 'Submitting UTR...';
 
       try {
+        if (!activeSessionId) {
+          await initDepositSession(true);
+        }
+        if (!activeSessionId) {
+          throw new Error('Could not initialize payment session. Please tap Start New 5-Minute Session.');
+        }
         const res = await fetch('/api/deposit/submit', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders(),
           body: JSON.stringify({
             sessionId: activeSessionId,
-            userId: uid,
+            userId: uid > 0 ? uid : undefined,
             amount,
             utr,
           }),
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        if (!res.ok || !data || !data.ok) {
           if (res.status === 410) {
+            sessionStorage.removeItem(storageKey);
             setExpiredState(true);
           }
-          throw new Error(data.error || 'Deposit submission failed.');
+          throw new Error((data && data.error) || 'Deposit submission failed.');
         }
 
         isSubmitted = true;

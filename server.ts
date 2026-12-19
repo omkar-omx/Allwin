@@ -26,6 +26,7 @@ import {
   bankCardsByUser,
   type BankCardRecord,
   betsByUser,
+  bumpTxSeq,
   demoUser,
   depositSessions,
   expireStaleLiveChatSessions,
@@ -57,12 +58,14 @@ import {
 import {
   buildDefaultDepositQrSvg,
   createDepositWindow,
+  createSignedDepositSessionToken,
   DEPOSIT_SESSION_TTL_MS,
   getRemainingSeconds,
   isAllowedThirdPartyGame,
   isDepositSessionExpired,
   validateSupportTicketInput,
   validateUtrNumber,
+  verifySignedDepositSessionToken,
 } from './src/server/depositSupport.ts';
 import {
   buildVipBenefitsForLevel,
@@ -96,7 +99,7 @@ import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
 import { aviatorEngine, ensureAviatorSynced, getAviatorSyncVersion, withAviatorTransaction } from './src/server/aviatorStore.ts';
 import { isSqlConfigured } from './src/db/index.ts';
-import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync, isSqlHydrated } from './src/db/sqlSync.ts';
+import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync, isSqlHydrated, submitDepositAtomicToSql } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
 
@@ -296,8 +299,7 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
       cleanPath.startsWith('/admin/api') ||
       (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
       (req.method === 'POST' &&
-        (cleanPath.startsWith('/api/deposit/submit') ||
-          cleanPath.startsWith('/api/support/tickets') ||
+        (cleanPath.startsWith('/api/support/tickets') ||
           cleanPath.startsWith('/api/live-chat/')));
     await ensureSqlHydrated(forceRefresh);
     next();
@@ -2364,9 +2366,19 @@ app.get('/api/deposit/info', (_req, res) => {
   });
 });
 
+const usedDepositSessions = new Set<string>();
+
+function getDepositSessionSecret(): string {
+  return process.env['DATABASE_URL'] || process.env['JWT_SECRET'] || 'allwin-deposit-session-secret-v1';
+}
+
 app.post('/api/deposit/session', (req, res) => {
   const authUser = getAuthUser(req);
-  const userId = authUser?.id || Number(req.body?.userId || demoUser.id);
+  const bodyUid = Number(req.body?.userId || 0);
+  const userId =
+    authUser?.id ||
+    (Number.isInteger(bodyUid) && bodyUid > 0 && usersById.has(bodyUid) ? bodyUid : 0) ||
+    demoUser.id;
   const requestedSessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
 
   const depCheck = validateDepositAmount(req.body?.amount, siteSettings.minDeposit, siteSettings.maxDeposit);
@@ -2376,8 +2388,20 @@ app.post('/api/deposit/session', (req, res) => {
   const amount = depCheck.amount;
 
   const nowMs = Date.now();
-  if (requestedSessionId) {
-    const existing = depositSessions.get(requestedSessionId);
+  const secret = getDepositSessionSecret();
+  if (requestedSessionId && !usedDepositSessions.has(requestedSessionId)) {
+    const signedExisting = verifySignedDepositSessionToken(requestedSessionId, secret);
+    const memExisting = depositSessions.get(requestedSessionId);
+    const existing = signedExisting
+      ? {
+          sessionId: requestedSessionId,
+          userId: signedExisting.userId,
+          amount: signedExisting.amount,
+          createdAtMs: signedExisting.createdAtMs,
+          expiresAtMs: signedExisting.expiresAtMs,
+          used: Boolean(memExisting?.used || usedDepositSessions.has(requestedSessionId)),
+        }
+      : memExisting;
     if (
       existing &&
       !existing.used &&
@@ -2398,11 +2422,22 @@ app.post('/api/deposit/session', (req, res) => {
   }
 
   const { createdAtMs, expiresAtMs } = createDepositWindow(nowMs);
-  const sessionId = `QRS-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+  const nonce = crypto.randomBytes(8).toString('hex').toUpperCase();
+  const cleanAmount = Number(amount.toFixed(2));
+  const sessionId = createSignedDepositSessionToken(
+    {
+      nonce,
+      userId,
+      amount: cleanAmount,
+      createdAtMs,
+      expiresAtMs,
+    },
+    secret
+  );
   depositSessions.set(sessionId, {
     sessionId,
     userId,
-    amount: Number(amount.toFixed(2)),
+    amount: cleanAmount,
     createdAtMs,
     expiresAtMs,
     used: false,
@@ -2421,29 +2456,37 @@ app.post('/api/deposit/session', (req, res) => {
     ok: true,
     sessionId,
     userId,
-    amount: Number(amount.toFixed(2)),
+    amount: cleanAmount,
     createdAtMs,
     expiresAtMs,
     remainingSeconds: getRemainingSeconds(expiresAtMs, nowMs),
   });
 });
 
-app.post('/api/deposit/submit', (req, res) => {
+app.post('/api/deposit/submit', async (req, res) => {
   const authUser = getAuthUser(req);
   const sessionId = String(req.body?.sessionId || '').trim();
-  const requestedUserId = authUser?.id || Number(req.body?.userId || 0);
+  const requestedUserId = Number(req.body?.userId || 0);
   const utrCheck = validateUtrNumber(req.body?.utr ?? req.body?.reference);
-  const depCheck = validateDepositAmount(req.body?.amount, siteSettings.minDeposit, siteSettings.maxDeposit);
-  if (!depCheck.ok) {
-    return res.status(400).json({ ok: false, error: depCheck.error });
-  }
-  const amount = depCheck.amount;
   if (!utrCheck.ok) {
     return res.status(400).json({ ok: false, error: utrCheck.error });
   }
 
   const nowMs = Date.now();
-  const session = sessionId ? depositSessions.get(sessionId) : null;
+  const secret = getDepositSessionSecret();
+  const signed = verifySignedDepositSessionToken(sessionId, secret);
+  const memSession = sessionId ? depositSessions.get(sessionId) : null;
+  const session = signed
+    ? {
+        sessionId,
+        userId: signed.userId,
+        amount: signed.amount,
+        createdAtMs: signed.createdAtMs,
+        expiresAtMs: signed.expiresAtMs,
+        used: Boolean(memSession?.used || usedDepositSessions.has(sessionId)),
+      }
+    : memSession;
+
   if (!session) {
     return res.status(410).json({ ok: false, error: 'Payment session not found or expired. Please start a new 5-minute QR session.' });
   }
@@ -2454,6 +2497,48 @@ app.post('/api/deposit/submit', (req, res) => {
     return res.status(410).json({ ok: false, error: 'The 5-minute payment timer expired. Please start a new QR deposit session.' });
   }
 
+  const depCheck = validateDepositAmount(session.amount ?? req.body?.amount, siteSettings.minDeposit, siteSettings.maxDeposit);
+  if (!depCheck.ok) {
+    return res.status(400).json({ ok: false, error: depCheck.error });
+  }
+
+  const resolvedUserId =
+    authUser?.id ||
+    (Number.isInteger(requestedUserId) && requestedUserId > 0 && requestedUserId !== demoUser.id
+      ? requestedUserId
+      : session.userId || demoUser.id);
+  const now = nowStr();
+
+  if (isSqlConfigured()) {
+    const sqlOut = await submitDepositAtomicToSql({
+      userId: resolvedUserId,
+      amount: Number(session.amount.toFixed(2)),
+      utr: utrCheck.utr,
+      nowStr: now,
+    });
+    if (!sqlOut.ok) {
+      return res.status(sqlOut.status).json({ ok: false, error: sqlOut.error });
+    }
+    usedDepositSessions.add(sessionId);
+    if (usedDepositSessions.size > 1000) {
+      usedDepositSessions.clear();
+    }
+    if (memSession) {
+      memSession.used = true;
+      memSession.txId = sqlOut.transaction.id;
+    }
+    bumpTxSeq(sqlOut.nextTxSeq);
+    if (!transactions.some((t) => t.id === sqlOut.transaction.id)) {
+      transactions.unshift(sqlOut.transaction);
+    }
+    const targetUser = usersById.get(resolvedUserId);
+    return res.json({
+      ok: true,
+      transaction: sqlOut.transaction,
+      balance: targetUser?.balance ?? 0,
+    });
+  }
+
   const duplicate = transactions.find(
     (t) => t.type === 'deposit' && t.reference.trim().toUpperCase() === utrCheck.utr
   );
@@ -2461,10 +2546,8 @@ app.post('/api/deposit/submit', (req, res) => {
     return res.status(409).json({ ok: false, error: 'This UTR number has already been submitted.' });
   }
 
-  const resolvedUserId = requestedUserId || session.userId || demoUser.id;
   const targetUser = usersById.get(resolvedUserId) || demoUser;
   const txId = allocateTxId('DEP');
-  const now = nowStr();
   const record: TransactionRecord = {
     id: txId,
     type: 'deposit',
@@ -2477,8 +2560,11 @@ app.post('/api/deposit/submit', (req, res) => {
     createdAt: now,
     updatedAt: now,
   };
-  session.used = true;
-  session.txId = txId;
+  usedDepositSessions.add(sessionId);
+  if (memSession) {
+    memSession.used = true;
+    memSession.txId = txId;
+  }
   transactions.unshift(record);
   persistStoreToDisk();
 

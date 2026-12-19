@@ -313,11 +313,15 @@ async function performSqlHydration(): Promise<void> {
     const seq = seqRows[0];
     const maxUserId = hydratedUsers.reduce((m, u) => Math.max(m, u.id), 10003);
     const maxBankId = bankRows.reduce((m, b) => Math.max(m, b.bid), 2001);
+    const maxTxSeq = hydratedTransactions.reduce((m, t) => {
+      const match = /^(?:DEP|WDR)-(\d+)$/i.exec(t.id);
+      return match ? Math.max(m, Number(match[1])) : m;
+    }, 1004);
     const avRow = aviatorRows[0];
 
     bridge.applyHydratedSnapshot({
       nextUserId: Math.max(seq?.nextUserId ?? 10004, maxUserId + 1),
-      nextTxSeq: Math.max(seq?.nextTxSeq ?? 1005, hydratedTransactions.length + 1001),
+      nextTxSeq: Math.max(seq?.nextTxSeq ?? 1005, maxTxSeq + 1, hydratedTransactions.length + 1001),
       nextBankId: Math.max(seq?.nextBankId ?? 2002, maxBankId + 1),
       nextTicketSeq: Math.max(seq?.nextTicketSeq ?? 1002, hydratedTickets.length + 1001),
       nextLiveChatSeq: Math.max(seq?.nextLiveChatSeq ?? 1001, hydratedLiveChats.length + 1001),
@@ -424,11 +428,11 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
         .onConflictDoUpdate({
           target: appSequences.id,
           set: {
-            nextUserId: sql`excluded.next_user_id`,
-            nextTxSeq: sql`excluded.next_tx_seq`,
-            nextBankId: sql`excluded.next_bank_id`,
-            nextTicketSeq: sql`excluded.next_ticket_seq`,
-            nextLiveChatSeq: sql`excluded.next_live_chat_seq`,
+            nextUserId: sql`GREATEST(${appSequences.nextUserId}, excluded.next_user_id)`,
+            nextTxSeq: sql`GREATEST(${appSequences.nextTxSeq}, excluded.next_tx_seq)`,
+            nextBankId: sql`GREATEST(${appSequences.nextBankId}, excluded.next_bank_id)`,
+            nextTicketSeq: sql`GREATEST(${appSequences.nextTicketSeq}, excluded.next_ticket_seq)`,
+            nextLiveChatSeq: sql`GREATEST(${appSequences.nextLiveChatSeq}, excluded.next_live_chat_seq)`,
             updatedAt: new Date(),
           },
         });
@@ -1238,4 +1242,131 @@ export async function flushSqlSync(): Promise<void> {
     return;
   }
   await writeSnapshotToSql(bridge.getSnapshot());
+}
+
+export type AtomicDepositSqlResult =
+  | { ok: true; transaction: TransactionRecord; nextTxSeq: number }
+  | { ok: false; status: number; error: string };
+
+export async function submitDepositAtomicToSql(opts: {
+  userId: number;
+  amount: number;
+  utr: string;
+  nowStr: string;
+}): Promise<AtomicDepositSqlResult> {
+  const cleanUtr = opts.utr.trim().toUpperCase();
+  const cleanAmount = Number(Number(opts.amount).toFixed(2));
+
+  try {
+    const out = await db.transaction(async (tx): Promise<AtomicDepositSqlResult> => {
+      const userRows = await tx
+        .select({ id: usersTable.id, mobile: usersTable.mobile })
+        .from(usersTable)
+        .where(sql`${usersTable.id} = ${opts.userId}`)
+        .limit(1);
+      const userRow = userRows[0];
+      if (!userRow) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Account not found. Please sign in to your account and open Deposit from Wallet.',
+        };
+      }
+
+      const dupRows = await tx.execute(sql`
+        SELECT id FROM transactions
+        WHERE type = 'deposit' AND upper(trim(reference)) = ${cleanUtr}
+        LIMIT 1
+      `);
+      const dupList = (dupRows as { rows?: Array<Record<string, unknown>> }).rows || [];
+      if (dupList.length > 0) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'This UTR number has already been submitted.',
+        };
+      }
+
+      await tx
+        .insert(appSequences)
+        .values({
+          id: 1,
+          nextUserId: 10004,
+          nextTxSeq: 1005,
+          nextBankId: 2002,
+          nextTicketSeq: 1002,
+          nextLiveChatSeq: 1001,
+          updatedAt: new Date(),
+        })
+        .onConflictDoNothing({ target: appSequences.id });
+
+      const seqRes = await tx.execute(sql`
+        SELECT next_tx_seq AS "nextTxSeq"
+        FROM app_sequences
+        WHERE id = 1
+        FOR UPDATE
+      `);
+      const currentSeq = Number(
+        ((seqRes as { rows?: Array<Record<string, unknown>> }).rows?.[0]?.nextTxSeq) || 1005
+      );
+
+      const maxRes = await tx.execute(sql`
+        SELECT COALESCE(MAX((substring(id from '([0-9]+)$'))::int), 1004) AS "maxSeq"
+        FROM transactions
+        WHERE id ~ '^(DEP|WDR)-[0-9]+$'
+      `);
+      const maxExisting = Number(
+        ((maxRes as { rows?: Array<Record<string, unknown>> }).rows?.[0]?.maxSeq) || 1004
+      );
+
+      const allocatedSeq = Math.max(currentSeq, maxExisting + 1);
+      const nextTxSeq = allocatedSeq + 1;
+      const txId = `DEP-${allocatedSeq}`;
+
+      await tx
+        .update(appSequences)
+        .set({ nextTxSeq, updatedAt: new Date() })
+        .where(sql`${appSequences.id} = 1`);
+
+      const record: TransactionRecord = {
+        id: txId,
+        type: 'deposit',
+        userId: userRow.id,
+        mobile: userRow.mobile,
+        amount: cleanAmount,
+        channel: 'QR Pay',
+        reference: cleanUtr,
+        status: 'pending',
+        createdAt: opts.nowStr,
+        updatedAt: opts.nowStr,
+      };
+
+      await tx.insert(transactionsTable).values({
+        id: record.id,
+        type: record.type,
+        userId: record.userId,
+        mobile: record.mobile,
+        amount: record.amount,
+        channel: record.channel,
+        reference: record.reference,
+        status: record.status,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+      });
+
+      return { ok: true, transaction: record, nextTxSeq };
+    });
+
+    if (out.ok) {
+      lastHydratedAt = Date.now();
+    }
+    return out;
+  } catch (err) {
+    console.error('Atomic deposit SQL submit failed:', err);
+    return {
+      ok: false,
+      status: 503,
+      error: 'Database is temporarily unavailable. Please try submitting your UTR again.',
+    };
+  }
 }
