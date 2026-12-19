@@ -1,5 +1,5 @@
 import { waitUntil } from '@vercel/functions';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { db, isSqlConfigured } from './index.ts';
 import {
   appSequences,
@@ -882,8 +882,8 @@ export async function readAviatorAndUserFromSql(userId?: number): Promise<{
         .select({
           roundId: aviatorState.roundId,
           version: aviatorState.version,
-          history: aviatorState.history,
-          myBetHistory: aviatorState.myBetHistory,
+          history: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.history} ELSE '[]'::jsonb END`,
+          myBetHistory: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.myBetHistory} ELSE '[]'::jsonb END`,
           liveState: aviatorState.liveState,
           userId: usersTable.id,
           userBalance: usersTable.balance,
@@ -901,8 +901,8 @@ export async function readAviatorAndUserFromSql(userId?: number): Promise<{
       .select({
         roundId: aviatorState.roundId,
         version: aviatorState.version,
-        history: aviatorState.history,
-        myBetHistory: aviatorState.myBetHistory,
+        history: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.history} ELSE '[]'::jsonb END`,
+        myBetHistory: sql`CASE WHEN ${aviatorState.liveState} IS NULL THEN ${aviatorState.myBetHistory} ELSE '[]'::jsonb END`,
         liveState: aviatorState.liveState,
         userId: sql<number | null>`NULL`,
         userBalance: sql<number | null>`NULL`,
@@ -965,67 +965,6 @@ export async function readAviatorAndUserFromSql(userId?: number): Promise<{
   };
 }
 
-export async function hydrateSingleUserFromSql(userId: number): Promise<void> {
-  if (!isSqlConfigured() || !bridge || !Number.isInteger(userId) || userId <= 0) return;
-  try {
-    const [uRows, sRows] = await Promise.all([
-      db.select().from(usersTable).where(sql`${usersTable.id} = ${userId}`).limit(1),
-      db
-        .select({
-          aviatorMinBet: siteSettingsTable.aviatorMinBet,
-          aviatorMaxBet: siteSettingsTable.aviatorMaxBet,
-          welcomeBonusRequiresDeposit: siteSettingsTable.welcomeBonusRequiresDeposit,
-        })
-        .from(siteSettingsTable)
-        .limit(1),
-    ]);
-    const r = uRows[0];
-    const s = sRows[0];
-    if (s) {
-      const snap = bridge.getSnapshot();
-      bridge.applyHydratedSnapshot({
-        siteSettings: {
-          ...snap.siteSettings,
-          aviatorMinBet: Number(s.aviatorMinBet || snap.siteSettings.aviatorMinBet),
-          aviatorMaxBet: Number(s.aviatorMaxBet || snap.siteSettings.aviatorMaxBet),
-          welcomeBonusRequiresDeposit: Boolean(s.welcomeBonusRequiresDeposit),
-        },
-      });
-    }
-    if (r) {
-      const existing = bridge.getSnapshot().users;
-      const mapped: UserAccount = {
-        id: r.id,
-        mobile: r.mobile,
-        password: r.password,
-        nickName: r.nickName,
-        owncode: r.owncode,
-        invitecode: r.invitecode,
-        balance: Number(r.balance || 0),
-        lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
-        hasDeposited: Boolean(r.hasDeposited),
-        vipLevel: Number(r.vipLevel || 0),
-        vipExp: Number(r.vipExp || 0),
-        claimedVipRewards: Array.isArray(r.claimedVipRewards) ? r.claimedVipRewards : [],
-        vipRecords: Array.isArray(r.vipRecords) ? r.vipRecords : [],
-        userPhoto: r.userPhoto || '1',
-        status: r.status === 0 ? 0 : 1,
-        withdrawLocked: Boolean(r.withdrawLocked),
-        withdrawLockReason: r.withdrawLockReason || '',
-        liveChatAllowed: Boolean(r.liveChatAllowed),
-        createdate: r.createdate,
-        lastLogin: r.lastLogin,
-        token: r.token,
-      };
-      const merged = existing.filter((u) => u.id !== mapped.id);
-      merged.push(mapped);
-      bridge.applyHydratedSnapshot({ users: merged });
-    }
-  } catch (err) {
-    console.error('Failed fast user/limits load for Aviator:', err);
-  }
-}
-
 export async function mutateAviatorStateLocked<T>(opts: {
   userIds?: number[];
   tryAdvisoryLock?: boolean;
@@ -1039,68 +978,31 @@ export async function mutateAviatorStateLocked<T>(opts: {
   getModifiedUsersAfter: () => Array<{ id: number; balance: number; vipExp: number; vipLevel: number }>;
 }): Promise<{ result: T; version: number; skipped?: boolean }> {
   return await db.transaction(async (tx) => {
-    const staticIds = (opts.userIds || []).filter((id) => Number.isInteger(id) && id > 0);
-    const lockClause = opts.tryAdvisoryLock ? sql.raw('FOR UPDATE SKIP LOCKED') : sql.raw('FOR UPDATE');
-    const staticIdsJson = JSON.stringify(staticIds);
-
-    const runCombinedRead = async () => {
-      const res = await tx.execute(sql`
-        WITH av AS MATERIALIZED (
-          SELECT
-            round_id AS "roundId",
-            version,
-            history,
-            my_bet_history AS "myBetHistory",
-            live_state AS "liveState"
-          FROM aviator_state
-          WHERE id = 1
-          ${lockClause}
-        ),
-        raw_ids AS (
-          SELECT value::int AS id
-          FROM jsonb_array_elements_text(${staticIdsJson}::jsonb) AS value
-          WHERE value ~ '^[0-9]+$'
-          UNION
-          SELECT (elem->>'userId')::int AS id
-          FROM av, jsonb_array_elements(COALESCE(av."liveState"->'activeBets', '[]'::jsonb)) AS elem
-          WHERE (elem->>'userId') ~ '^[0-9]+$'
-          UNION
-          SELECT (elem->>'userId')::int AS id
-          FROM av, jsonb_array_elements(COALESCE(av."liveState"->'queuedBets', '[]'::jsonb)) AS elem
-          WHERE (elem->>'userId') ~ '^[0-9]+$'
-        ),
-        ordered_users AS MATERIALIZED (
-          SELECT
-            u.id,
-            u.balance,
-            u.locked_welcome_bonus AS "lockedWelcomeBonus",
-            u.has_deposited AS "hasDeposited",
-            u.vip_level AS "vipLevel",
-            u.vip_exp AS "vipExp"
-          FROM users u
-          JOIN raw_ids r ON r.id = u.id
-          ORDER BY u.id ASC
-          FOR UPDATE OF u
-        )
-        SELECT
-          (SELECT row_to_json(av) FROM av) AS av,
-          (SELECT COALESCE(json_agg(ordered_users), '[]'::json) FROM ordered_users) AS "lockedUsers"
-      `);
-      const firstRow = (res as { rows?: Array<Record<string, unknown>> }).rows?.[0];
-      return {
-        avRow: (firstRow?.av as Record<string, unknown> | null | undefined) ?? null,
-        lockedUsers: Array.isArray(firstRow?.lockedUsers)
-          ? (firstRow.lockedUsers as Array<Record<string, unknown>>)
-          : [],
-      };
-    };
-
-    let { avRow, lockedUsers } = await runCombinedRead();
-
-    if (!avRow) {
-      if (opts.tryAdvisoryLock) {
+    await tx.execute(sql`SET LOCAL lock_timeout = '3000'`);
+    await tx.execute(sql`SET LOCAL idle_in_transaction_session_timeout = '8000'`);
+    if (opts.tryAdvisoryLock) {
+      const lockRes = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(991001) AS acquired`);
+      const row0 = (lockRes as unknown as Array<{ acquired?: boolean }>)?.[0];
+      if (row0 && row0.acquired === false) {
         return { result: undefined as unknown as T, version: 0, skipped: true };
       }
+    } else {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(991001)`);
+    }
+
+    let avRows = await tx
+      .select({
+        roundId: aviatorState.roundId,
+        version: aviatorState.version,
+        history: aviatorState.history,
+        myBetHistory: aviatorState.myBetHistory,
+        liveState: aviatorState.liveState,
+      })
+      .from(aviatorState)
+      .where(sql`${aviatorState.id} = 1`)
+      .for('update');
+
+    if (avRows.length === 0) {
       await tx
         .insert(aviatorState)
         .values({
@@ -1112,14 +1014,23 @@ export async function mutateAviatorStateLocked<T>(opts: {
           liveState: null,
         })
         .onConflictDoNothing();
-      const retry = await runCombinedRead();
-      avRow = retry.avRow;
-      lockedUsers = retry.lockedUsers;
+      avRows = await tx
+        .select({
+          roundId: aviatorState.roundId,
+          version: aviatorState.version,
+          history: aviatorState.history,
+          myBetHistory: aviatorState.myBetHistory,
+          liveState: aviatorState.liveState,
+        })
+        .from(aviatorState)
+        .where(sql`${aviatorState.id} = 1`)
+        .for('update');
     }
 
+    const avRow = avRows[0];
     const sqlState: AviatorPersistedState | null = avRow
       ? {
-          roundId: Number(avRow.roundId || 10001),
+          roundId: avRow.roundId,
           version: Number(avRow.version || 1),
           history: Array.isArray(avRow.history) ? avRow.history : [],
           myBetHistory: Array.isArray(avRow.myBetHistory) ? avRow.myBetHistory : [],
@@ -1130,18 +1041,46 @@ export async function mutateAviatorStateLocked<T>(opts: {
         }
       : null;
 
+    const liveObj = (sqlState?.liveState || {}) as {
+      activeBets?: Array<{ userId?: number }>;
+      queuedBets?: Array<{ userId?: number }>;
+    };
+    const allIds = new Set<number>();
+    for (const id of opts.userIds || []) {
+      if (Number.isInteger(id) && id > 0) allIds.add(id);
+    }
+    for (const b of liveObj.activeBets || []) {
+      if (typeof b?.userId === 'number' && Number.isInteger(b.userId) && b.userId > 0) allIds.add(b.userId);
+    }
+    for (const q of liveObj.queuedBets || []) {
+      if (typeof q?.userId === 'number' && Number.isInteger(q.userId) && q.userId > 0) allIds.add(q.userId);
+    }
+
     const freshUsers = new Map<number, AviatorSqlUserBalanceRow>();
-    for (const r of lockedUsers) {
-      const uid = Number(r.id);
-      if (!Number.isInteger(uid) || uid <= 0) continue;
-      freshUsers.set(uid, {
-        id: uid,
-        balance: Number(r.balance || 0),
-        lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
-        hasDeposited: Boolean(r.hasDeposited),
-        vipLevel: Number(r.vipLevel || 0),
-        vipExp: Number(r.vipExp || 0),
-      });
+    const idList = Array.from(allIds);
+    if (idList.length > 0) {
+      const uRows = await tx
+        .select({
+          id: usersTable.id,
+          balance: usersTable.balance,
+          lockedWelcomeBonus: usersTable.lockedWelcomeBonus,
+          hasDeposited: usersTable.hasDeposited,
+          vipLevel: usersTable.vipLevel,
+          vipExp: usersTable.vipExp,
+        })
+        .from(usersTable)
+        .where(inArray(usersTable.id, idList))
+        .for('update');
+      for (const r of uRows) {
+        freshUsers.set(r.id, {
+          id: r.id,
+          balance: Number(r.balance || 0),
+          lockedWelcomeBonus: Number(r.lockedWelcomeBonus || 0),
+          hasDeposited: Boolean(r.hasDeposited),
+          vipLevel: Number(r.vipLevel || 0),
+          vipExp: Number(r.vipExp || 0),
+        });
+      }
     }
 
     opts.onApplySqlState(sqlState, freshUsers);
@@ -1152,52 +1091,28 @@ export async function mutateAviatorStateLocked<T>(opts: {
     const afterSnap = opts.getSnapshotAfter();
     const nextVersion = Number(avRow?.version || 1) + 1;
 
-    const modifiedUsers = opts.getModifiedUsersAfter().map((mod) => ({
-      id: Math.trunc(mod.id),
-      balance: Number(mod.balance),
-      vip_exp: Math.round(Number(mod.vipExp || 0)),
-      vip_level: Math.trunc(Number(mod.vipLevel || 0)),
-    }));
+    await tx
+      .update(aviatorState)
+      .set({
+        roundId: afterSnap.roundId ?? 10001,
+        version: nextVersion,
+        history: afterSnap.history ?? [],
+        myBetHistory: afterSnap.myBetHistory ?? [],
+        liveState: afterSnap.liveState ?? null,
+        updatedAt: new Date(),
+      })
+      .where(sql`${aviatorState.id} = 1`);
 
-    if (modifiedUsers.length === 0) {
+    for (const mod of opts.getModifiedUsersAfter()) {
       await tx
-        .update(aviatorState)
+        .update(usersTable)
         .set({
-          roundId: afterSnap.roundId ?? 10001,
-          version: nextVersion,
-          history: afterSnap.history ?? [],
-          myBetHistory: afterSnap.myBetHistory ?? [],
-          liveState: afterSnap.liveState ?? null,
+          balance: mod.balance,
+          vipExp: mod.vipExp,
+          vipLevel: mod.vipLevel,
           updatedAt: new Date(),
         })
-        .where(sql`${aviatorState.id} = 1`);
-    } else {
-      const historyJson = JSON.stringify(afterSnap.history ?? []);
-      const myBetHistoryJson = JSON.stringify(afterSnap.myBetHistory ?? []);
-      const liveStateJson = afterSnap.liveState ? JSON.stringify(afterSnap.liveState) : null;
-      const usersJson = JSON.stringify(modifiedUsers);
-      await tx.execute(sql`
-        WITH upd_av AS (
-          UPDATE aviator_state
-          SET
-            round_id = ${afterSnap.roundId ?? 10001},
-            version = ${nextVersion},
-            history = ${historyJson}::jsonb,
-            my_bet_history = ${myBetHistoryJson}::jsonb,
-            live_state = ${liveStateJson}::jsonb,
-            updated_at = NOW()
-          WHERE id = 1
-        )
-        UPDATE users AS u
-        SET
-          balance = v.balance,
-          vip_exp = v.vip_exp,
-          vip_level = v.vip_level,
-          updated_at = NOW()
-        FROM jsonb_to_recordset(${usersJson}::jsonb)
-          AS v(id int, balance double precision, vip_exp int, vip_level int)
-        WHERE u.id = v.id
-      `);
+        .where(sql`${usersTable.id} = ${mod.id}`);
     }
 
     return { result, version: nextVersion };

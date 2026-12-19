@@ -105,16 +105,7 @@ function applyHydratedAviatorState(state: AviatorPersistedState, forceApply = fa
   if (live && typeof live === 'object' && typeof (live as { phase?: unknown }).phase === 'string') {
     hasPersistedLiveStateInDb = true;
     if (forceApply || incomingVer >= localAviatorVersion || localAviatorVersion === 0) {
-      const mergedSnap: Partial<AviatorLiveSnapshot> = {
-        ...(live as Partial<AviatorLiveSnapshot>),
-        ...(Array.isArray(state.history) && state.history.length > 0
-          ? { history: state.history as AviatorRoundRecord[] }
-          : {}),
-        ...(Array.isArray(state.myBetHistory) && state.myBetHistory.length > 0
-          ? { myBetHistory: state.myBetHistory as AviatorBetHistoryItem[] }
-          : {}),
-      };
-      aviatorEngine.importSnapshot(mergedSnap);
+      aviatorEngine.importSnapshot(live as Partial<AviatorLiveSnapshot>);
     }
   } else {
     hasPersistedLiveStateInDb = false;
@@ -140,28 +131,25 @@ if (persistedAviatorState) {
 
 registerAviatorStateHydrator((st) => applyHydratedAviatorState(st, false));
 
-function buildCompactAviatorPersistedState(): AviatorPersistedState {
+registerAviatorStateProvider(() => {
   const full = aviatorEngine.exportSnapshot();
-  const { history, myBetHistory, ...liveCore } = full;
   return {
     roundId: full.roundId,
     version: Math.max(1, localAviatorVersion),
-    history: history.slice(0, 35),
-    myBetHistory: myBetHistory.slice(0, 100),
-    liveState: liveCore as unknown as Record<string, unknown>,
+    history: full.history,
+    myBetHistory: full.myBetHistory,
+    liveState: full as unknown as Record<string, unknown>,
   };
-}
-
-registerAviatorStateProvider(() => buildCompactAviatorPersistedState());
+});
 
 export async function withAviatorTransaction<T>(
   fn: (nowMs: number) => T,
   userIds?: number[],
   shouldCommit?: (nowMs: number) => boolean,
-  options?: { tryAdvisoryLock?: boolean; requestReceivedAtMs?: number }
+  options?: { tryAdvisoryLock?: boolean }
 ): Promise<T> {
   if (!isSqlConfigured()) {
-    return fn(options?.requestReceivedAtMs ?? Date.now());
+    return fn(Date.now());
   }
 
   const exec = async () => {
@@ -170,7 +158,6 @@ export async function withAviatorTransaction<T>(
     modifiedUserIdsInTx.clear();
     try {
       let lockedNow = Date.now();
-      let actionNow = lockedNow;
       const txRes = await mutateAviatorStateLocked({
         userIds: cleanIds,
         tryAdvisoryLock: Boolean(options?.tryAdvisoryLock),
@@ -182,16 +169,18 @@ export async function withAviatorTransaction<T>(
             applyHydratedAviatorState(sqlState, true);
           }
           lockedNow = Date.now();
-          if (typeof options?.requestReceivedAtMs === 'number' && Number.isFinite(options.requestReceivedAtMs)) {
-            const lockWait = Math.max(0, lockedNow - options.requestReceivedAtMs);
-            actionNow = lockedNow - Math.min(450, lockWait);
-          } else {
-            actionNow = lockedNow;
-          }
         },
-        shouldCommit: shouldCommit ? () => shouldCommit(actionNow) : undefined,
-        runMutation: () => fn(actionNow),
-        getSnapshotAfter: () => buildCompactAviatorPersistedState(),
+        shouldCommit: shouldCommit ? () => shouldCommit(lockedNow) : undefined,
+        runMutation: () => fn(lockedNow),
+        getSnapshotAfter: () => {
+          const full = aviatorEngine.exportSnapshot();
+          return {
+            roundId: full.roundId,
+            history: full.history,
+            myBetHistory: full.myBetHistory,
+            liveState: full as unknown as Record<string, unknown>,
+          };
+        },
         getModifiedUsersAfter: () => {
           const out: Array<{ id: number; balance: number; vipExp: number; vipLevel: number }> = [];
           for (const uid of modifiedUserIdsInTx) {

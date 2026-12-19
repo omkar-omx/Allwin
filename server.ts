@@ -96,13 +96,7 @@ import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
 import { aviatorEngine, ensureAviatorSynced, getAviatorSyncVersion, withAviatorTransaction } from './src/server/aviatorStore.ts';
 import { isSqlConfigured } from './src/db/index.ts';
-import {
-  ensureDepositQrLoaded,
-  ensureSqlHydrated,
-  flushSqlSync,
-  hydrateSingleUserFromSql,
-  isSqlHydrated,
-} from './src/db/sqlSync.ts';
+import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync, isSqlHydrated } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
 
@@ -291,7 +285,8 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
 
     const isAviatorPoll = cleanPath.startsWith('/api/aviator/') || (req.method === 'GET' && cleanPath === '/admin/api/aviator');
     if (isAviatorPoll) {
-      if (cleanPath.startsWith('/admin/') && !isSqlHydrated()) {
+      const hasToken = Boolean(req.headers.authorization || (typeof req.query?.token === 'string' && req.query.token.trim()));
+      if (!isSqlHydrated() && (hasToken || req.method !== 'GET' || cleanPath.startsWith('/admin/'))) {
         await ensureSqlHydrated(false);
       }
       return next();
@@ -2258,7 +2253,7 @@ app.get('/api/aviator/state', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const tokenUid = getTokenUserId(req);
   if (tokenUid && !usersById.has(tokenUid)) {
-    await hydrateSingleUserFromSql(tokenUid);
+    await ensureSqlHydrated(true).catch(() => {});
   }
   const authUser = getAuthUser(req);
   const syncedNow = await ensureAviatorSynced(Date.now(), authUser?.id, { deferCrashCommit: true });
@@ -2286,10 +2281,9 @@ async function handleAviatorTxAction<T extends { ok: boolean; error?: string }>(
   res: express.Response,
   action: (userId: number, now: number) => T
 ) {
-  const requestReceivedAtMs = Date.now();
   const tokenUid = getTokenUserId(req);
   if (tokenUid && !usersById.has(tokenUid)) {
-    await hydrateSingleUserFromSql(tokenUid);
+    await ensureSqlHydrated(true).catch(() => {});
   }
   const active = getAuthUser(req) || demoUser;
   const txResult = await withAviatorTransaction(
@@ -2302,8 +2296,6 @@ async function handleAviatorTxAction<T extends { ok: boolean; error?: string }>(
       };
     },
     [active.id],
-    undefined,
-    { requestReceivedAtMs },
   );
   if (!txResult.result.ok) {
     return res.status(400).json({ ok: false, error: txResult.result.error });
