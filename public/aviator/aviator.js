@@ -330,6 +330,7 @@
   const slotActionInFlight = [false, false];
   const slotPendingAction = [null, null];
   const slotDesiredQueue = [null, null];
+  const lastPointerTriggerPerf = [0, 0];
 
   function apiHeaders() {
     const h = { 'Content-Type': 'application/json' };
@@ -487,11 +488,14 @@
   async function sendSlotAction(slot, endpoint, payload, networkErrMsg, fallbackErrMsg, onSuccess) {
     slotActionInFlight[slot] = true;
     updateBetButtonLabels(getInterpolatedMultiplier());
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), 4500) : null;
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: apiHeaders(),
         body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined,
       });
       const json = await res.json();
       slotActionInFlight[slot] = false;
@@ -510,7 +514,7 @@
       }
       if (onSuccess) onSuccess(json);
       latestAppliedPollSeq = ++pollSeqCounter;
-      applyState(json.state, 35);
+      applyState(json.state, 20);
       drainDesiredSlotAction(slot);
     } catch {
       slotActionInFlight[slot] = false;
@@ -522,6 +526,8 @@
       showError('Network connection error');
       updateNetworkStatus(true, 'Network connection error — reconnecting...');
       drainDesiredSlotAction(slot);
+    } finally {
+      if (abortTimer) clearTimeout(abortTimer);
     }
   }
 
@@ -547,8 +553,8 @@
     const viewPhase = serverState?.phase || 'betting';
     slotPendingAction[slot] =
       viewPhase === 'betting'
-        ? { mode: 'cancel', title: 'Cancel', amtText: `${amount.toFixed(2)} `, curText: 'INR', expiresAt: performance.now() + 4500 }
-        : { mode: 'cancel', title: 'Cancel', amtText: 'Waiting for next round', curText: '', expiresAt: performance.now() + 4500 };
+        ? { intended: 'bet', mode: 'cancel', title: 'Cancel', amtText: `${amount.toFixed(2)} `, curText: 'INR', expiresAt: performance.now() + 4500 }
+        : { intended: 'bet', mode: 'cancel', title: 'Cancel', amtText: 'Waiting for next round', curText: '', expiresAt: performance.now() + 4500 };
     if (slotActionInFlight[slot]) {
       slotDesiredQueue[slot] = 'bet';
       updateBetButtonLabels(getInterpolatedMultiplier());
@@ -565,6 +571,7 @@
 
   async function cancelBet(slot) {
     slotPendingAction[slot] = {
+      intended: 'cancel',
       mode: 'bet',
       title: 'Bet',
       amtText: `${getStake(slot).toFixed(2)} `,
@@ -588,6 +595,7 @@
   async function cashOut(slot) {
     const activeBet = (serverState?.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
     slotPendingAction[slot] = {
+      intended: 'cashout',
       mode: 'bet',
       title: 'Bet',
       amtText: `${getStake(slot).toFixed(2)} `,
@@ -868,7 +876,15 @@
       const btn = document.getElementById(`actionBtn${slot}`);
       if (!btn) continue;
 
-      const pend = slotPendingAction[slot];
+      const activeBet = (serverState.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
+      const queuedBet = (serverState.myQueuedBets || []).find((b) => b.slot === slot);
+      let pend = slotPendingAction[slot];
+      // Never mask a live active flying bet's Cash Out button with a stale betting->cancel optimistic flip
+      if (serverState.phase === 'flying' && activeBet && pend?.intended === 'bet' && !slotDesiredQueue[slot]) {
+        slotPendingAction[slot] = null;
+        pend = null;
+      }
+
       let mode = 'bet';
       let titleText = 'Bet';
       let amtText = `${getStake(slot).toFixed(2)} `;
@@ -882,9 +898,6 @@
         curText = pend.curText;
         hasLive = pend.mode === 'cancel';
       } else {
-        const activeBet = (serverState.myActiveBets || []).find((b) => b.slot === slot && b.status === 'active');
-        const queuedBet = (serverState.myQueuedBets || []).find((b) => b.slot === slot);
-
         if (serverState.phase === 'flying' && activeBet) {
           mode = 'cashout';
           titleText = 'Cash Out';
@@ -1441,16 +1454,30 @@
     });
   });
 
+  function triggerSlotButtonAction(slot, btn) {
+    const action = btn?.dataset?.action || 'bet';
+    if (action === 'cashout') cashOut(slot);
+    else if (action === 'cancel') cancelBet(slot);
+    else placeBet(slot);
+  }
+
   [0, 1].forEach((slot) => {
     document.getElementById(`stakeInput${slot}`)?.addEventListener('input', () => {
       updateBetButtonLabels(getInterpolatedMultiplier());
     });
-    document.getElementById(`actionBtn${slot}`)?.addEventListener('click', (e) => {
-      const action = e.currentTarget.dataset.action || 'bet';
-      if (action === 'cashout') cashOut(slot);
-      else if (action === 'cancel') cancelBet(slot);
-      else placeBet(slot);
-    });
+    const btn = document.getElementById(`actionBtn${slot}`);
+    if (btn) {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        lastPointerTriggerPerf[slot] = performance.now();
+        unlockAudioSystem();
+        triggerSlotButtonAction(slot, e.currentTarget);
+      });
+      btn.addEventListener('click', (e) => {
+        if (performance.now() - lastPointerTriggerPerf[slot] < 500) return;
+        triggerSlotButtonAction(slot, e.currentTarget);
+      });
+    }
   });
 
   // Toggle Second Bet Panel (+ / -)
