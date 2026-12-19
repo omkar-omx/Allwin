@@ -4416,7 +4416,10 @@
                 <option value="open">Open</option>
               </select>
             </div>
-            <button type="submit" id="adminSendReplyBtn" class="btn btn-primary btn-sm">Send Reply</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" id="adminTicketAutoCorrectBtn" class="btn btn-outline btn-sm" title="Fix English & Hindi grammar and spelling (ignores links)"><i class="fas fa-magic"></i> Auto Correct</button>
+              <button type="submit" id="adminSendReplyBtn" class="btn btn-primary btn-sm">Send Reply</button>
+            </div>
           </div>
         </form>
       `;
@@ -5111,6 +5114,17 @@
     });
 
     document.getElementById('usersTableBody').addEventListener('click', async (e) => {
+      const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
+      if (acBtn) {
+        const input = document.getElementById('adminTicketReplyInput');
+        if (input) {
+          const { text, changed } = autoCorrectSupportText(input.value);
+          input.value = text;
+          input.focus();
+          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        }
+        return;
+      }
       const profBtn = e.target.closest('[data-profile-user]');
       if (profBtn) {
         openMemberProfile(Number(profBtn.dataset.profileUser));
@@ -5241,6 +5255,17 @@
     });
 
     document.getElementById('txTableBody').addEventListener('click', async (e) => {
+      const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
+      if (acBtn) {
+        const input = document.getElementById('adminTicketReplyInput');
+        if (input) {
+          const { text, changed } = autoCorrectSupportText(input.value);
+          input.value = text;
+          input.focus();
+          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        }
+        return;
+      }
       const profBtn = e.target.closest('[data-profile-user]');
       if (profBtn) {
         openMemberProfile(Number(profBtn.dataset.profileUser));
@@ -5456,6 +5481,17 @@
     });
 
     document.getElementById('ticketDetailCol').addEventListener('click', async (e) => {
+      const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
+      if (acBtn) {
+        const input = document.getElementById('adminTicketReplyInput');
+        if (input) {
+          const { text, changed } = autoCorrectSupportText(input.value);
+          input.value = text;
+          input.focus();
+          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        }
+        return;
+      }
       const profBtn = e.target.closest('[data-profile-user]');
       if (profBtn) {
         openMemberProfile(Number(profBtn.dataset.profileUser));
@@ -6007,6 +6043,7 @@
               <input type="file" id="lcAdminPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
               <button type="button" id="lcAdminPickPhotoBtn" class="btn btn-outline btn-sm"><i class="fas fa-camera"></i> Photo / Screenshot</button>
               <input type="text" id="lcAdminMsgInput" maxlength="2000" placeholder="Reply to customer or paste screenshot (Ctrl+V)..." style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid var(--border);background:var(--surface-alt);color:var(--text);border-radius:8px;font-size:13px;" />
+              <button type="button" id="lcAdminAutoCorrectBtn" class="btn btn-outline btn-sm" title="Fix English & Hindi grammar and spelling (ignores links)"><i class="fas fa-magic"></i> Auto Correct</button>
               <button type="submit" id="lcAdminSendBtn" class="btn btn-primary btn-sm">Send Message</button>
             </form>
           `
@@ -6185,7 +6222,136 @@
     }
 
     const lcDetailColEl = document.getElementById('lcRoomDetailCol');
-    lcDetailColEl.addEventListener('click', async (e) => {
+    function autoCorrectSupportText(raw) {
+      const original = String(raw || '');
+      if (!original.trim()) return { text: '', changed: false };
+
+      // Preserve all URLs/links untouched using safe tokens
+      const links = [];
+      let work = original.replace(/\b((?:https?:\/\/|www\.)[^\s<>"]+)/gi, (match) => {
+        const token = `__AWLINK_${links.length}__`;
+        links.push(match);
+        return token;
+      });
+
+      const dict = [
+        // Common English customer support typos
+        [/\bwidraw\b|\bwidrawl\b|\bwidthraw\b|\bwidthrawl\b|\bwithdrwal\b|\bwithdrawl\b|\bwidrawal\b|\bwithdral\b/gi, 'withdrawal'],
+        [/\bwidraws\b|\bwidthraws\b|\bwithdrawls\b/gi, 'withdrawals'],
+        [/\bwidrawing\b|\bwidthrawing\b|\bwidthralling\b|\bwithdrwing\b/gi, 'withdrawing'],
+        [/\bdeposite\b|\bdepisit\b|\bdiposit\b|\bdepost\b/gi, 'deposit'],
+        [/\bdeposites\b|\bdiposits\b/gi, 'deposits'],
+        [/\bverifcation\b|\bvarification\b|\bverifiction\b|\bveryfication\b/gi, 'verification'],
+        [/\bverfiy\b|\bvarify\b|\bveryfy\b/gi, 'verify'],
+        [/\bverfied\b|\bvarified\b/gi, 'verified'],
+        [/\baccout\b|\bacount\b|\baccnt\b|\baccoount\b/gi, 'account'],
+        [/\bcostomer\b|\bcostmer\b|\bcustmer\b|\bcustomr\b|\bcustommer\b/gi, 'customer'],
+        [/\bsuport\b|\bsuppport\b|\bsuppot\b/gi, 'support'],
+        [/\bmassage\b|\bmasage\b|\bmessege\b|\bmesage\b|\bmsg\b/gi, 'message'],
+        [/\bmassages\b|\bmesseges\b|\bmsgs\b/gi, 'messages'],
+        [/\bplz\b|\bpls\b|\bpleas\b|\bplese\b/gi, 'please'],
+        [/\bthx\b|\btnx\b|\bthnks\b|\bthnk\b/gi, 'thank you'],
+        [/\bbecoz\b|\bbcz\b|\bbcoz\b|\bbecuse\b|\bbeacuse\b/gi, 'because'],
+        [/\brecieve\b|\brecive\b|\breceve\b/gi, 'receive'],
+        [/\brecieved\b|\brecived\b/gi, 'received'],
+        [/\bproccess\b|\bproces\b/gi, 'process'],
+        [/\bproccessing\b|\bprocesing\b/gi, 'processing'],
+        [/\baprove\b|\bapprov\b|\baprov\b/gi, 'approve'],
+        [/\baproved\b|\bapprovd\b/gi, 'approved'],
+        [/\bpendng\b|\bpnding\b/gi, 'pending'],
+        [/\bimmediatly\b|\bimediately\b|\bimmidiatly\b/gi, 'immediately'],
+        [/\bsubmited\b|\bsubmittd\b/gi, 'submitted'],
+        [/\bcheak\b|\bchek\b|\bchck\b/gi, 'check'],
+        [/\brefrence\b|\brefernce\b|\brefrnce\b|\bref\s*no\.?\b/gi, 'reference number'],
+        [/\bscrenshot\b|\bscrnshot\b|\bscreensht\b|\bss\b/gi, 'screenshot'],
+        [/\bdetals\b|\bdetailes\b|\bdetaills\b/gi, 'details'],
+        [/\bproblm\b|\bprblm\b|\bprobelm\b/gi, 'problem'],
+        [/\bresolv\b|\breslve\b/gi, 'resolve'],
+        [/\bupadte\b|\bupdat\b/gi, 'update'],
+        [/\bupadted\b|\bupdatd\b/gi, 'updated'],
+        [/\bsory\b|\bsry\b/gi, 'sorry'],
+        [/\bdont\b/gi, "don't"],
+        [/\bcant\b/gi, "can't"],
+        [/\bwont\b/gi, "won't"],
+        [/\bdidnt\b/gi, "didn't"],
+        [/\bdoesnt\b/gi, "doesn't"],
+        [/\byoure\b/gi, "you're"],
+        [/\bim\b/gi, "I'm"],
+        [/\bu\b/gi, 'you'],
+        [/\bur\b/gi, 'your'],
+        [/\br\b/gi, 'are'],
+        [/\bwait\s+for\s+some\s+time\b/gi, 'please wait a short while'],
+        // Common Hindi / Hinglish customer support polish
+        [/\bapka\b/gi, 'aapka'],
+        [/\bapki\b/gi, 'aapki'],
+        [/\bapke\b/gi, 'aapke'],
+        [/\bapko\b/gi, 'aapko'],
+        [/\bhumara\b|\bhamra\b/gi, 'hamara'],
+        [/\bhumari\b|\bhamri\b/gi, 'hamari'],
+        [/\bhumare\b|\bhamre\b/gi, 'hamare'],
+        [/\bkrpaya\b|\bkripy\b|\bkirpya\b/gi, 'kripya'],
+        [/\bkijiye\b|\bkrdo\b|\bkar\s*do\b/gi, 'kijiye'],
+        [/\bkrenge\b|\bkarege\b/gi, 'karenge'],
+        [/\bho\s*jayga\b|\bho\s*jaega\b/gi, 'ho jayega'],
+        [/\bnhi\b|\bnai\b/gi, 'nahi'],
+        [/\bjaldi\s*hi\b/gi, 'jald hi'],
+        [/\bcheck\s*karke\b/gi, 'check karke'],
+        [/\bdhanyawd\b|\bdhnyawad\b/gi, 'dhanyawad'],
+        [/\bsamasy\b|\bsmasya\b/gi, 'samasya'],
+        [/\bkhata\b/gi, 'account'],
+        [/\bplz\s+wait\b/gi, 'Please wait'],
+      ];
+
+      for (const [pattern, replacement] of dict) {
+        work = work.replace(pattern, replacement);
+      }
+
+      // Clean whitespace & punctuation spacing
+      work = work
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\s+([,.!?;:])/g, '$1')
+        .replace(/([,.!?;:])([A-Za-z])/g, '$1 $2')
+        .replace(/\bi\b/g, 'I')
+        .trim();
+
+      // Capitalize first letter of each sentence
+      work = work.replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase());
+
+      // Ensure sentence ends cleanly with punctuation if it ends on a word
+      if (work && /[A-Za-z0-9]$/.test(work) && !/__AWLINK_\d+__$/.test(work)) {
+        work += '.';
+      }
+
+      // Restore protected URLs verbatim
+      links.forEach((url, idx) => {
+        work = work.replace(`__AWLINK_${idx}__`, url);
+      });
+
+      return { text: work, changed: work !== original };
+    }
+
+    if (lcDetailColEl) lcDetailColEl.addEventListener('click', async (e) => {
+      if (e.target.closest('#lcAdminAutoCorrectBtn')) {
+        const input = document.getElementById('lcAdminMsgInput');
+        if (input) {
+          const { text, changed } = autoCorrectSupportText(input.value);
+          input.value = text;
+          input.focus();
+          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        }
+        return;
+      }
+      const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
+      if (acBtn) {
+        const input = document.getElementById('adminTicketReplyInput');
+        if (input) {
+          const { text, changed } = autoCorrectSupportText(input.value);
+          input.value = text;
+          input.focus();
+          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        }
+        return;
+      }
       const profBtn = e.target.closest('[data-profile-user]');
       if (profBtn) {
         openMemberProfile(Number(profBtn.dataset.profileUser));
