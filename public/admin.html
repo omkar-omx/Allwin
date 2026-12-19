@@ -5117,11 +5117,16 @@
       const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
       if (acBtn) {
         const input = document.getElementById('adminTicketReplyInput');
-        if (input) {
-          const { text, changed } = autoCorrectSupportText(input.value);
-          input.value = text;
-          input.focus();
-          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        if (input && input.value.trim()) {
+          acBtn.disabled = true;
+          try {
+            const { text, changed, engine } = await smartAutoCorrectReply(input.value);
+            input.value = text;
+            input.focus();
+            showToast(changed ? `Auto-corrected (${engine}, links preserved)` : 'Text already looks clean!');
+          } finally {
+            acBtn.disabled = false;
+          }
         }
         return;
       }
@@ -5258,11 +5263,16 @@
       const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
       if (acBtn) {
         const input = document.getElementById('adminTicketReplyInput');
-        if (input) {
-          const { text, changed } = autoCorrectSupportText(input.value);
-          input.value = text;
-          input.focus();
-          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        if (input && input.value.trim()) {
+          acBtn.disabled = true;
+          try {
+            const { text, changed, engine } = await smartAutoCorrectReply(input.value);
+            input.value = text;
+            input.focus();
+            showToast(changed ? `Auto-corrected (${engine}, links preserved)` : 'Text already looks clean!');
+          } finally {
+            acBtn.disabled = false;
+          }
         }
         return;
       }
@@ -5484,11 +5494,16 @@
       const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
       if (acBtn) {
         const input = document.getElementById('adminTicketReplyInput');
-        if (input) {
-          const { text, changed } = autoCorrectSupportText(input.value);
-          input.value = text;
-          input.focus();
-          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        if (input && input.value.trim()) {
+          acBtn.disabled = true;
+          try {
+            const { text, changed, engine } = await smartAutoCorrectReply(input.value);
+            input.value = text;
+            input.focus();
+            showToast(changed ? `Auto-corrected (${engine}, links preserved)` : 'Text already looks clean!');
+          } finally {
+            acBtn.disabled = false;
+          }
         }
         return;
       }
@@ -5608,9 +5623,12 @@
       }
       sendBtn.disabled = true;
       try {
+        const { text: correctedMsg } = await smartAutoCorrectReply(message);
+        const finalMessage = correctedMsg || message;
+        if (input && finalMessage !== message) input.value = finalMessage;
         await api(`/tickets/${encodeURIComponent(state.selectedTicketId)}/reply`, {
           method: 'POST',
-          body: JSON.stringify({ message, status: statusSel?.value || 'in_progress' }),
+          body: JSON.stringify({ message: finalMessage, status: statusSel?.value || 'in_progress' }),
         });
         showToast(`Reply sent to ${state.selectedTicketId}`);
         await loadTickets();
@@ -6330,25 +6348,54 @@
       return { text: work, changed: work !== original };
     }
 
+    async function smartAutoCorrectReply(raw) {
+      const local = autoCorrectSupportText(raw);
+      try {
+        const res = await api('/autocorrect', {
+          method: 'POST',
+          body: JSON.stringify({ text: local.text }),
+        });
+        const finalText = (res && typeof res.text === 'string' && res.text.trim()) ? res.text : local.text;
+        return {
+          text: finalText,
+          changed: finalText !== raw,
+          engine: res?.engine || 'local',
+        };
+      } catch {
+        return { text: local.text, changed: local.changed, engine: 'local' };
+      }
+    }
+
     if (lcDetailColEl) lcDetailColEl.addEventListener('click', async (e) => {
-      if (e.target.closest('#lcAdminAutoCorrectBtn')) {
+      const lcAcBtn = e.target.closest('#lcAdminAutoCorrectBtn');
+      if (lcAcBtn) {
         const input = document.getElementById('lcAdminMsgInput');
-        if (input) {
-          const { text, changed } = autoCorrectSupportText(input.value);
-          input.value = text;
-          input.focus();
-          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        if (input && input.value.trim()) {
+          lcAcBtn.disabled = true;
+          try {
+            const { text, changed, engine } = await smartAutoCorrectReply(input.value);
+            input.value = text;
+            input.focus();
+            showToast(changed ? `Auto-corrected (${engine}, links preserved)` : 'Text already looks clean!');
+          } finally {
+            lcAcBtn.disabled = false;
+          }
         }
         return;
       }
       const acBtn = e.target.closest('#adminTicketAutoCorrectBtn');
       if (acBtn) {
         const input = document.getElementById('adminTicketReplyInput');
-        if (input) {
-          const { text, changed } = autoCorrectSupportText(input.value);
-          input.value = text;
-          input.focus();
-          showToast(changed ? 'Auto-corrected reply (links preserved)' : 'Text already looks clean!');
+        if (input && input.value.trim()) {
+          acBtn.disabled = true;
+          try {
+            const { text, changed, engine } = await smartAutoCorrectReply(input.value);
+            input.value = text;
+            input.focus();
+            showToast(changed ? `Auto-corrected (${engine}, links preserved)` : 'Text already looks clean!');
+          } finally {
+            acBtn.disabled = false;
+          }
         }
         return;
       }
@@ -6498,9 +6545,10 @@
       }
       sendBtn.disabled = true;
       try {
+        const finalText = text ? (await smartAutoCorrectReply(text)).text : '';
         const res = await api(`/live-chat/${encodeURIComponent(state.selectedLiveChatId)}/message`, {
           method: 'POST',
-          body: JSON.stringify({ text, imageDataUrl }),
+          body: JSON.stringify({ text: finalText, imageDataUrl }),
         });
         if (input) input.value = '';
         state.lcPendingImageDataUrl = '';

@@ -1691,6 +1691,82 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, importedCount });
   });
 
+  // Open-source grammar & spelling correction (LanguageTool API, protects URLs verbatim)
+  router.post('/api/autocorrect', requireAdmin, async (req, res) => {
+    const raw = String(req.body?.text || '').slice(0, 2000);
+    if (!raw.trim()) {
+      return res.json({ ok: true, text: '', changed: false, engine: 'local' });
+    }
+
+    const links: string[] = [];
+    let masked = raw.replace(/\b((?:https?:\/\/|www\.)[^\s<>"]+)/gi, (match) => {
+      const token = `AWLINKTOKEN${links.length}Z`;
+      links.push(match);
+      return token;
+    });
+
+    let engine: 'languagetool' | 'local' = 'local';
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      const params = new URLSearchParams({
+        text: masked,
+        language: 'auto',
+      });
+      const resp = await fetch('https://api.languagetool.org/v2/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
+      if (resp.ok) {
+        const data: any = await resp.json();
+        const matches: any[] = Array.isArray(data?.matches) ? data.matches : [];
+        // Apply replacements from end to start so offsets stay valid
+        const applicable = matches
+          .filter(
+            (m) =>
+              Number.isInteger(m?.offset) &&
+              Number.isInteger(m?.length) &&
+              Array.isArray(m?.replacements) &&
+              m.replacements.length > 0 &&
+              typeof m.replacements[0]?.value === 'string'
+          )
+          .sort((a, b) => b.offset - a.offset);
+
+        let updated = masked;
+        let lastStart = Infinity;
+        for (const m of applicable) {
+          const start = m.offset;
+          const end = start + m.length;
+          if (end > lastStart) continue;
+          const slice = updated.slice(start, end);
+          if (slice.includes('AWLINKTOKEN')) continue;
+          updated = updated.slice(0, start) + m.replacements[0].value + updated.slice(end);
+          lastStart = start;
+        }
+        masked = updated;
+        engine = 'languagetool';
+      }
+    } catch {
+      // Fallback gracefully to masked text if LanguageTool is unavailable
+    }
+
+    let restored = masked;
+    links.forEach((url, idx) => {
+      restored = restored.replace(`AWLINKTOKEN${idx}Z`, url);
+    });
+
+    return res.json({
+      ok: true,
+      text: restored,
+      changed: restored !== raw,
+      engine,
+    });
+  });
+
   // Intercept /admin, /admin/, and any /admin/*.php routes BEFORE express.static so raw PHP is never leaked
   router.get(['/', '/index.php', '/dashboard.php', '/*.php'], (_req, res) => {
     res.sendFile(ADMIN_HTML);
