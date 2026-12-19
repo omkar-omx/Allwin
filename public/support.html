@@ -8,8 +8,8 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      background: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #e2e8f0;
       color: #0f172a;
       min-height: 100vh;
       display: flex;
@@ -17,129 +17,127 @@
     }
     .app {
       width: 100%;
-      max-width: 520px;
+      max-width: 480px;
       min-height: 100vh;
-      background: #f7f8ff;
+      background: #f4f7fb;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 0 36px rgba(15, 23, 42, 0.1);
       position: relative;
     }
     .customer-container-header {
-      background: linear-gradient(135deg, #00b977 0%, #059669 65%, #047857 100%);
+      height: 222px;
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
       color: #ffffff;
-      padding: 0 0 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
       position: relative;
       overflow: hidden;
-    }
-    .customer-container-header::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at 82% 24%, rgba(255, 255, 255, 0.16), transparent 55%);
-      pointer-events: none;
+      flex-shrink: 0;
     }
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      background: rgba(15, 23, 42, 0.14);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      height: 48px;
+      padding: 0 12px;
+      background: rgba(15, 23, 42, 0.1);
       position: relative;
       z-index: 2;
+      flex-shrink: 0;
     }
     .topbar-title {
       font-size: 16px;
-      font-weight: 800;
+      font-weight: 600;
       letter-spacing: 0.01em;
       color: #ffffff;
       text-align: center;
       flex: 1;
     }
     .back-btn {
+      width: 54px;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 6px 11px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.2);
+      justify-content: flex-start;
       color: #ffffff;
-      font-size: 12px;
+      font-size: 20px;
       font-weight: 700;
       text-decoration: none;
       border: none;
+      background: transparent;
       cursor: pointer;
-      white-space: nowrap;
+      padding: 4px 2px;
     }
-    .back-btn:hover { background: rgba(255, 255, 255, 0.3); }
+    .back-btn:hover { opacity: 0.85; }
+    .brand-logo-wrap {
+      width: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
     .brand-logo {
-      height: 30px;
+      height: 22px;
       width: auto;
+      max-width: 54px;
       object-fit: contain;
-      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
     }
     .customer-container-header-belly {
+      flex: 1;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      text-align: center;
-      padding: 14px 18px 8px;
+      justify-content: center;
+      padding: 4px 12px 18px;
       position: relative;
       z-index: 2;
     }
     .customer-belly-art {
-      width: 240px;
-      max-width: 78%;
-      height: auto;
+      width: 90%;
+      max-width: 300px;
+      height: 152px;
       object-fit: contain;
-      filter: drop-shadow(0 10px 22px rgba(15, 23, 42, 0.22));
-      margin-bottom: 6px;
+      filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.18));
     }
-    .customer-container-header-belly h1 { font-size: 19px; font-weight: 800; color: #ffffff; }
-    .customer-container-header-belly p { font-size: 12.5px; opacity: 0.94; margin-top: 3px; line-height: 1.4; max-width: 380px; }
 
     .support-sheet {
-      margin-top: -14px;
-      background: #f7f8ff;
-      border-radius: 18px 18px 0 0;
-      padding: 16px 14px 0;
+      margin-top: -22px;
+      background: #f4f7fb;
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      padding: 12px 12px 92px;
       position: relative;
-      z-index: 3;
+      z-index: 10;
+      flex: 1;
     }
     .tiranga-menu-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 14px;
     }
     .tiranga-item {
       width: 100%;
+      height: 58px;
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 12px 14px;
+      border: 1px solid #e6ecf5;
+      border-radius: 8px;
+      margin-top: 14px;
+      padding: 6px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
       cursor: pointer;
       text-align: left;
       text-decoration: none;
       color: #0f172a;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
     }
+    .tiranga-item:first-child { margin-top: 6px; }
     .tiranga-item:hover {
       transform: translateY(-1px);
       border-color: #10b981;
-      box-shadow: 0 6px 16px rgba(5, 150, 105, 0.12);
-    }
-    .tiranga-item.active-card {
-      border-color: #059669;
-      background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);
+      box-shadow: 0 5px 14px rgba(5, 150, 105, 0.11);
     }
     .tiranga-item-left {
       display: flex;
@@ -149,11 +147,9 @@
       flex: 1;
     }
     .tiranga-item-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -161,92 +157,88 @@
       overflow: hidden;
     }
     .tiranga-item-icon img {
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       object-fit: contain;
     }
-    .tiranga-item-icon.tg-icon {
-      background: #eff6ff;
-      border-color: #bfdbfe;
-    }
-    .tiranga-item-icon.slate-icon {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #0f172a;
-    }
-    .tiranga-item-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
+    .tiranga-item-icon.tg-icon { background: transparent; }
+    .tiranga-item-icon.slate-icon { background: #ecfdf5; color: #059669; }
     .tiranga-item-title {
       font-size: 14.5px;
-      font-weight: 800;
+      font-weight: 600;
       color: #0f172a;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
-    }
-    .tiranga-item-sub {
-      font-size: 11.5px;
-      color: #64748b;
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      gap: 8px;
     }
     .tiranga-pill {
       font-size: 10.5px;
-      font-weight: 800;
+      font-weight: 700;
       padding: 2px 8px;
       border-radius: 99px;
       background: #d1fae5;
       color: #047857;
     }
-    .tiranga-pill.slate {
-      background: #e2e8f0;
-      color: #334155;
-    }
-    .tiranga-pill.live {
-      background: #059669;
-      color: #ffffff;
-    }
+    .tiranga-pill.slate { background: #e2e8f0; color: #334155; }
+    .tiranga-pill.live { background: #059669; color: #ffffff; }
     .tiranga-arrow {
-      color: #94a3b8;
-      font-size: 18px;
-      font-weight: 800;
+      color: #a8a8a8;
+      font-size: 20px;
+      font-weight: 500;
       flex-shrink: 0;
       line-height: 1;
     }
+    .detail-back-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .detail-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 99px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .detail-back-btn:hover { background: #ecfdf5; border-color: #059669; color: #047857; }
 
     .customer-float-btn {
       position: fixed;
-      bottom: 20px;
-      right: max(16px, calc(50% - 244px));
+      bottom: 84px;
+      right: max(16px, calc(50% - 224px));
       width: 56px;
       height: 56px;
       border-radius: 999px;
-      border: 2px solid #059669;
-      background: #ffffff;
-      box-shadow: 0 8px 24px rgba(5, 150, 105, 0.28);
+      border: none;
+      background: transparent;
+      box-shadow: 0 6px 18px rgba(5, 150, 105, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      z-index: 40;
+      z-index: 100;
+      padding: 0;
       transition: transform 0.16s ease;
     }
     .customer-float-btn:hover { transform: scale(1.06); }
-    .customer-float-btn img { width: 34px; height: 34px; object-fit: contain; }
+    .customer-float-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 
     .tabs {
       display: flex;
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 12px;
+      border-radius: 10px;
       overflow: hidden;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
     .tab-btn {
       flex: 1;
@@ -281,7 +273,7 @@
     }
 
     .content {
-      padding: 12px 14px 88px;
+      padding: 0;
       flex: 1;
     }
     .card {
@@ -704,30 +696,32 @@
   <div class="app customer-container">
     <header class="customer-container-header">
       <div class="topbar navbar-fixed">
-        <a href="/#/" class="back-btn" id="backHomeBtn">&larr; All Win</a>
+        <a href="/#/" class="back-btn" id="backHomeBtn" aria-label="Back to All Win">&#8249;</a>
         <div class="topbar-title">Customer Service</div>
-        <img src="/src/assets/images/allwin_logo.png" alt="All Win" class="brand-logo" />
+        <div class="brand-logo-wrap">
+          <img src="/src/assets/images/allwin_logo.png" alt="All Win" class="brand-logo" />
+        </div>
       </div>
       <div class="customer-container-header-belly">
-        <img src="/src/assets/images/customerBg-1f590d5d.png" alt="All Win Customer Care" class="customer-belly-art" />
-        <h1>All Win 24/7 Customer Care</h1>
-        <p>Live Chat Executive Support, Official Telegram, UTR Deposit Verification &amp; Account Assistance.</p>
+        <img src="/src/assets/images/customerBg-1f590d5d.png" alt="All Win Customer Service" class="customer-belly-art" />
       </div>
     </header>
 
     <section class="support-sheet">
-      <div class="tiranga-menu-list" aria-label="Customer Service Channels">
+      <div id="withdrawLockNotice" class="alert alert-error" role="status"></div>
+      <div id="statusAlert" class="alert" role="alert"></div>
+      <div id="liveChatInlineAlert" class="hidden"></div>
+
+      <!-- Tiranga keFuMenu exact single-row channel cards -->
+      <div id="kefuMenuView" class="tiranga-menu-list" aria-label="Customer Service Channels">
         <button type="button" class="tiranga-item" id="menuCardLiveChat">
           <span class="tiranga-item-left">
             <span class="tiranga-item-icon">
               <img src="/src/assets/images/CStype3-7588d980.png" alt="LiveChat" />
             </span>
-            <span class="tiranga-item-text">
-              <span class="tiranga-item-title">
-                LiveChat Support
-                <span class="tiranga-pill" id="menuLiveChatBadge">24/7 Desk</span>
-              </span>
-              <span class="tiranga-item-sub" id="menuLiveChatSub">Connect directly with an All Win customer executive</span>
+            <span class="tiranga-item-title">
+              LiveChat
+              <span class="tiranga-pill hidden" id="menuLiveChatBadge"></span>
             </span>
           </span>
           <span class="tiranga-arrow">&rsaquo;</span>
@@ -738,26 +732,17 @@
             <span class="tiranga-item-icon tg-icon">
               <img src="/src/assets/images/icon_Telegram.webp" alt="Telegram" />
             </span>
-            <span class="tiranga-item-text">
-              <span class="tiranga-item-title">
-                Official Telegram
-                <span class="tiranga-pill slate" id="menuTelegramBadge">Channel</span>
-              </span>
-              <span class="tiranga-item-sub" id="menuTelegramSub">Official All Win announcements &amp; support updates</span>
-            </span>
+            <span class="tiranga-item-title">Telegram</span>
           </span>
           <span class="tiranga-arrow">&rsaquo;</span>
         </a>
 
-        <button type="button" class="tiranga-item active-card" id="menuCardNewTicket">
+        <button type="button" class="tiranga-item" id="menuCardNewTicket">
           <span class="tiranga-item-left">
-            <span class="tiranga-item-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span class="tiranga-item-icon slate-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </span>
-            <span class="tiranga-item-text">
-              <span class="tiranga-item-title">Submit Support Ticket</span>
-              <span class="tiranga-item-sub">QR Deposit UTR, Withdrawal Lock &amp; Game Inquiries</span>
-            </span>
+            <span class="tiranga-item-title">Submit Support Ticket</span>
           </span>
           <span class="tiranga-arrow">&rsaquo;</span>
         </button>
@@ -765,31 +750,30 @@
         <button type="button" class="tiranga-item" id="menuCardMyTickets">
           <span class="tiranga-item-left">
             <span class="tiranga-item-icon slate-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </span>
-            <span class="tiranga-item-text">
-              <span class="tiranga-item-title">
-                My Support Tickets
-                <span class="tiranga-pill slate" id="menuTicketCountBadge">0</span>
-              </span>
-              <span class="tiranga-item-sub">Track admin replies, links &amp; proof photos</span>
+            <span class="tiranga-item-title">
+              My Support Tickets
+              <span class="tiranga-pill slate" id="menuTicketCountBadge">0</span>
             </span>
           </span>
           <span class="tiranga-arrow">&rsaquo;</span>
         </button>
       </div>
 
-      <div class="tabs" role="tablist" id="supportWorkspace">
-        <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
-        <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
-        <button type="button" class="tab-btn hidden" id="tabLiveChat" role="tab" aria-selected="false">Live Chat <span id="liveChatTabDot" class="tab-dot hidden"></span></button>
-      </div>
-    </section>
+      <!-- Expanded Ticket / LiveChat Sub-View -->
+      <div id="kefuDetailView" class="hidden">
+        <div class="detail-back-bar">
+          <button type="button" class="detail-back-btn" id="backToChannelsBtn">&lsaquo; Customer Service</button>
+        </div>
 
-    <main class="content">
-      <div id="withdrawLockNotice" class="alert alert-error" role="status"></div>
-      <div id="statusAlert" class="alert" role="alert"></div>
-      <div id="liveChatInlineAlert" class="hidden"></div>
+        <div class="tabs" role="tablist" id="supportWorkspace">
+          <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
+          <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
+          <button type="button" class="tab-btn hidden" id="tabLiveChat" role="tab" aria-selected="false">Live Chat <span id="liveChatTabDot" class="tab-dot hidden"></span></button>
+        </div>
+
+        <main class="content">
 
       <!-- Tab 1: New Ticket -->
       <section id="panelNew">
@@ -846,7 +830,9 @@
       <section id="panelLiveChat" class="hidden">
         <div id="liveChatContent"></div>
       </section>
-    </main>
+        </main>
+      </div>
+    </section>
   </div>
 
   <!-- Live Chat Modals (Assigning Executive & 5-Min Admin Invite Popup + Image Lightbox) -->
@@ -996,8 +982,23 @@
       if (ws) ws.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    function showKefuMenuHome() {
+      clearAlert();
+      document.getElementById('kefuMenuView')?.classList.remove('hidden');
+      document.getElementById('kefuDetailView')?.classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openKefuSubView(which) {
+      document.getElementById('kefuMenuView')?.classList.add('hidden');
+      document.getElementById('kefuDetailView')?.classList.remove('hidden');
+      switchTab(which);
+    }
+
     function switchTab(which) {
       clearAlert();
+      document.getElementById('kefuMenuView')?.classList.add('hidden');
+      document.getElementById('kefuDetailView')?.classList.remove('hidden');
       lcActiveTab = which;
       if (which === 'livechat') {
         lcManuallyOpenedLiveChat = true;
@@ -1025,29 +1026,28 @@
     document.getElementById('tabMine').addEventListener('click', () => switchTab('mine'));
     document.getElementById('tabLiveChat').addEventListener('click', () => switchTab('livechat'));
 
+    document.getElementById('backToChannelsBtn')?.addEventListener('click', showKefuMenuHome);
+
     document.getElementById('menuCardNewTicket').addEventListener('click', () => {
-      switchTab('new');
-      scrollToWorkspace();
+      openKefuSubView('new');
     });
     document.getElementById('menuCardMyTickets').addEventListener('click', () => {
-      switchTab('mine');
-      scrollToWorkspace();
+      openKefuSubView('mine');
     });
     document.getElementById('menuCardLiveChat').addEventListener('click', () => {
-      switchTab('livechat');
-      scrollToWorkspace();
+      openKefuSubView('livechat');
     });
     document.getElementById('menuCardTelegram').addEventListener('click', (e) => {
       if (!configuredTelegramLink) {
         e.preventDefault();
-        showAlert('Official Telegram link is not configured yet. Please open LiveChat or Submit a Ticket below.', 'error');
-        scrollToWorkspace();
+        showAlert('Official Telegram link is not configured yet. Please use LiveChat or Submit Support Ticket.', 'error');
       }
     });
 
     const presetCategory = urlParams.get('category');
     if (presetCategory && ['deposit', 'withdrawal', 'game', 'account', 'other'].includes(presetCategory)) {
       document.getElementById('supCategory').value = presetCategory;
+      openKefuSubView('new');
     }
 
     const catLabels = {
@@ -1319,13 +1319,13 @@
     loadCurrentProfile().then(async () => {
       await loadLiveChatStatus({ renderForce: true });
       const wantLiveChat = urlParams.get('tab') === 'livechat';
-      if (
-        liveChatState.activeSession ||
-        liveChatState.pendingInvite ||
-        (wantLiveChat && (liveChatState.allowed || liveChatState.waitingSession || liveChatState.sessions.length > 0))
-      ) {
-        switchTab('livechat');
-      }
+        if (
+          liveChatState.activeSession ||
+          liveChatState.pendingInvite ||
+          (wantLiveChat && (liveChatState.allowed || liveChatState.waitingSession || liveChatState.sessions.length > 0))
+        ) {
+          openKefuSubView('livechat');
+        }
       if (!lcPollTimer) {
         lcPollTimer = setInterval(() => {
           loadLiveChatStatus({ markRead: lcActiveTab === 'livechat' });
@@ -1906,9 +1906,10 @@
   </button>
   <script>
     document.getElementById('customerId').addEventListener('click', function () {
-      if (typeof switchTab === 'function') {
+      if (typeof openKefuSubView === 'function') {
+        openKefuSubView('livechat');
+      } else if (typeof switchTab === 'function') {
         switchTab('livechat');
-        scrollToWorkspace();
       }
     });
   </script>

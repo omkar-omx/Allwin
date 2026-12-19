@@ -5,35 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>All Win — Admin Panel</title>
   <link rel="icon" type="image/jpeg" href="/src/assets/images/allwin_icon_1797126213914.jpg" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback" />
+  <link rel="stylesheet" href="/plugins/fontawesome-free/css/all.min.css" />
   <link rel="stylesheet" href="/css/adminlte.min.css" />
   <style>
     :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0f172a;
       --sidebar: #0f172a;
-      --sidebar-hover: #1e293b;
-      --sidebar-active: #2563eb;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
+      --sidebar-hover: #273549;
+      --sidebar-active: #059669;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #059669;
+      --primary-hover: #047857;
+      --blue: #2563eb;
       --danger: #dc2626;
       --danger-hover: #b91c1c;
-      --success: #16a34a;
-      --success-hover: #15803d;
+      --success: #00b977;
+      --success-hover: #059669;
       --violet: #7c3aed;
       --amber: #d97706;
-      --radius: 12px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+    * { box-sizing: border-box; }
+    body.dark-mode {
+      font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #131c2e !important;
+      color: var(--text) !important;
       line-height: 1.5;
       min-height: 100vh;
     }
@@ -47,15 +50,17 @@
       align-items: center;
       justify-content: center;
       padding: 24px;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #064e3b 100%);
     }
     .login-card {
       width: 100%;
       max-width: 420px;
-      background: var(--surface);
+      background: #1e293b;
+      border: 1px solid #334155;
       border-radius: 16px;
       padding: 36px 32px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      color: #f8fafc;
     }
     .login-brand {
       display: flex;
@@ -92,52 +97,50 @@
       display: block;
       font-size: 13px;
       font-weight: 600;
-      color: #334155;
+      color: #cbd5e1;
       margin-bottom: 6px;
     }
-    .field input, .field select {
+    .field input, .field select, .field textarea, .mini-input, .vip-num-input, .form-control, .form-select {
       width: 100%;
-      height: 42px;
+      height: 40px;
       padding: 0 12px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #334155 !important;
       border-radius: 8px;
       font-size: 14px;
-      color: var(--text);
-      background: #fff;
+      color: #f8fafc !important;
+      background: #0f172a !important;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .field input:focus, .field select:focus {
+    .field textarea {
+      height: auto;
+      padding: 10px 12px;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus, .form-control:focus {
       outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+      border-color: #00b977 !important;
+      box-shadow: 0 0 0 3px rgba(0, 185, 119, 0.2) !important;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      height: 40px;
-      padding: 0 16px;
-      border: none;
+      height: 38px;
+      padding: 0 14px;
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s, transform 0.05s, opacity 0.15s;
       text-decoration: none;
     }
-    .btn:active { transform: translateY(1px); }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-success:hover { background: var(--success-hover); }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-danger:hover { background: var(--danger-hover); }
-    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
-    .btn-outline:hover { background: var(--surface-alt); }
+    .btn-primary { background: linear-gradient(135deg, #00b977 0%, #059669 100%) !important; border-color: #059669 !important; color: #fff !important; }
+    .btn-primary:hover { background: #047857 !important; }
+    .btn-success { background: #059669 !important; border-color: #059669 !important; color: #fff !important; }
+    .btn-danger { background: #dc2626 !important; border-color: #dc2626 !important; color: #fff !important; }
+    .btn-outline { background: #0f172a !important; color: #e2e8f0 !important; border: 1px solid #334155 !important; }
+    .btn-outline:hover { background: #1e293b !important; color: #ffffff !important; }
     .btn-sm { height: 32px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
-    .btn-full { width: 100%; height: 44px; }
+    .btn-full { width: 100%; height: 42px; }
 
     .alert {
       padding: 10px 14px;
@@ -585,95 +588,186 @@
       .mp-grid { grid-template-columns: 1fr; }
     }
 
-    /* AdminLTE compatibility overrides preserving All Win Flexbox & Theme */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      margin-bottom: 20px;
-      overflow: hidden;
+    /* Tiranga AdminLTE Dark Slate + All Win Emerald Palette Overrides */
+    .dark-mode .main-header {
+      background-color: #0f172a !important;
+      border-bottom: 1px solid #1e293b !important;
+    }
+    .dark-mode .main-sidebar {
+      background-color: #0f172a !important;
+      border-right: 1px solid #1e293b !important;
+    }
+    .dark-mode .content-wrapper {
+      background-color: #131c2e !important;
+      color: #f8fafc !important;
+    }
+    .dark-mode .main-footer {
+      background-color: #0f172a !important;
+      border-top: 1px solid #1e293b !important;
+      color: #94a3b8 !important;
+    }
+    .nav-sidebar > .nav-item {
+      margin-bottom: 8px !important;
+      background: #1e293b;
+      border-radius: 30px;
+      border: 1px solid rgba(148, 163, 184, 0.08);
+    }
+    .nav-sidebar > .nav-item:hover {
+      background: #273549 !important;
+      border-radius: 30px !important;
+    }
+    .nav-sidebar > .nav-item .nav-link {
+      color: #e2e8f0;
+      border-radius: 30px !important;
+      margin-bottom: 0 !important;
+      padding: 0.55rem 0.9rem;
+    }
+    .nav-sidebar > .nav-item .nav-link.active {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%) !important;
+      color: #ffffff !important;
+      border-radius: 30px !important;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+      font-weight: 700;
+    }
+    .dark-mode .info-box {
+      background-color: #1e293b !important;
+      color: #f8fafc !important;
+      border: 1px solid #334155 !important;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .dark-mode .info-box:hover {
+      border-color: #00b977 !important;
+    }
+    .dark-mode .card {
+      background-color: #1e293b !important;
+      border: 1px solid #334155 !important;
+      color: #f8fafc !important;
+      border-radius: 10px;
+      margin-bottom: 18px;
       flex-direction: column;
     }
-    .card-outline-aw {
-      border-top: 3px solid var(--primary) !important;
-    }
-    .card-outline-success {
-      border-top: 3px solid var(--success) !important;
-    }
-    .card-header {
-      background: var(--surface);
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
+    .dark-mode .card-header {
+      background-color: rgba(15, 23, 42, 0.55) !important;
+      border-bottom: 1px solid #334155 !important;
+      padding: 14px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
-    .card-header::after {
+    .dark-mode .card-header::after {
       content: none !important;
       display: none !important;
     }
-    .card-title {
+    .dark-mode .card-primary > .card-header {
+      background: linear-gradient(135deg, #059669 0%, #0f172a 100%) !important;
+      color: #ffffff !important;
+    }
+    .dark-mode .card-title {
       float: none !important;
       margin: 0 !important;
       font-size: 16px;
       font-weight: 700;
-      color: var(--text);
+      color: #ffffff !important;
     }
-    .card-body { padding: 20px; }
-    .btn {
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      line-height: 1.2 !important;
+    .dark-mode .card-body { padding: 18px; }
+    .dark-mode .card-footer {
+      background-color: rgba(15, 23, 42, 0.65) !important;
+      border-top: 1px solid #334155 !important;
     }
-    .info-box {
-      min-height: 76px !important;
-      margin-bottom: 0 !important;
+    .dark-mode .table {
+      color: #e2e8f0 !important;
     }
+    .dark-mode .table th {
+      background-color: #0f172a !important;
+      color: #94a3b8 !important;
+      border-bottom: 1px solid #334155 !important;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .dark-mode .table td {
+      border-top: 1px solid #334155 !important;
+      vertical-align: middle;
+    }
+    .dark-mode .table-striped tbody tr:nth-of-type(odd) {
+      background-color: rgba(15, 23, 42, 0.38) !important;
+    }
+    .dark-mode .tab-btn {
+      background: #0f172a;
+      color: #cbd5e1;
+      border-color: #334155;
+    }
+    .dark-mode .tab-btn.active {
+      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
+      border-color: #059669;
+      color: #ffffff;
+    }
+    .dark-mode .wb-toggle-row,
+    .dark-mode .lc-toggle-pill,
+    .dark-mode .qr-preview-box,
+    .dark-mode .qr-file-box,
+    .dark-mode .ticket-row,
+    .dark-mode .av-limit-box,
+    .dark-mode .lottery-game-card,
+    .dark-mode .mp-modal-box,
+    .dark-mode .gift-result-bar {
+      background: #0f172a !important;
+      border-color: #334155 !important;
+      color: #f8fafc !important;
+    }
+    .dark-mode .msg-user, .dark-mode .lc-msg-user {
+      background: #0f172a !important;
+      color: #e2e8f0 !important;
+      border-color: #334155 !important;
+    }
+    .dark-mode .tiranga-countdown-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .dark-mode .tiranga-time-sub {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      padding: 2px 8px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .dark-mode .copy-ref-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border-color: #475569;
+    }
+    .bg-aw-blue { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important; color: #fff !important; }
+    .bg-aw-emerald { background: linear-gradient(135deg, #00b977 0%, #059669 100%) !important; color: #fff !important; }
+    .bg-aw-amber { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; color: #fff !important; }
+    .bg-aw-red { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; color: #fff !important; }
+    .bg-aw-violet { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%) !important; color: #fff !important; }
+    .bg-aw-slate { background: linear-gradient(135deg, #334155 0%, #0f172a 100%) !important; color: #fff !important; }
+    .info-box-sub { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
     .finance-mode-banner {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-      padding: 14px 18px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-      border: 1px solid #bfdbfe;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
       margin-bottom: 14px;
     }
-    .finance-mode-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .finance-mode-left { display: flex; align-items: center; gap: 12px; }
     .finance-mode-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: #0f172a;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      width: 38px; height: 38px; border-radius: 8px; background: #0f172a;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .finance-mode-icon img { width: 22px; height: 22px; object-fit: contain; }
-    .admin-footer {
-      margin-top: auto;
-      padding: 14px 24px;
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
+    .finance-mode-icon img { width: 24px; height: 24px; object-fit: contain; }
 
     /* Tables */
     .table-wrap { width: 100%; overflow-x: auto; }
@@ -902,8 +996,8 @@
       cursor: pointer;
       transition: all 0.12s ease;
     }
-    .av-preset-btn:hover { background: #e2e8f0; border-color: #94a3b8; }
-    .av-preset-btn.selected { background: #e50539; border-color: #e50539; color: #fff; box-shadow: 0 0 0 2px rgba(229, 5, 57, 0.25); }
+    .av-preset-btn:hover { background: #273549; border-color: #00b977; color: #fff; }
+    .av-preset-btn.selected { background: #059669; border-color: #00b977; color: #fff; box-shadow: 0 0 0 2px rgba(0, 185, 119, 0.35); }
 
     .av-hist-strip {
       display: flex;
@@ -1025,7 +1119,8 @@
     .ticket-card {
       width: 100%;
       text-align: left;
-      background: #ffffff;
+      background: #0f172a;
+      color: #f8fafc;
       border: 1.5px solid var(--border);
       border-radius: 12px;
       padding: 13px 14px;
@@ -1033,13 +1128,13 @@
       transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
     }
     .ticket-card:hover {
-      border-color: #93c5fd;
-      background: #f8fafc;
+      border-color: #00b977;
+      background: #1e293b;
     }
     .ticket-card.selected {
-      border-color: var(--primary);
-      background: #eff6ff;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+      border-color: #00b977;
+      background: #064e3b;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24);
     }
     .ticket-card-top {
       display: flex;
@@ -1085,7 +1180,7 @@
       max-height: 360px;
       overflow-y: auto;
       padding: 14px;
-      background: #f8fafc;
+      background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 12px;
       margin: 14px 0;
@@ -1101,13 +1196,13 @@
     }
     .ticket-msg.user {
       align-self: flex-start;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      color: #0f172a;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
     }
     .ticket-msg.admin {
       align-self: flex-end;
-      background: #1d4ed8;
+      background: #059669;
       color: #ffffff;
     }
     .ticket-msg-head {
@@ -1250,17 +1345,18 @@
       border-radius: 10px;
       padding: 11px 12px;
       cursor: pointer;
-      background: #ffffff;
+      background: #0f172a;
+      color: #f8fafc;
       transition: border-color 0.15s, background 0.15s;
     }
     .lc-session-card:hover {
-      border-color: var(--primary);
-      background: #f8fbff;
+      border-color: #00b977;
+      background: #1e293b;
     }
     .lc-session-card.selected {
-      border-color: var(--primary);
-      background: #eef6ff;
-      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.16);
+      border-color: #00b977;
+      background: #064e3b;
+      box-shadow: 0 0 0 2px rgba(0, 185, 119, 0.2);
     }
     .lc-session-card.waiting-highlight {
       border-left: 4px solid #f59e0b;
@@ -1288,9 +1384,9 @@
     }
     .lc-msg-bubble.user {
       align-self: flex-start;
-      background: #ffffff;
-      border: 1px solid var(--border);
-      color: var(--text);
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
     }
     .lc-msg-bubble.admin {
       align-self: flex-end;
@@ -1402,7 +1498,7 @@
     }
   </style>
 </head>
-<body>
+<body class="hold-transition dark-mode sidebar-mini layout-fixed layout-navbar-fixed">
 
   <!-- Login View -->
   <main id="loginView" class="login-shell">
@@ -1430,100 +1526,223 @@
     </section>
   </main>
 
-  <!-- Authenticated Admin Shell -->
-  <div id="adminShell" class="app-shell hidden">
-    <div id="sidebarBackdrop" class="backdrop"></div>
-    <aside id="sidebar" class="sidebar" aria-label="Admin navigation">
-      <div class="sidebar-header">
-        <img src="/src/assets/images/allwin_logo.png" alt="All Win" />
-        <span class="brand-meta">Admin</span>
-      </div>
-      <div class="sidebar-profile">
-        <div class="avatar-circle" id="adminInitials">AW</div>
-        <div>
-          <div class="profile-name" id="adminDisplayName">All Win Super Admin</div>
-          <div class="profile-role" id="adminUsernameLabel">8591673723</div>
+  <!-- Authenticated AdminLTE Shell (Tiranga AdminLTE UX + All Win Emerald-Slate Palette) -->
+  <div id="adminShell" class="wrapper hidden">
+    <nav class="main-header navbar navbar-expand navbar-dark">
+      <ul class="navbar-nav align-items-center">
+        <li class="nav-item">
+          <a class="nav-link" data-widget="pushmenu" id="menuToggleBtn" href="#" role="button" aria-label="Toggle navigation menu"><i class="fas fa-bars"></i></a>
+        </li>
+        <li class="nav-item d-none d-sm-inline-block">
+          <span class="nav-link font-weight-bold text-white" id="sectionHeading">Statistics &amp; Overview</span>
+        </li>
+      </ul>
+      <ul class="navbar-nav ml-auto align-items-center" style="gap: 8px;">
+        <li class="nav-item d-none d-md-inline-block">
+          <span id="lastSyncLabel" class="text-muted small mr-2"></span>
+        </li>
+        <li class="nav-item">
+          <button type="button" id="cloudSyncBtn" class="btn btn-success btn-sm"><i class="fas fa-cloud mr-1"></i> Connect Firestore</button>
+        </li>
+        <li class="nav-item">
+          <button type="button" id="refreshBtn" class="btn btn-outline btn-sm" title="Refresh Data"><i class="fas fa-sync-alt"></i></button>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" data-widget="fullscreen" id="fullscreenBtn" href="#" role="button" title="Toggle Fullscreen"><i class="fas fa-expand-arrows-alt"></i></a>
+        </li>
+        <li class="nav-item">
+          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm"><i class="fas fa-sign-out-alt mr-1"></i> Logout</button>
+        </li>
+      </ul>
+    </nav>
+
+    <aside class="main-sidebar sidebar-dark-primary elevation-4" id="sidebar" aria-label="Admin navigation">
+      <a href="#" class="brand-link d-flex align-items-center justify-content-between" onclick="return false;">
+        <img src="/src/assets/images/allwin_logo.png" alt="All Win" style="height:28px;width:auto;object-fit:contain;" />
+        <span class="badge badge-success">ADMIN</span>
+      </a>
+      <div class="sidebar">
+        <div class="user-panel mt-3 pb-3 mb-3 d-flex align-items-center">
+          <div class="image">
+            <img src="/src/assets/images/tiranga_avatar.svg" class="img-circle elevation-2" alt="Controller" />
+          </div>
+          <div class="info">
+            <a href="#" class="d-block" id="adminDisplayName" onclick="return false;">Game Controller</a>
+            <small class="text-muted" id="adminUsernameLabel">8591673723</small>
+            <span id="adminInitials" class="d-none">AW</span>
+          </div>
         </div>
-      </div>
-      <nav aria-label="Dashboard sections">
-        <ul class="nav-list">
-          <li class="nav-section-divider">Games &amp; Results</li>
-          <li><button type="button" class="nav-btn" data-nav="wingo" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Wingo</span></span><span class="nav-badge nav-badge-vip">VIP</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="5d" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg><span>5D Lotre</span></span><span class="nav-badge nav-badge-new">New</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="k3" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/></svg><span>K3 Lotre</span></span><span class="nav-badge nav-badge-new">New</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="trx" data-section="wingo"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>TRX Win</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="aviator" data-section="aviator"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>Aviator Live</span></span><span class="nav-badge" style="background:#e50539;">LIVE</span></button></li>
-
-          <li class="nav-section-divider">Members &amp; Stats</li>
-          <li><button type="button" class="nav-btn active" data-nav="dashboard" data-section="dashboard"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Statistics</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="users" data-section="users"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Members</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="collaborators" data-section="collaborators"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg><span>Collaborator (CTV)</span></span></button></li>
-
-          <li class="nav-section-divider">Finance &amp; Wallet</li>
-          <li><button type="button" class="nav-btn" data-nav="recharge" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Recharge List</span></span><span id="pendingDepositBadge" class="nav-badge hidden" style="background:#d97706;">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="rechargeRecord" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Approved Recharge</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="withdraw" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Withdrawal List</span></span><span id="pendingWithdrawBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="withdrawRecord" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M16 12h.01M8 12h4"/></svg><span>Approved Withdraw</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="finance" data-section="finance"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>All Finance Queue</span></span><span id="pendingBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="depositqr" data-section="depositqr"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 21h3"/></svg><span>Deposit QR &amp; UPI</span></span></button></li>
-
-          <li class="nav-section-divider">Support &amp; System</li>
-          <li><button type="button" class="nav-btn" data-nav="tickets" data-section="tickets"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Support Tickets</span></span><span id="ticketsBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="livechat" data-section="livechat"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg><span>Live Chat</span></span><span id="liveChatBadge" class="nav-badge hidden">0</span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="giftcodes" data-section="giftcodes"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg><span>Gift Codes</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="viprewards" data-section="viprewards"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Level Setting</span></span></button></li>
-          <li><button type="button" class="nav-btn" data-nav="settings" data-section="settings"><span class="nav-btn-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.44 1.08H21a2 2 0 1 1 0 4h-.09c-.65.06-1.18.48-1.51 1.02z"/></svg><span>Settings</span></span></button></li>
-        </ul>
-      </nav>
-      <div class="sidebar-footer">
-        <a href="/" target="_blank" rel="noopener noreferrer" class="sidebar-link">Go To All Win Website</a>
-        <button type="button" id="logoutBtn" class="btn btn-danger btn-full">Logout</button>
+        <nav class="mt-2">
+          <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="wingo" data-section="wingo" onclick="return false;">
+                <i class="nav-icon fas fa-tachometer-alt"></i>
+                <p>Wingo <span class="right badge badge-primary">Vip</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="5d" data-section="wingo" onclick="return false;">
+                <i class="nav-icon fas fa-dice-five"></i>
+                <p>5D <span class="right badge badge-success">New</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="k3" data-section="wingo" onclick="return false;">
+                <i class="nav-icon fas fa-dice"></i>
+                <p>K3 <span class="right badge badge-success">New</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="trx" data-section="wingo" onclick="return false;">
+                <i class="nav-icon fas fa-bolt"></i>
+                <p>TRX Win</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="aviator" data-section="aviator" onclick="return false;">
+                <i class="nav-icon fas fa-plane"></i>
+                <p>Aviator <span class="right badge badge-danger">LIVE</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="users" data-section="users" onclick="return false;">
+                <i class="nav-icon fas fa-user-circle"></i>
+                <p>Members</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="collaborators" data-section="collaborators" onclick="return false;">
+                <i class="nav-icon fas fa-users"></i>
+                <p>Collaborator</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn active" data-nav="dashboard" data-section="dashboard" onclick="return false;">
+                <i class="nav-icon fas fa-chart-pie"></i>
+                <p>Statistics</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="recharge" data-section="finance" onclick="return false;">
+                <i class="nav-icon fas fa-credit-card"></i>
+                <p>Recharge List <span id="pendingDepositBadge" class="right badge badge-warning hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="rechargeRecord" data-section="finance" onclick="return false;">
+                <i class="nav-icon fas fa-list"></i>
+                <p>Approved Recharge</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="withdraw" data-section="finance" onclick="return false;">
+                <i class="nav-icon fas fa-university"></i>
+                <p>Withdrawal List <span id="pendingWithdrawBadge" class="right badge badge-danger hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="withdrawRecord" data-section="finance" onclick="return false;">
+                <i class="nav-icon fas fa-receipt"></i>
+                <p>Approved Withdraw</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="finance" data-section="finance" onclick="return false;">
+                <i class="nav-icon fas fa-wallet"></i>
+                <p>All Finance <span id="pendingBadge" class="right badge badge-warning hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="depositqr" data-section="depositqr" onclick="return false;">
+                <i class="nav-icon fas fa-qrcode"></i>
+                <p>Deposit QR &amp; UPI</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="tickets" data-section="tickets" onclick="return false;">
+                <i class="nav-icon fas fa-headset"></i>
+                <p>Support Tickets <span id="ticketsBadge" class="right badge badge-danger hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="livechat" data-section="livechat" onclick="return false;">
+                <i class="nav-icon fas fa-comments"></i>
+                <p>Live Chat <span id="liveChatBadge" class="right badge badge-success hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="giftcodes" data-section="giftcodes" onclick="return false;">
+                <i class="nav-icon fas fa-gift"></i>
+                <p>Gift Codes</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="viprewards" data-section="viprewards" onclick="return false;">
+                <i class="nav-icon fas fa-cogs"></i>
+                <p>Level Setting</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="settings" data-section="settings" onclick="return false;">
+                <i class="nav-icon fas fa-cog"></i>
+                <p>Settings</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="/" target="_blank" rel="noopener noreferrer" class="nav-link">
+                <i class="nav-icon fas fa-sign-out-alt"></i>
+                <p>Go To Website</p>
+              </a>
+            </li>
+          </ul>
+        </nav>
       </div>
     </aside>
 
-    <div class="main-area">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" id="menuToggleBtn" class="menu-toggle" aria-label="Toggle navigation menu">&#9776;</button>
-          <h1 id="sectionHeading" class="page-title">Dashboard Overview</h1>
+    <div class="content-wrapper">
+      <section class="content-header">
+        <div class="container-fluid">
+          <div class="row mb-2">
+            <div class="col-sm-8 d-flex align-items-center" style="gap:10px;">
+              <h1 id="contentHeaderTitle" class="m-0">Statistics</h1>
+              <img id="contentHeaderWithdrawIcon" src="/src/assets/images/withdraw.png" alt="Withdrawals" width="32" height="32" class="hidden" />
+            </div>
+          </div>
         </div>
-        <div class="topbar-actions">
-          <span id="lastSyncLabel" style="font-size:12px;color:var(--muted);font-weight:600;"></span>
-          <button type="button" id="fullscreenBtn" class="btn btn-outline btn-sm" title="Toggle Fullscreen">&#9974; Fullscreen</button>
-          <button type="button" id="cloudSyncBtn" class="btn btn-primary btn-sm">Connect Firestore</button>
-          <button type="button" id="refreshBtn" class="btn btn-outline btn-sm">Refresh Data</button>
-        </div>
-      </header>
+      </section>
 
       <main class="content">
+        <div class="container-fluid">
         <!-- Section: Dashboard / Statistics -->
         <section id="sec-dashboard">
-          <div class="kpi-grid" id="kpiGrid"></div>
+          <div class="row" id="kpiGrid"></div>
 
-          <div class="card card-outline-success">
+          <div class="card card-primary">
             <div class="card-header">
-              <h2 class="card-title">Quick Member Balance Adjust (+Add / -Deduct)</h2>
-              <span class="status-tag tag-active">Tiranga Wallet Desk</span>
+              <h3 class="card-title"><i class="fas fa-wallet mr-2"></i>Members Wallet (Plus / Deduct Balance)</h3>
+              <div class="card-tools">
+                <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
+              </div>
             </div>
             <div class="card-body">
-              <form id="statWalletForm" class="form-grid" novalidate>
-                <div class="field" style="margin:0;">
+              <form id="statWalletForm" class="row align-items-end" novalidate>
+                <div class="form-group col-md-4 mb-2">
                   <label for="statWalletTarget">User ID or Mobile (+91)</label>
-                  <input id="statWalletTarget" type="text" placeholder="e.g. 10001 or 9876543210" required />
+                  <input id="statWalletTarget" type="text" class="form-control" placeholder="e.g. 10001 or 9876543210" required />
                 </div>
-                <div class="field" style="margin:0;">
-                  <label for="statWalletDir">Action</label>
-                  <select id="statWalletDir">
-                    <option value="1">+ Add Balance (Bonus / Credit)</option>
-                    <option value="-1">- Deduct Balance</option>
+                <div class="form-group col-md-3 mb-2">
+                  <label for="statWalletDir">Increase | Decrease</label>
+                  <select id="statWalletDir" class="form-control">
+                    <option value="1">Plus Money (+)</option>
+                    <option value="-1">Deduct Money (-)</option>
                   </select>
                 </div>
-                <div class="field" style="margin:0;">
-                  <label for="statWalletAmount">Amount (₹ INR)</label>
-                  <input id="statWalletAmount" type="number" min="1" step="1" value="100" required />
+                <div class="form-group col-md-3 mb-2">
+                  <label for="statWalletAmount">Amount Of Money (₹ INR)</label>
+                  <input id="statWalletAmount" type="number" class="form-control" min="1" step="1" value="100" required />
                 </div>
-                <div>
-                  <button type="submit" id="statWalletSubmitBtn" class="btn btn-success btn-full">Update Member Wallet</button>
+                <div class="form-group col-md-2 mb-2">
+                  <button type="submit" id="statWalletSubmitBtn" class="btn btn-primary btn-block">Submit</button>
                 </div>
               </form>
             </div>
@@ -1600,94 +1819,119 @@
             <button type="button" class="tab-btn" data-lotfam="trx">TRX Win Go</button>
           </div>
 
-          <!-- Win Go Panel -->
+          <!-- Win Go Panel (Tiranga index.ejs exact AdminLTE Info-Box & Direct-Chat structure) -->
           <div id="lotPanelWingo">
-            <div class="tabs" role="tablist" aria-label="WinGo intervals">
-              <button type="button" class="tab-btn" data-typeid="4">WinGo 30s</button>
-              <button type="button" class="tab-btn active" data-typeid="1">WinGo 1Min</button>
-              <button type="button" class="tab-btn" data-typeid="2">WinGo 3Min</button>
-              <button type="button" class="tab-btn" data-typeid="3">WinGo 5Min</button>
+            <div class="row mb-3">
+              <div class="col-12 col-sm-6 col-md-3 mb-2">
+                <div class="info-box" data-typeid="4">
+                  <span class="info-box-icon elevation-1 bg-aw-amber">30s</span>
+                  <div class="info-box-content"><span class="info-box-text">WinGO 30 Sec</span></div>
+                </div>
+              </div>
+              <div class="col-12 col-sm-6 col-md-3 mb-2">
+                <div class="info-box active" data-typeid="1">
+                  <span class="info-box-icon elevation-1 bg-aw-emerald">1M</span>
+                  <div class="info-box-content"><span class="info-box-text">WinGO 1 min</span></div>
+                </div>
+              </div>
+              <div class="col-12 col-sm-6 col-md-3 mb-2">
+                <div class="info-box" data-typeid="2">
+                  <span class="info-box-icon elevation-1 bg-aw-blue">3M</span>
+                  <div class="info-box-content"><span class="info-box-text">WinGO 3 min</span></div>
+                </div>
+              </div>
+              <div class="col-12 col-sm-6 col-md-3 mb-2">
+                <div class="info-box" data-typeid="3">
+                  <span class="info-box-icon elevation-1 bg-aw-violet">5M</span>
+                  <div class="info-box-content"><span class="info-box-text">WinGO 5 min</span></div>
+                </div>
+              </div>
             </div>
 
-            <div class="issue-banner">
-              <div>
-                <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase;">Current Period</div>
-                <div class="issue-number" id="wingoIssue">—</div>
-              </div>
-              <div>
-                <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase;">Next Result Preset</div>
-                <div id="wingoOverrideStatus" style="font-size: 16px; font-weight: 700; color: #fbbf24;">Auto (Random)</div>
-              </div>
-              <div style="text-align: right;">
-                <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase;">Time Remaining</div>
-                <div class="countdown-box" id="wingoCountdown">00:00</div>
-              </div>
-            </div>
+            <div class="row" id="wingoColorPool"></div>
+            <div class="row" id="wingoChoiceGrid"></div>
 
-            <div class="wg-pool-grid" id="wingoColorPool"></div>
-            <div class="wg-num-grid" id="wingoChoiceGrid"></div>
-
-            <div class="card">
+            <div class="card direct-chat direct-chat-success">
               <div class="card-header">
-                <h2 class="card-title">Set Next Winning Number (0 – 9)</h2>
-                <button type="button" id="clearOverrideBtn" class="btn btn-outline btn-sm">Reset to Auto</button>
+                <h3 class="card-title"><i class="fas fa-chart-bar mr-2"></i>Betting Statistics</h3>
+                <div class="card-tools d-flex align-items-center" style="gap:8px;">
+                  <span id="wingoLiveBetCount" class="badge badge-success">0 live bets</span>
+                  <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
+                </div>
               </div>
-              <div class="card-body">
-                <p style="font-size: 13px; color: var(--muted);">Click any digit below to force the winning result for the current period.</p>
-                <div class="digit-grid" id="digitGrid"></div>
+              <div class="card-body p-0">
+                <div class="direct-chat-messages p-0" style="min-height: 220px; max-height: 360px;">
+                  <table class="table table-striped projects m-0">
+                    <thead>
+                      <tr>
+                        <th>Order No.</th>
+                        <th>User</th>
+                        <th>Choice</th>
+                        <th>Amount</th>
+                        <th>Time</th>
+                      </tr>
+                    </thead>
+                    <tbody id="wingoCurrentBetsBody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
-            <div class="card">
+            <div class="card card-primary">
               <div class="card-header">
-                <h2 class="card-title">Current Period Live Bets</h2>
-                <span id="wingoLiveBetCount" style="font-size:12px;color:var(--muted);font-weight:600;">0 bets</span>
+                <div class="d-flex flex-wrap align-items-center justify-content-between w-100" style="gap:12px;">
+                  <div>
+                    <small class="text-uppercase" style="opacity:0.8;">Current Period</small>
+                    <div class="issue-number" id="wingoIssue">—</div>
+                  </div>
+                  <div class="tiranga-countdown-strip">
+                    <span class="tiranga-time-sub" id="wingoCountdown">00:00</span>
+                  </div>
+                </div>
               </div>
-              <div class="table-wrap">
-                <table>
+              <div class="card-body p-0">
+                <table class="table table-striped projects m-0">
                   <thead>
                     <tr>
-                      <th>Order No.</th>
-                      <th>User</th>
-                      <th>Choice</th>
-                      <th>Amount</th>
-                      <th>Time</th>
-                    </tr>
-                  </thead>
-                  <tbody id="wingoCurrentBetsBody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header">
-                <h2 class="card-title">Recent WinGo Results</h2>
-              </div>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Period</th>
+                      <th>Periods</th>
                       <th>Number</th>
                       <th>Big / Small</th>
-                      <th>Color</th>
+                      <th>Colour</th>
                     </tr>
                   </thead>
                   <tbody id="wingoRecentBody"></tbody>
                 </table>
               </div>
             </div>
+
+            <div class="card card-primary">
+              <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-sliders-h mr-2"></i>Adjusting the result</h3>
+                <button type="button" id="clearOverrideBtn" class="btn btn-outline btn-sm">Reset to Auto</button>
+              </div>
+              <div class="card-body">
+                <p class="mb-2" style="font-size:13px;color:#cbd5e1;">
+                  <strong>0 (Red &amp; Violet)</strong> | <strong>5 (Green &amp; Violet)</strong> | <strong>1, 3, 7, 9 (Green)</strong> | <strong>2, 4, 6, 8 (Red)</strong>
+                </p>
+                <div id="wingoOverrideStatus" style="font-size:16px;font-weight:800;color:#fbbf24;margin-bottom:10px;">Next result: Auto (Random)</div>
+                <div class="digit-grid" id="digitGrid"></div>
+                <form id="wingoManualResultForm" class="d-flex align-items-center mt-3" style="gap:10px;" novalidate>
+                  <input type="number" id="wingoManualResultInput" class="form-control" min="0" max="9" step="1" placeholder="Enter the result (e.g., 6)" />
+                  <button type="submit" class="btn btn-primary" style="min-width:120px;">Submit</button>
+                </form>
+              </div>
+            </div>
           </div>
 
           <!-- Other Lottery Family Panel (K3, 5D, TRX Win) -->
           <div id="lotPanelOther" class="hidden">
-            <div class="lottery-interval-grid" id="otherLotteryIntervals"></div>
-            <div class="card">
+            <div class="row mb-3" id="otherLotteryIntervals"></div>
+            <div class="card card-primary">
               <div class="card-header">
-                <h2 class="card-title" id="otherLotteryRecentTitle">Recent Results</h2>
+                <h3 class="card-title" id="otherLotteryRecentTitle">Recent Results</h3>
               </div>
-              <div class="table-wrap">
-                <table>
+              <div class="card-body p-0">
+                <table class="table table-striped projects m-0">
                   <thead>
                     <tr>
                       <th>Period</th>
@@ -2460,23 +2704,25 @@
             </div>
           </div>
         </section>
+        </div>
       </main>
-      <footer class="admin-footer">
-        <span><strong>All Win Admin</strong> &middot; Tiranga AdminLTE Console &amp; Real-Time Operations</span>
-        <span>All Win Emerald-Slate Edition</span>
-      </footer>
     </div>
+
+    <footer class="main-footer">
+      <strong>All Win Admin</strong> &middot; Tiranga AdminLTE Console
+      <div class="float-right d-none d-sm-inline-block">All Win Emerald-Slate Edition</div>
+    </footer>
   </div>
 
-  <div id="withdrawLockModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="withdrawLockTitle" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div style="background:#ffffff;border-radius:14px;width:100%;max-width:440px;padding:20px;box-shadow:0 20px 45px rgba(15,23,42,0.28);">
-      <h3 id="withdrawLockTitle" style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:6px;">Lock User Withdrawal</h3>
-      <p id="withdrawLockSubtitle" style="font-size:13px;color:var(--muted);margin-bottom:12px;">Enter the text reason shown to this user when they attempt to withdraw. They can contact 24/7 Customer Support to resolve it.</p>
+  <div id="withdrawLockModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="withdrawLockTitle" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#1e293b;border:1px solid #334155;color:#f8fafc;border-radius:14px;width:100%;max-width:440px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,0.45);">
+      <h3 id="withdrawLockTitle" style="font-size:17px;font-weight:800;color:#ffffff;margin-bottom:6px;">Lock User Withdrawal</h3>
+      <p id="withdrawLockSubtitle" style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">Enter the text reason shown to this user when they attempt to withdraw. They can contact 24/7 Customer Support to resolve it.</p>
       <form id="withdrawLockForm" novalidate>
         <input type="hidden" id="withdrawLockUserId" />
         <div class="field" style="margin-bottom:14px;">
           <label for="withdrawLockReasonInput">Lock Reason (Text shown to user)</label>
-          <textarea id="withdrawLockReasonInput" maxlength="300" rows="3" placeholder="e.g. Account under security review. Please contact Customer Support." required style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-family:inherit;"></textarea>
+          <textarea id="withdrawLockReasonInput" maxlength="300" rows="3" placeholder="e.g. Account under security review. Please contact Customer Support." required style="width:100%;padding:10px 12px;border:1px solid #334155;border-radius:8px;font-size:13px;font-family:inherit;background:#0f172a;color:#f8fafc;"></textarea>
         </div>
         <div class="inline-actions" style="justify-content:flex-end;">
           <button type="button" id="cancelWithdrawLockBtn" class="btn btn-outline btn-sm">Cancel</button>
@@ -2503,6 +2749,9 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="/plugins/jquery/jquery.min.js"></script>
+  <script src="/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/adminlte.min.js"></script>
   <script src="/chat-links.js"></script>
   <script>
     const state = {
@@ -2727,7 +2976,13 @@
       }
 
       state.section = section;
-      document.getElementById('sectionHeading').textContent = sectionTitles[navKey] || sectionTitles[section] || 'Admin Panel';
+      const resolvedTitle = sectionTitles[navKey] || sectionTitles[section] || 'Admin Panel';
+      document.getElementById('sectionHeading').textContent = resolvedTitle;
+      const hdrTitle = document.getElementById('contentHeaderTitle');
+      if (hdrTitle) hdrTitle.textContent = resolvedTitle;
+      const hdrImg = document.getElementById('contentHeaderWithdrawIcon');
+      if (hdrImg) hdrImg.classList.toggle('hidden', navKey !== 'withdraw' && navKey !== 'withdrawRecord');
+
       document.querySelectorAll('[id^="sec-"]').forEach((el) => el.classList.add('hidden'));
       const target = document.getElementById('sec-' + section);
       if (target) target.classList.remove('hidden');
@@ -2739,8 +2994,7 @@
     }
 
     function closeMobileMenu() {
-      document.getElementById('sidebar').classList.remove('open');
-      document.getElementById('sidebarBackdrop').classList.remove('open');
+      document.body.classList.remove('sidebar-open');
     }
 
     async function refreshCurrentSection() {
@@ -2798,27 +3052,29 @@
       }
 
       const cards = [
-        { label: 'Total Members', value: String(stats.totalUsers), sub: `${stats.todayUsers} joined today`, tone: 'bg-aw-blue', glyph: 'U', jump: 'users' },
-        { label: 'Locked / Banned', value: `${stats.lockedWithdrawUsersCount || 0} / ${stats.bannedUsersCount || 0}`, sub: 'Withdraw locked · Banned accounts', tone: 'bg-aw-amber', glyph: '!', jump: 'users' },
-        { label: 'Total User Balance', value: formatRs(stats.totalUserBalance), sub: 'Live across all accounts', tone: 'bg-aw-slate', glyph: '₹', jump: 'users' },
-        { label: 'Approved Recharge', value: formatRs(stats.successRecharge), sub: `Today: ${formatRs(stats.todayRecharge || 0)}`, tone: 'bg-aw-emerald', glyph: '✓', jump: 'rechargeRecord' },
-        { label: 'Pending Recharge', value: formatRs(stats.pendingRecharge), sub: `${stats.pendingRechargeCount} deposit requests waiting`, tone: 'bg-aw-amber', glyph: '⏳', jump: 'recharge' },
-        { label: 'Withdrawal Paid', value: formatRs(stats.totalWithdrawal), sub: `Today: ${formatRs(stats.todayWithdrawal || 0)}`, tone: 'bg-aw-violet', glyph: '↗', jump: 'withdrawRecord' },
-        { label: 'Pending Withdrawal', value: formatRs(stats.pendingWithdrawal), sub: `${stats.pendingWithdrawalCount} payout requests waiting`, tone: 'bg-aw-red', glyph: '⏱', jump: 'withdraw' },
-        { label: 'Total Bet / Win', value: formatRs(stats.totalBet), sub: `Won: ${formatRs(stats.totalWin)} · ${stats.activeBetsCount} live`, tone: 'bg-aw-blue', glyph: '◈', jump: 'wingo' },
-        { label: 'Net Profit (P/L)', value: formatRs(stats.profit ?? (stats.totalBet - stats.totalWin)), sub: 'Total bet stakes minus wins', tone: Number(stats.profit || 0) >= 0 ? 'bg-aw-emerald' : 'bg-aw-red', glyph: '%', jump: 'wingo' },
-        { label: 'Support & Live Chat', value: `${stats.openTicketsCount || 0} / ${stats.liveChatActiveCount || 0}`, sub: `${stats.liveChatPendingCount || 0} waiting chat · ${stats.unreadTicketsCount || 0} unread`, tone: 'bg-aw-slate', glyph: '✉', jump: 'tickets' },
+        { label: 'Number Of Member', value: String(stats.totalUsers), sub: `${stats.todayUsers} joined today`, tone: 'bg-info', icon: 'fas fa-user-circle', jump: 'users' },
+        { label: 'Win / Total Bets', value: formatRs(stats.totalBet), sub: `${stats.activeBetsCount} active bets`, tone: 'bg-success', icon: 'far fa-flag', jump: 'wingo' },
+        { label: 'Total Win Paid', value: formatRs(stats.totalWin), sub: `Net Profit: ${formatRs(stats.profit ?? (stats.totalBet - stats.totalWin))}`, tone: 'bg-danger', icon: 'far fa-flag', jump: 'wingo' },
+        { label: 'Account is Locked / WDR', value: `${stats.bannedUsersCount || 0} / ${stats.lockedWithdrawUsersCount || 0}`, sub: 'Banned / Withdraw locked', tone: 'bg-warning', icon: 'fas fa-user-times', jump: 'users' },
+        { label: 'Recharge', value: formatRs(stats.successRecharge), sub: `Pending: ${formatRs(stats.pendingRecharge)} (${stats.pendingRechargeCount})`, tone: 'bg-aw-emerald', icon: 'fas fa-check', jump: 'recharge' },
+        { label: 'Recharge Today', value: formatRs(stats.todayRecharge || 0), sub: 'Approved today', tone: 'bg-success', icon: 'fas fa-check-double', jump: 'rechargeRecord' },
+        { label: 'Total Withdrawal', value: formatRs(stats.totalWithdrawal), sub: `Pending: ${formatRs(stats.pendingWithdrawal)} (${stats.pendingWithdrawalCount})`, tone: 'bg-warning', icon: 'fas fa-university', jump: 'withdraw' },
+        { label: 'Withdraw Money Today', value: formatRs(stats.todayWithdrawal || 0), sub: 'Paid today', tone: 'bg-aw-amber', icon: 'fas fa-hand-holding-usd', jump: 'withdrawRecord' },
+        { label: 'Profit & User Balance', value: formatRs(stats.profit ?? (stats.totalBet - stats.totalWin)), sub: `Wallets: ${formatRs(stats.totalUserBalance)}`, tone: Number(stats.profit || 0) >= 0 ? 'bg-aw-emerald' : 'bg-danger', icon: 'fas fa-balance-scale', jump: 'users' },
+        { label: 'Support & Live Chat', value: `${stats.openTicketsCount || 0} / ${stats.liveChatActiveCount || 0}`, sub: `${stats.liveChatPendingCount || 0} waiting · ${stats.unreadTicketsCount || 0} unread`, tone: 'bg-aw-blue', icon: 'fas fa-headset', jump: 'tickets' },
       ];
 
       document.getElementById('kpiGrid').innerHTML = cards
         .map(
           (c) => `
-          <div class="info-box" data-jump="${escapeHtml(c.jump)}">
-            <span class="info-box-icon ${escapeHtml(c.tone)}">${escapeHtml(c.glyph)}</span>
-            <div class="info-box-content">
-              <span class="info-box-text">${escapeHtml(c.label)}</span>
-              <span class="info-box-number">${escapeHtml(c.value)}</span>
-              <span class="info-box-sub">${escapeHtml(c.sub)}</span>
+          <div class="col-md-3 col-sm-6 col-12 mb-3">
+            <div class="info-box shadow-sm" data-jump="${escapeHtml(c.jump)}">
+              <span class="info-box-icon ${escapeHtml(c.tone)}"><i class="${escapeHtml(c.icon)}" aria-hidden="true"></i></span>
+              <div class="info-box-content">
+                <span class="info-box-text">${escapeHtml(c.label)}</span>
+                <span class="info-box-number">${escapeHtml(c.value)}</span>
+                <span class="info-box-sub">${escapeHtml(c.sub)}</span>
+              </div>
             </div>
           </div>`
         )
@@ -2892,17 +3148,19 @@
           if (!ints.some((it) => it.typeId === state.otherLotteryTypeId)) {
             state.otherLotteryTypeId = ints[0]?.typeId ?? null;
           }
-          const tones = ['bg-aw-blue', 'bg-aw-emerald', 'bg-aw-violet', 'bg-aw-slate'];
+          const tones = ['bg-aw-emerald', 'bg-aw-blue', 'bg-aw-violet', 'bg-aw-amber'];
           const intGrid = document.getElementById('otherLotteryIntervals');
           if (intGrid) {
             intGrid.innerHTML = ints
               .map((it, idx) => `
-                <div class="info-box ${it.typeId === state.otherLotteryTypeId ? 'active' : ''}" style="${it.typeId === state.otherLotteryTypeId ? 'border:2px solid var(--primary);background:#eff6ff;' : ''}" data-other-typeid="${it.typeId}">
-                  <span class="info-box-icon ${tones[idx % tones.length]}">⏱</span>
-                  <div class="info-box-content">
-                    <span class="info-box-text">${escapeHtml(it.label)}</span>
-                    <span class="info-box-number" style="font-family:monospace;color:var(--primary);">${formatTimerMmSs(it.remainingSec)}</span>
-                    <span class="info-box-sub" style="font-family:monospace;">#${escapeHtml(it.issueNumber)} &bull; ${it.activeBetCount} bets (${formatRs(it.activeBetVolume)})</span>
+                <div class="col-12 col-sm-6 col-md-3 mb-2">
+                  <div class="info-box ${it.typeId === state.otherLotteryTypeId ? 'active' : ''}" style="${it.typeId === state.otherLotteryTypeId ? 'border:2px solid #00b977 !important;' : ''}" data-other-typeid="${it.typeId}">
+                    <span class="info-box-icon elevation-1 ${tones[idx % tones.length]}">${escapeHtml(it.label.replace(/.*\s+/, ''))}</span>
+                    <div class="info-box-content">
+                      <span class="info-box-text">${escapeHtml(it.label)}</span>
+                      <span class="info-box-number" style="font-family:monospace;color:#38bdf8;">${formatTimerMmSs(it.remainingSec)}</span>
+                      <span class="info-box-sub" style="font-family:monospace;">#${escapeHtml(it.issueNumber)} &bull; ${it.activeBetCount} bets</span>
+                    </div>
                   </div>
                 </div>`)
               .join('');
@@ -2970,26 +3228,28 @@
         })
         .join('');
 
-      // Tiranga-style live WinGo bet pool info-boxes
+      // Tiranga index.ejs live WinGo bet pool info-boxes (4-column Bootstrap row)
       const totals = data.totalsByChoice || {};
       const currentBets = data.currentBets || [];
       const totalVolume = currentBets.reduce((acc, b) => acc + Number(b.totalAmount || 0), 0);
       const colorPoolEl = document.getElementById('wingoColorPool');
       if (colorPoolEl) {
         const poolCards = [
-          { label: 'Join Red', val: formatRs(totals.red || 0), tone: 'bg-aw-red', glyph: 'R' },
-          { label: 'Join Violet', val: formatRs(totals.violet || 0), tone: 'bg-aw-violet', glyph: 'V' },
-          { label: 'Join Green', val: formatRs(totals.green || 0), tone: 'bg-aw-emerald', glyph: 'G' },
-          { label: 'Total Period Pool', val: formatRs(totalVolume), tone: 'bg-aw-blue', glyph: '₹' },
+          { label: 'Join Red', val: formatRs(totals.red || 0), tone: 'bg-danger', icon: 'fas fa-shopping-cart' },
+          { label: 'Join Violet', val: formatRs(totals.violet || 0), tone: 'bg-aw-violet', icon: 'fas fa-shopping-cart' },
+          { label: 'Join Green', val: formatRs(totals.green || 0), tone: 'bg-success', icon: 'fas fa-shopping-cart' },
+          { label: 'Total Amount', val: formatRs(totalVolume), tone: 'bg-info', icon: 'fas fa-shopping-cart' },
         ];
         colorPoolEl.innerHTML = poolCards
           .map(
             (c) => `
-            <div class="info-box" style="cursor:default;">
-              <span class="info-box-icon ${c.tone}">${c.glyph}</span>
-              <div class="info-box-content">
-                <span class="info-box-text">${escapeHtml(c.label)}</span>
-                <span class="info-box-number">${escapeHtml(c.val)}</span>
+            <div class="col-12 col-sm-6 col-md-3 mb-3">
+              <div class="info-box" style="cursor:default;">
+                <span class="info-box-icon elevation-1 ${c.tone}"><i class="${c.icon}"></i></span>
+                <div class="info-box-content">
+                  <span class="info-box-text">${escapeHtml(c.label)}</span>
+                  <span class="info-box-number">${escapeHtml(c.val)}</span>
+                </div>
               </div>
             </div>`
           )
@@ -3005,11 +3265,13 @@
         choiceGridEl.innerHTML = choices
           .map(
             (ch) => `
-            <div class="wg-num-tile">
-              <span class="wg-num-badge">${escapeHtml(ch.badge)}</span>
-              <div class="wg-num-meta">
-                <div class="wg-num-lbl">${escapeHtml(ch.label)}</div>
-                <div class="wg-num-val">${formatRs(totals[ch.key] || 0)}</div>
+            <div class="col-12 col-sm-6 col-md-3 mb-3">
+              <div class="info-box" style="cursor:default;">
+                <span class="info-box-icon elevation-1 bg-aw-emerald">${escapeHtml(ch.badge)}</span>
+                <div class="info-box-content">
+                  <span class="info-box-text">${escapeHtml(ch.label)}</span>
+                  <span class="info-box-number">${formatRs(totals[ch.key] || 0)}</span>
+                </div>
               </div>
             </div>`
           )
@@ -3977,21 +4239,9 @@
       showToast('Logged out successfully');
     });
 
-    document.getElementById('menuToggleBtn').addEventListener('click', () => {
-      document.getElementById('sidebar').classList.toggle('open');
-      document.getElementById('sidebarBackdrop').classList.toggle('open');
-    });
-    document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileMenu);
     document.getElementById('refreshBtn').addEventListener('click', () => {
       refreshCurrentSection();
       showToast('Data refreshed');
-    });
-    document.getElementById('fullscreenBtn').addEventListener('click', () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
     });
     document.getElementById('kpiGrid').addEventListener('click', (e) => {
       const box = e.target.closest('[data-jump]');
@@ -4125,11 +4375,40 @@
 
     document.querySelectorAll('[data-typeid]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-typeid]').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('[data-typeid]').forEach((b) => {
+          b.classList.remove('active');
+          b.style.border = '';
+        });
         btn.classList.add('active');
+        btn.style.border = '2px solid #00b977';
         state.wingoTypeId = Number(btn.dataset.typeid);
         loadWingo().catch((err) => showToast(err.message, true));
       });
+    });
+
+    document.getElementById('wingoManualResultForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const valStr = document.getElementById('wingoManualResultInput').value.trim();
+      const digit = Number(valStr);
+      if (valStr === '' || !Number.isInteger(digit) || digit < 0 || digit > 9) {
+        showToast('Enter a single digit between 0 and 9.', true);
+        return;
+      }
+      try {
+        await api('/wingo/override', {
+          method: 'POST',
+          body: JSON.stringify({
+            typeId: state.wingoTypeId,
+            issueNumber: state.wingoCurrentIssue,
+            number: digit,
+          }),
+        });
+        document.getElementById('wingoManualResultInput').value = '';
+        showToast(`Preset winning digit ${digit} for period ${state.wingoCurrentIssue}`);
+        await loadWingo();
+      } catch (err) {
+        showToast(err.message, true);
+      }
     });
 
     document.getElementById('digitGrid').addEventListener('click', async (e) => {
