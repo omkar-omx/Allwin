@@ -1802,9 +1802,15 @@
               </a>
             </li>
             <li class="nav-item">
-              <a href="#" class="nav-link nav-btn" data-nav="support" data-section="support" onclick="return false;">
+              <a href="#" class="nav-link nav-btn" data-nav="tickets" data-section="tickets" onclick="return false;">
                 <i class="nav-icon fas fa-headset"></i>
-                <p>Customer Support <span id="supportTotalBadge" class="right badge badge-danger hidden">0</span></p>
+                <p>Support Tickets <span id="ticketsBadge" class="right badge badge-danger hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="livechat" data-section="livechat" onclick="return false;">
+                <i class="nav-icon fas fa-comments"></i>
+                <p>Live Chat <span id="liveChatBadge" class="right badge badge-success hidden">0</span></p>
               </a>
             </li>
             <li class="nav-item">
@@ -2540,26 +2546,8 @@
           </div>
         </section>
 
-        <!-- Section: Unified Customer Support (Tickets + Live Chat) -->
-        <section id="sec-support" class="hidden">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
-            <div class="support-hub-nav" role="tablist" aria-label="Customer Support views">
-              <button type="button" class="support-hub-tab active" data-suphub="tickets">
-                <i class="fas fa-ticket-alt"></i>
-                <span>Support Tickets</span>
-                <span id="ticketsBadge" class="badge badge-danger hidden">0</span>
-              </button>
-              <button type="button" class="support-hub-tab" data-suphub="livechat">
-                <i class="fas fa-comments"></i>
-                <span>Live Chat</span>
-                <span id="liveChatBadge" class="badge badge-success hidden">0</span>
-              </button>
-            </div>
-            <div style="font-size:12px;color:var(--muted);">
-              Sorted automatically by pending / open priority, unread replies &amp; newest timestamp
-            </div>
-          </div>
-
+        <!-- Section: Support Tickets (Independent) -->
+        <section id="sec-tickets" class="hidden">
           <div id="supportTicketsPane">
             <div class="ticket-toolbar">
               <div class="tabs" style="margin:0;" role="tablist" aria-label="Ticket status filter">
@@ -2597,8 +2585,11 @@
               </div>
             </div>
           </div>
+        </section>
 
-          <div id="supportLiveChatPane" class="hidden">
+        <!-- Section: Live Chat (Independent) -->
+        <section id="sec-livechat" class="hidden">
+          <div id="supportLiveChatPane">
             <div class="card">
               <div class="card-header">
                 <div>
@@ -2973,9 +2964,9 @@
       withdraw: 'Withdrawal List (Pending Payouts)',
       withdrawRecord: 'Approved Withdrawal Records',
       depositqr: 'Deposit QR & UPI Manager',
-      support: 'Customer Support Center',
-      tickets: 'Customer Support Center',
-      livechat: 'Customer Support Center',
+      support: 'Customer Support Tickets',
+      tickets: 'Support Tickets',
+      livechat: 'Customer Live Chat',
       viprewards: 'Level Setting & VIP Rewards',
       giftcodes: 'Gift Codes',
       settings: 'Platform & Payment Settings',
@@ -3057,7 +3048,7 @@
       startLiveChatLoops();
       clearInterval(state.ticketPollTimer);
       state.ticketPollTimer = setInterval(() => {
-        if (!state.admin || state.section !== 'support' || state.supportHubTab !== 'tickets') return;
+        if (!state.admin || state.section !== 'tickets') return;
         loadTickets({ silent: true }).catch(() => {});
       }, 4000);
     }
@@ -3075,22 +3066,6 @@
         lBadge.textContent = String(lCount);
         lBadge.classList.toggle('hidden', lCount === 0);
       }
-      const total = tCount + lCount;
-      const totBadge = document.getElementById('supportTotalBadge');
-      if (totBadge) {
-        totBadge.textContent = String(total);
-        totBadge.classList.toggle('hidden', total === 0);
-      }
-    }
-
-    function syncSupportHubTabs() {
-      document.querySelectorAll('[data-suphub]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.suphub === state.supportHubTab);
-      });
-      const tPane = document.getElementById('supportTicketsPane');
-      const lPane = document.getElementById('supportLiveChatPane');
-      if (tPane) tPane.classList.toggle('hidden', state.supportHubTab !== 'tickets');
-      if (lPane) lPane.classList.toggle('hidden', state.supportHubTab !== 'livechat');
     }
 
     function syncFinanceTabsAndBanner() {
@@ -3166,11 +3141,15 @@
         section = 'finance';
         state.txFilter = 'all';
         state.txStatusFilter = 'all';
-      } else if (targetKey === 'tickets' || targetKey === 'support' || targetKey === 'livechat') {
-        section = 'support';
-        navKey = 'support';
-        if (targetKey === 'tickets') state.supportHubTab = 'tickets';
-        else if (targetKey === 'livechat') state.supportHubTab = 'livechat';
+      } else if (targetKey === 'support') {
+        section = 'tickets';
+        navKey = 'tickets';
+      } else if (targetKey === 'tickets') {
+        section = 'tickets';
+        navKey = 'tickets';
+      } else if (targetKey === 'livechat') {
+        section = 'livechat';
+        navKey = 'livechat';
       }
 
       state.section = section;
@@ -3187,7 +3166,6 @@
 
       setSidebarNavActive(navKey);
       if (section === 'finance') syncFinanceTabsAndBanner();
-      if (section === 'support') syncSupportHubTabs();
       closeMobileMenu();
       refreshCurrentSection();
     }
@@ -3206,9 +3184,8 @@
         else if (state.section === 'collaborators') await loadCollaborators();
         else if (state.section === 'finance') await loadTransactions();
         else if (state.section === 'depositqr') await loadDepositQr();
-        else if (state.section === 'support') {
-          await Promise.all([loadTickets(), loadLiveChatSessions()]);
-        }
+        else if (state.section === 'tickets') await loadTickets();
+        else if (state.section === 'livechat') await loadLiveChatSessions();
         else if (state.section === 'viprewards') await loadVipRewards();
         else if (state.section === 'giftcodes') await loadGiftCodes();
         else if (state.section === 'settings') await loadSettings();
@@ -3251,7 +3228,8 @@
         { label: 'Total Withdrawal', value: formatRs(stats.totalWithdrawal), sub: `Pending: ${formatRs(stats.pendingWithdrawal)} (${stats.pendingWithdrawalCount})`, tone: 'bg-warning', icon: 'fas fa-university', jump: 'withdraw' },
         { label: 'Withdraw Money Today', value: formatRs(stats.todayWithdrawal || 0), sub: 'Paid today', tone: 'bg-aw-amber', icon: 'fas fa-hand-holding-usd', jump: 'withdrawRecord' },
         { label: 'Profit & User Balance', value: formatRs(stats.profit ?? (stats.totalBet - stats.totalWin)), sub: `Wallets: ${formatRs(stats.totalUserBalance)}`, tone: Number(stats.profit || 0) >= 0 ? 'bg-aw-emerald' : 'bg-danger', icon: 'fas fa-balance-scale', jump: 'users' },
-        { label: 'Support & Live Chat', value: `${stats.openTicketsCount || 0} / ${stats.liveChatActiveCount || 0}`, sub: `${stats.liveChatPendingCount || 0} waiting · ${stats.unreadTicketsCount || 0} unread`, tone: 'bg-aw-blue', icon: 'fas fa-headset', jump: 'tickets' },
+        { label: 'Support Tickets', value: String(stats.openTicketsCount || 0), sub: `${stats.unreadTicketsCount || 0} unread`, tone: 'bg-aw-blue', icon: 'fas fa-headset', jump: 'tickets' },
+        { label: 'Live Chat', value: `${stats.liveChatActiveCount || 0} Active`, sub: `${stats.liveChatPendingCount || 0} waiting executive`, tone: 'bg-success', icon: 'fas fa-comments', jump: 'livechat' },
       ];
 
       document.getElementById('kpiGrid').innerHTML = cards
@@ -5445,15 +5423,6 @@
       }
     });
 
-    document.querySelectorAll('[data-suphub]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.supportHubTab = btn.dataset.suphub;
-        syncSupportHubTabs();
-        if (state.supportHubTab === 'tickets') loadTickets().catch((err) => showToast(err.message, true));
-        else loadLiveChatSessions().catch((err) => showToast(err.message, true));
-      });
-    });
-
     // Support Tickets controls
     document.querySelectorAll('[data-tfilter]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -5877,11 +5846,11 @@
     function startLiveChatLoops() {
       clearInterval(state.liveChatPollTimer);
       clearInterval(state.liveChatClockTimer);
-      const isViewingLiveChat = state.section === 'support' && state.supportHubTab === 'livechat';
+      const isViewingLiveChat = state.section === 'livechat';
       loadLiveChatSessions({ badgeOnly: !isViewingLiveChat }).catch(() => {});
       state.liveChatPollTimer = setInterval(() => {
         if (!state.admin) return;
-        const activeTabLive = state.section === 'support' && state.supportHubTab === 'livechat';
+        const activeTabLive = state.section === 'livechat';
         loadLiveChatSessions({ badgeOnly: !activeTabLive }).catch(() => {});
       }, 3000);
       state.liveChatClockTimer = setInterval(tickAdminLiveChatCountdowns, 1000);
@@ -5898,7 +5867,7 @@
         document.querySelectorAll('[data-lcfilter]').forEach((b) => {
           b.classList.toggle('active', b.dataset.lcfilter === 'all');
         });
-        if (state.section !== 'support' || state.supportHubTab !== 'livechat') {
+        if (state.section !== 'livechat') {
           switchSection('livechat');
         } else {
           await loadLiveChatSessions();

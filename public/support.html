@@ -485,94 +485,275 @@
       font-size: 13px;
     }
 
-    /* Flipkart / Amazon Executive Live Chat UI */
-    .fk-chat-shell {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      overflow: hidden;
-      margin-bottom: 14px;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+    /* Independent Sub-View Header & Dribbble Support Chat UI */
+    .subview-heading {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
     }
-    .fk-chat-header {
+    .app.mode-support-chat {
+      background: #ffffff;
+    }
+    .app.mode-support-chat .customer-container-header {
+      display: none !important;
+    }
+    .app.mode-support-chat .support-sheet {
+      margin-top: 0;
+      border-radius: 0;
+      background: #ffffff;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .app.mode-support-chat #kefuDetailView {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 100vh;
+      background: #ffffff;
+    }
+    .app.mode-support-chat .detail-back-bar {
+      display: none !important;
+    }
+    .app.mode-support-chat .content,
+    .app.mode-support-chat #panelLiveChat,
+    .app.mode-support-chat #liveChatContent {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    .app.mode-support-chat #statusAlert,
+    .app.mode-support-chat #withdrawLockNotice,
+    .app.mode-support-chat #liveChatInlineAlert {
+      margin: 8px 16px 0;
+    }
+    .app.mode-support-chat .customer-float-btn {
+      display: none !important;
+    }
+
+    .dr-chat-screen {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 100vh;
+      background: #ffffff;
+    }
+    .dr-chat-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 13px 15px;
+      height: 58px;
+      padding: 0 14px;
       background: #ffffff;
-      border-bottom: 1px solid #f1f5f9;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-    .fk-agent-wrap {
+    .dr-header-left {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       min-width: 0;
     }
-    .fk-agent-avatar {
-      position: relative;
-      width: 40px;
-      height: 40px;
+    .dr-back-icon-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      color: #1f2937;
       border-radius: 999px;
-      background: linear-gradient(135deg, #0f172a 0%, #059669 100%);
-      color: #ffffff;
-      font-size: 14px;
-      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .dr-back-icon-btn:hover { background: #f1f5f9; }
+    .dr-header-title {
+      font-size: 16.5px;
+      font-weight: 600;
+      color: #1f2937;
+      letter-spacing: -0.01em;
+    }
+    .dr-end-pill {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #dc2626;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dr-date-divider {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: #9ca3af;
+      padding: 6px 0 12px;
+    }
+    .dr-thread {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 16px 14px;
       display: flex;
+      flex-direction: column;
+      gap: 15px;
+      background: #ffffff;
+    }
+    .dr-msg-row {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+    .dr-msg-row--agent {
+      align-items: flex-start;
+    }
+    .dr-msg-row--user {
+      align-items: flex-end;
+    }
+    .dr-agent-head-line {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      max-width: 88%;
+    }
+    .dr-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #2ac092 0%, #0d9488 100%);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22);
+      position: relative;
+      margin-top: 2px;
+      box-shadow: 0 2px 6px rgba(42, 192, 146, 0.25);
     }
-    .fk-agent-online-dot {
-      position: absolute;
-      right: 0;
-      bottom: 0;
-      width: 11px;
-      height: 11px;
-      border-radius: 999px;
-      background: #10b981;
-      border: 2px solid #ffffff;
+    .dr-msg-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
     }
-    .fk-agent-name {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #0f172a;
+    .dr-meta-line {
+      font-size: 12px;
+      color: #9ca3af;
+      font-weight: 500;
+      margin-bottom: 5px;
       line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
-    .fk-agent-sub {
-      font-size: 11.5px;
-      color: #059669;
+    .dr-meta-name {
+      color: #374151;
       font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 5px;
     }
-    .fk-case-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 15px;
-      background: #f8fafc;
-      border-bottom: 1px solid #f1f5f9;
+    .dr-bubble-agent {
+      background: #2ac092;
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: 4px 18px 18px 18px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      word-break: break-word;
+      box-shadow: 0 2px 8px rgba(42, 192, 146, 0.16);
+    }
+    .dr-bubble-user {
+      max-width: 80%;
+      background: #efefef;
+      color: #1f2937;
+      padding: 11px 16px;
+      border-radius: 18px 4px 18px 18px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      word-break: break-word;
+    }
+    .dr-bubble-system {
+      align-self: center;
+      max-width: 90%;
+      background: #f3f4f6;
+      color: #6b7280;
       font-size: 11.5px;
-      color: #475569;
+      font-weight: 500;
+      text-align: center;
+      padding: 6px 12px;
+      border-radius: 999px;
     }
-    .fk-case-pill {
+    .dr-composer-wrap {
+      padding: 8px 16px 18px;
+      background: #ffffff;
+      flex-shrink: 0;
+      position: sticky;
+      bottom: 0;
+    }
+    .dr-composer-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 48px;
+      padding: 0 10px 0 14px;
+      border-radius: 999px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dr-composer-pill:focus-within {
+      border-color: #2ac092;
+      box-shadow: 0 0 0 2px rgba(42, 192, 146, 0.14);
+    }
+    .dr-attach-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: #9ca3af;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 8px;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
       border-radius: 999px;
-      background: #ecfdf5;
-      color: #047857;
-      font-weight: 700;
-      font-size: 11px;
+      transition: color 0.15s ease, background 0.15s ease;
     }
+    .dr-attach-btn:hover { color: #2ac092; background: #ecfdf5; }
+    .dr-pill-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      color: #1f2937;
+      font-family: inherit;
+    }
+    .dr-pill-input::placeholder { color: #9ca3af; }
+    .dr-send-icon-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: #2ac092;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      border-radius: 999px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .dr-send-icon-btn:hover { background: #ecfdf5; transform: scale(1.06); }
+    .dr-send-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
     .lc-banner {
       border-radius: 14px;
       padding: 15px;
@@ -584,7 +765,7 @@
     .lc-banner-warn {
       border-color: #cbd5e1;
       background: #ffffff;
-      border-left: 4px solid #059669;
+      border-left: 4px solid #2ac092;
     }
     .lc-timer-badge {
       display: inline-flex;
@@ -597,64 +778,6 @@
       font-size: 11.5px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-    }
-    .lc-thread {
-      height: 365px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 14px 14px 12px;
-      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-    }
-    .lc-bubble {
-      max-width: 82%;
-      padding: 10px 13px;
-      border-radius: 16px;
-      font-size: 13.5px;
-      line-height: 1.48;
-      word-break: break-word;
-    }
-    .lc-bubble-user {
-      align-self: flex-end;
-      background: linear-gradient(135deg, #059669 0%, #047857 100%);
-      color: #ffffff;
-      border-bottom-right-radius: 4px;
-      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.18);
-    }
-    .lc-bubble-admin {
-      align-self: flex-start;
-      background: #ffffff;
-      color: #0f172a;
-      border: 1px solid #e2e8f0;
-      border-bottom-left-radius: 4px;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
-    }
-    .lc-bubble-system {
-      align-self: center;
-      max-width: 92%;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      color: #475569;
-      font-size: 11.5px;
-      font-weight: 600;
-      text-align: center;
-      padding: 6px 12px;
-      border-radius: 999px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    .lc-bubble-time {
-      font-size: 10.5px;
-      opacity: 0.72;
-      margin-top: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 4px;
-    }
-    .lc-bubble-admin .lc-bubble-time {
-      justify-content: flex-start;
-      color: #64748b;
     }
     .lc-msg-img {
       display: block;
@@ -669,9 +792,8 @@
     .fk-quick-chips {
       display: flex;
       gap: 7px;
-      padding: 8px 12px;
+      padding: 6px 16px 6px;
       background: #ffffff;
-      border-top: 1px solid #f1f5f9;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -681,28 +803,28 @@
       height: 29px;
       padding: 0 11px;
       border-radius: 999px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: #334155;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      color: #374151;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.14s ease;
     }
     .fk-chip:hover {
       background: #ecfdf5;
-      border-color: #059669;
+      border-color: #2ac092;
       color: #047857;
     }
     .lc-preview-bar {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 12px;
+      padding: 8px 16px;
       background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid #e5e7eb;
       font-size: 12px;
-      color: #334155;
+      color: #374151;
     }
     .lc-preview-bar img {
       width: 40px;
@@ -710,75 +832,6 @@
       object-fit: cover;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
-    }
-    .lc-composer {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      padding: 10px 12px;
-      background: #ffffff;
-      border-top: 1px solid #e2e8f0;
-    }
-    .lc-composer input[type="text"] {
-      flex: 1;
-      height: 40px;
-      padding: 0 15px;
-      border: 1.5px solid #e2e8f0;
-      background: #f8fafc;
-      color: #0f172a;
-      border-radius: 999px;
-      font-size: 13.5px;
-      min-width: 0;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .lc-composer input[type="text"]:focus {
-      outline: none;
-      border-color: #059669;
-      background: #ffffff;
-    }
-    .lc-icon-btn {
-      width: 40px;
-      height: 40px;
-      padding: 0;
-      border-radius: 999px;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      color: #475569;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: all 0.15s ease;
-    }
-    .lc-icon-btn:hover { background: #ecfdf5; border-color: #059669; color: #059669; }
-    .fk-send-circle {
-      width: 40px;
-      height: 40px;
-      border: none;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #00b977 0%, #059669 100%);
-      color: #ffffff;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28);
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-    .fk-send-circle:hover { transform: scale(1.04); }
-    .fk-send-circle:disabled { opacity: 0.55; cursor: not-allowed; }
-    .fk-trust-bar {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 6px 12px;
-      background: #f8fafc;
-      border-top: 1px solid #f1f5f9;
-      font-size: 11px;
-      color: #64748b;
     }
     .lc-modal-backdrop {
       position: fixed;
@@ -936,22 +989,17 @@
         </button>
       </div>
 
-      <!-- Expanded Ticket / LiveChat Sub-View -->
+      <!-- Independent Sub-View Workspace (Each channel opens its own clean view without shared tabs) -->
       <div id="kefuDetailView" class="hidden">
         <div class="detail-back-bar">
           <button type="button" class="detail-back-btn" id="backToChannelsBtn">&lsaquo; Customer Service</button>
-        </div>
-
-        <div class="tabs" role="tablist" id="supportWorkspace">
-          <button type="button" class="tab-btn active" id="tabNew" role="tab" aria-selected="true">Submit Ticket</button>
-          <button type="button" class="tab-btn" id="tabMine" role="tab" aria-selected="false">My Tickets (<span id="ticketCountBadge">0</span>)</button>
-          <button type="button" class="tab-btn hidden" id="tabLiveChat" role="tab" aria-selected="false">Live Chat <span id="liveChatTabDot" class="tab-dot hidden"></span></button>
+          <span class="subview-heading" id="subviewHeading">Customer Support</span>
         </div>
 
         <main class="content">
 
-      <!-- Tab 1: New Ticket -->
-      <section id="panelNew">
+      <!-- Independent View 1: New Ticket -->
+      <section id="panelNew" class="hidden">
         <div class="card">
           <h2>Create a Support Ticket</h2>
           <form id="ticketForm" novalidate>
@@ -1158,36 +1206,35 @@
 
     function showKefuMenuHome() {
       clearAlert();
+      document.querySelector('.app')?.classList.remove('mode-support-chat');
       document.getElementById('kefuMenuView')?.classList.remove('hidden');
       document.getElementById('kefuDetailView')?.classList.add('hidden');
+      document.getElementById('panelNew')?.classList.add('hidden');
+      document.getElementById('panelMine')?.classList.add('hidden');
+      document.getElementById('panelLiveChat')?.classList.add('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function openKefuSubView(which) {
-      document.getElementById('kefuMenuView')?.classList.add('hidden');
-      document.getElementById('kefuDetailView')?.classList.remove('hidden');
       switchTab(which);
     }
 
     function switchTab(which) {
       clearAlert();
-      document.getElementById('kefuMenuView')?.classList.add('hidden');
-      document.getElementById('kefuDetailView')?.classList.remove('hidden');
       lcActiveTab = which;
       if (which === 'livechat') {
         lcManuallyOpenedLiveChat = true;
-        const tabBtn = document.getElementById('tabLiveChat');
-        if (tabBtn) tabBtn.classList.remove('hidden');
       }
       const isNew = which === 'new';
       const isMine = which === 'mine';
       const isLive = which === 'livechat';
-      document.getElementById('tabNew').classList.toggle('active', isNew);
-      document.getElementById('tabNew').setAttribute('aria-selected', String(isNew));
-      document.getElementById('tabMine').classList.toggle('active', isMine);
-      document.getElementById('tabMine').setAttribute('aria-selected', String(isMine));
-      document.getElementById('tabLiveChat').classList.toggle('active', isLive);
-      document.getElementById('tabLiveChat').setAttribute('aria-selected', String(isLive));
+      document.getElementById('kefuMenuView')?.classList.add('hidden');
+      document.getElementById('kefuDetailView')?.classList.remove('hidden');
+      document.querySelector('.app')?.classList.toggle('mode-support-chat', isLive);
+      const headingEl = document.getElementById('subviewHeading');
+      if (headingEl) {
+        headingEl.textContent = isLive ? 'Support chat' : isMine ? 'My Support Tickets' : 'Submit Support Ticket';
+      }
       document.getElementById('panelNew').classList.toggle('hidden', !isNew);
       document.getElementById('panelMine').classList.toggle('hidden', !isMine);
       document.getElementById('panelLiveChat').classList.toggle('hidden', !isLive);
@@ -1195,10 +1242,6 @@
       if (isMine) loadMyTickets();
       if (isLive) loadLiveChatStatus({ markRead: true, renderForce: true });
     }
-
-    document.getElementById('tabNew').addEventListener('click', () => switchTab('new'));
-    document.getElementById('tabMine').addEventListener('click', () => switchTab('mine'));
-    document.getElementById('tabLiveChat').addEventListener('click', () => switchTab('livechat'));
 
     document.getElementById('backToChannelsBtn')?.addEventListener('click', showKefuMenuHome);
 
@@ -1219,9 +1262,12 @@
     });
 
     const presetCategory = urlParams.get('category');
+    const urlTabOverride = urlParams.get('tab');
     if (presetCategory && ['deposit', 'withdrawal', 'game', 'account', 'other'].includes(presetCategory)) {
       document.getElementById('supCategory').value = presetCategory;
-      openKefuSubView('new');
+      if (urlTabOverride !== 'livechat' && urlTabOverride !== 'mine') {
+        openKefuSubView('new');
+      }
     }
 
     const catLabels = {
@@ -1291,15 +1337,7 @@
     let ticketPollTick = 0;
 
     function buildTicketMsgsHtml(t) {
-      return (t.messages || [])
-        .map(
-          (m) => `
-          <div class="msg ${m.sender === 'admin' ? 'msg-admin' : 'msg-user'}">
-            <div class="msg-meta">${escapeHtml(m.sender === 'admin' ? 'All Win Priority Support' : m.senderName)} · ${escapeHtml(m.createdAt)}${m.editedAt ? '<span class="msg-edited-tag">(Edited)</span>' : ''}</div>
-            <div>${formatChatText(m.text, '')}</div>
-          </div>`
-        )
-        .join('');
+      return renderMessagesHtml(t.messages || [], { showDateDivider: false, executiveName: 'All Win' });
     }
 
     async function loadMyTickets(opts = {}) {
@@ -1310,7 +1348,8 @@
         const res = await fetch('/api/support/tickets' + qs, { headers: authHeaders(), cache: 'no-store' });
         const data = await res.json();
         const tickets = (data && data.ok && Array.isArray(data.tickets)) ? data.tickets : [];
-        document.getElementById('ticketCountBadge').textContent = String(tickets.length);
+        const badgeEl = document.getElementById('ticketCountBadge');
+        if (badgeEl) badgeEl.textContent = String(tickets.length);
         const menuBadge = document.getElementById('menuTicketCountBadge');
         if (menuBadge) menuBadge.textContent = String(tickets.length);
 
@@ -1492,14 +1531,12 @@
 
     loadCurrentProfile().then(async () => {
       await loadLiveChatStatus({ renderForce: true });
-      const wantLiveChat = urlParams.get('tab') === 'livechat';
-        if (
-          liveChatState.activeSession ||
-          liveChatState.pendingInvite ||
-          (wantLiveChat && (liveChatState.allowed || liveChatState.waitingSession || liveChatState.sessions.length > 0))
-        ) {
-          openKefuSubView('livechat');
-        }
+      const requestedTab = urlParams.get('tab');
+      if (requestedTab === 'livechat' || requestedTab === 'mine' || requestedTab === 'new') {
+        openKefuSubView(requestedTab);
+      } else if (liveChatState.activeSession || liveChatState.pendingInvite) {
+        openKefuSubView('livechat');
+      }
       if (!lcPollTimer) {
         lcPollTimer = setInterval(() => {
           loadLiveChatStatus({ markRead: lcActiveTab === 'livechat' });
@@ -1621,32 +1658,89 @@
 
     let lcLastMessageSig = '';
 
-    function renderMessagesHtml(messages) {
-      return (messages || [])
-        .map((m) => {
-          const isSys = m.sender === 'system';
-          const cls = isSys ? 'lc-bubble lc-bubble-system' : m.sender === 'user' ? 'lc-bubble lc-bubble-user' : 'lc-bubble lc-bubble-admin';
-          const linkVariant = isSys ? 'system' : m.sender === 'user' ? 'on-dark' : '';
-          const imgHtml = m.imageUrl
-            ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat screenshot" class="lc-msg-img" data-lightbox-url="${escapeHtml(m.imageUrl)}" />`
-            : '';
-          if (isSys) {
-            return `<div class="${cls}">${formatChatText(m.text, 'system')}<div style="font-size:10px;opacity:0.7;margin-top:2px;">${escapeHtml(m.createdAt)}</div></div>`;
-          }
-          const senderTag = m.sender === 'admin'
-            ? `<div style="font-size:11px;font-weight:700;color:#059669;margin-bottom:3px;">${escapeHtml(m.senderName || 'All Win Specialist')}</div>`
-            : '';
-          const editedNote = m.editedAt ? '<span class="msg-edited-tag">(Edited)</span>' : '';
-          return `
-            <div class="${cls}">
-              ${senderTag}
-              ${m.text ? `<div>${formatChatText(m.text, linkVariant)}</div>` : ''}
-              ${imgHtml}
-              <div class="lc-bubble-time">${escapeHtml(m.createdAt)}${editedNote}</div>
-            </div>
-          `;
-        })
-        .join('');
+    function formatDribbbleTime(rawTs) {
+      const s = String(rawTs || '').trim();
+      if (!s) return '';
+      const d = new Date(s.replace(/\s+/, 'T'));
+      if (Number.isNaN(d.getTime())) {
+        const parts = s.split(/\s+/);
+        return parts[1] ? parts[1].slice(0, 5) : s;
+      }
+      return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+
+    function formatDribbbleDateLabel(rawTs) {
+      const s = String(rawTs || '').trim();
+      if (!s) return 'Today';
+      const d = new Date(s.replace(/\s+/, 'T'));
+      if (Number.isNaN(d.getTime())) return 'Today';
+      const now = new Date();
+      const sameDay =
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate();
+      const dayMonth = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      return sameDay ? `Today, ${dayMonth}` : dayMonth;
+    }
+
+    function renderMessagesHtml(messages, opts = {}) {
+      const list = messages || [];
+      const showDate = Boolean(opts.showDateDivider && list.length > 0);
+      const dateDividerHtml = showDate
+        ? `<div class="dr-date-divider">${escapeHtml(formatDribbbleDateLabel(list[0].createdAt))}</div>`
+        : '';
+
+      return (
+        dateDividerHtml +
+        list
+          .map((m) => {
+            const isSys = m.sender === 'system';
+            if (isSys) {
+              return `<div class="dr-bubble-system">${formatChatText(m.text, 'system')}</div>`;
+            }
+            const imgHtml = m.imageUrl
+              ? `<img src="${escapeHtml(m.imageUrl)}" alt="Chat screenshot" class="lc-msg-img" data-lightbox-url="${escapeHtml(m.imageUrl)}" />`
+              : '';
+            const timeLabel = formatDribbbleTime(m.createdAt);
+            const editedTag = m.editedAt ? ' <span class="msg-edited-tag">(Edited)</span>' : '';
+
+            if (m.sender === 'admin') {
+              const execRaw = m.senderName || opts.executiveName || 'Support';
+              const execDisplay = execRaw.includes('(') ? execRaw : `${execRaw} (Support)`;
+              const initials = execRaw
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0].toUpperCase())
+                .join('') || 'AW';
+              return `
+                <div class="dr-msg-row dr-msg-row--agent">
+                  <div class="dr-agent-head-line">
+                    <div class="dr-avatar" aria-hidden="true">${escapeHtml(initials)}</div>
+                    <div class="dr-msg-stack">
+                      <div class="dr-meta-line"><span class="dr-meta-name">${escapeHtml(execDisplay)}</span> &middot; ${escapeHtml(timeLabel)}${editedTag}</div>
+                      <div class="dr-bubble-agent">
+                        ${m.text ? `<div>${formatChatText(m.text, 'on-dark')}</div>` : ''}
+                        ${imgHtml}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+
+            return `
+              <div class="dr-msg-row dr-msg-row--user">
+                <div class="dr-meta-line"><span class="dr-meta-name">You</span> &middot; ${escapeHtml(timeLabel)}</div>
+                <div class="dr-bubble-user">
+                  ${m.text ? `<div>${formatChatText(m.text, '')}</div>` : ''}
+                  ${imgHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join('')
+      );
     }
 
     function renderLiveChatModalsAndBanners() {
@@ -1743,14 +1837,32 @@
     function renderLiveChatPanel(forceRebuild) {
       const container = document.getElementById('liveChatContent');
       const { authenticated, allowed, pendingInvite, waitingSession, activeSession, sessions } = liveChatState;
+      const drHeaderHtml = (rightHtml = '') => `
+        <div class="dr-chat-header">
+          <div class="dr-header-left">
+            <button type="button" class="dr-back-icon-btn" id="drBackToMenuBtn" aria-label="Back to Customer Service">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="dr-header-title">Support chat</span>
+          </div>
+          ${rightHtml}
+        </div>
+      `;
+
+      const bindDrBack = () => {
+        document.getElementById('drBackToMenuBtn')?.addEventListener('click', showKefuMenuHome);
+      };
 
       if (!authenticated) {
         container.innerHTML = `
-          <div class="card">
-            <h2>Live Chat Support</h2>
-            <div class="empty-box">Please log in to your All Win account to connect with our live customer support team.</div>
+          <div class="dr-chat-screen">
+            ${drHeaderHtml()}
+            <div style="padding:18px;">
+              <div class="empty-box">Please log in on All Win first to open Live Support Chat.</div>
+            </div>
           </div>
         `;
+        bindDrBack();
         return;
       }
 
@@ -1765,7 +1877,10 @@
           if (msgSig !== lcLastMessageSig) {
             const thread = document.getElementById('lcThread');
             const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
-            thread.innerHTML = renderMessagesHtml(activeSession.messages);
+            thread.innerHTML = renderMessagesHtml(activeSession.messages, {
+              showDateDivider: true,
+              executiveName: activeSession.executiveName,
+            });
             if (nearBottom) thread.scrollTop = thread.scrollHeight;
             lcLastMessageSig = msgSig;
           }
@@ -1774,57 +1889,35 @@
 
         lcLastActiveId = activeSession.id;
         lcLastMessageSig = msgSig;
-        const execName = activeSession.executiveName || 'Customer Executive';
-        const execInitials = execName
-          .split(/\s+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((w) => w[0].toUpperCase())
-          .join('') || 'AW';
 
         container.innerHTML = `
-          <div class="fk-chat-shell">
-            <div class="fk-chat-header">
-              <div class="fk-agent-wrap">
-                <div class="fk-agent-avatar" aria-hidden="true">
-                  ${escapeHtml(execInitials)}
-                  <span class="fk-agent-online-dot"></span>
-                </div>
-                <div style="min-width:0;">
-                  <div class="fk-agent-name">${escapeHtml(execName)}</div>
-                  <div class="fk-agent-sub">All Win Priority Care &bull; Online</div>
-                </div>
-              </div>
-              <button type="button" class="btn btn-outline btn-sm" id="lcEndChatBtn" style="height:32px;padding:0 12px;font-size:12px;color:#dc2626;border-color:#fecaca;border-radius:999px;">End Chat</button>
-            </div>
-            <div class="fk-case-strip">
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>Topic:</strong> ${escapeHtml(activeSession.subject)}</span>
-              <span class="fk-case-pill">${escapeHtml(activeSession.id)}</span>
-            </div>
-            <div class="lc-thread" id="lcThread">${renderMessagesHtml(activeSession.messages)}</div>
+          <div class="dr-chat-screen">
+            ${drHeaderHtml('<button type="button" class="dr-end-pill" id="lcEndChatBtn">End Chat</button>')}
+            <div class="dr-thread" id="lcThread">${renderMessagesHtml(activeSession.messages, {
+              showDateDivider: true,
+              executiveName: activeSession.executiveName,
+            })}</div>
             <div class="fk-quick-chips" id="lcQuickChips">
               <button type="button" class="fk-chip" data-lc-chip="Checking withdrawal status">Withdrawal status</button>
               <button type="button" class="fk-chip" data-lc-chip="Deposit UTR verification help">Deposit UTR help</button>
               <button type="button" class="fk-chip" data-lc-chip="Please check my attached screenshot">Attached proof</button>
-              <button type="button" class="fk-chip" data-lc-chip="Bank account verification">Bank verification</button>
             </div>
             <div id="lcDraftPreviewSlot"></div>
-            <form class="lc-composer" id="lcSendForm">
-              <input type="file" id="lcPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-              <button type="button" class="lc-icon-btn" id="lcPickPhotoBtn" title="Attach screenshot or photo" aria-label="Attach screenshot or photo">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-              </button>
-              <input type="text" id="lcMsgInput" maxlength="2000" placeholder="Write a message or paste screenshot..." autocomplete="off" />
-              <button type="submit" class="fk-send-circle" id="lcSendMsgBtn" title="Send message" aria-label="Send message">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-              </button>
-            </form>
-            <div class="fk-trust-bar">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span>All Win Verified Help Desk &middot; Screenshots &amp; transcripts saved to your case</span>
+            <div class="dr-composer-wrap">
+              <form class="dr-composer-pill" id="lcSendForm">
+                <input type="file" id="lcPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                <button type="button" class="dr-attach-btn" id="lcPickPhotoBtn" title="Attach screenshot or photo" aria-label="Attach screenshot or photo">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                </button>
+                <input type="text" class="dr-pill-input" id="lcMsgInput" maxlength="2000" placeholder="Type something..." autocomplete="off" />
+                <button type="submit" class="dr-send-icon-btn" id="lcSendMsgBtn" title="Send message" aria-label="Send message">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
+              </form>
             </div>
           </div>
         `;
+        bindDrBack();
         const thread = document.getElementById('lcThread');
         thread.scrollTop = thread.scrollHeight;
         thread.addEventListener('click', (e) => {
@@ -1918,7 +2011,10 @@
             renderDraftPreview();
             liveChatState.activeSession = data.session;
             const thr = document.getElementById('lcThread');
-            thr.innerHTML = renderMessagesHtml(data.session.messages);
+            thr.innerHTML = renderMessagesHtml(data.session.messages, {
+              showDateDivider: true,
+              executiveName: data.session.executiveName,
+            });
             thr.scrollTop = thr.scrollHeight;
             lcLastMessageSig = (data.session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|');
           } catch (err) {
@@ -1931,17 +2027,17 @@
       }
 
       lcLastActiveId = '';
-      let html = '';
+      let html = `<div class="dr-chat-screen">${drHeaderHtml()}<div style="padding:14px 16px 28px;flex:1;overflow-y:auto;">`;
 
       if (waitingSession) {
         html += `
-          <div class="fk-chat-shell" style="padding:26px 18px;text-align:center;">
+          <div style="padding:26px 14px;text-align:center;border:1px solid #e5e7eb;border-radius:16px;margin-bottom:14px;">
             <div class="lc-spinner"></div>
             <h2 style="margin-bottom:6px;font-size:16px;color:#0f172a;">Assigning Customer Executive...</h2>
             <p style="font-size:13px;color:#475569;margin-bottom:12px;line-height:1.5;">
-              Your request for <strong>${escapeHtml(waitingSession.subject)}</strong> is in priority queue. Chat opens automatically once accepted.
+              Your request for <strong>${escapeHtml(waitingSession.subject)}</strong> is in queue. Chat opens automatically once accepted.
             </p>
-            <div style="margin-bottom:14px;"><span class="lc-timer-badge" style="background:#059669;" data-lc-wait-elapsed>Waiting 00:00</span></div>
+            <div style="margin-bottom:14px;"><span class="lc-timer-badge" style="background:#2ac092;" data-lc-wait-elapsed>Waiting 00:00</span></div>
             <div style="display:flex;gap:8px;justify-content:center;">
               <button type="button" class="btn btn-primary btn-sm" id="lcShowWaitPopupBtn">Show Status Popup</button>
               <button type="button" class="btn btn-outline btn-sm" id="lcCancelWaitBtn" style="color:#b91c1c;border-color:#fecaca;">Cancel Request</button>
@@ -1967,53 +2063,44 @@
         `;
       } else if (allowed) {
         html += `
-          <div class="fk-chat-shell">
-            <div class="fk-chat-header">
-              <div class="fk-agent-wrap">
-                <div class="fk-agent-avatar" aria-hidden="true">AW<span class="fk-agent-online-dot"></span></div>
-                <div>
-                  <div class="fk-agent-name">All Win Priority Care</div>
-                  <div class="fk-agent-sub">Live specialist desk &bull; Online 24/7</div>
-                </div>
+          <div style="border:1px solid #e5e7eb;border-radius:16px;padding:16px;background:#ffffff;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+              <div class="dr-avatar" aria-hidden="true">AW</div>
+              <div>
+                <div style="font-size:14.5px;font-weight:700;color:#1f2937;">Start Live Support Chat</div>
+                <div style="font-size:12px;color:#2ac092;font-weight:600;">Support Executive &bull; Online</div>
               </div>
-              <span class="fk-case-pill">Instant Connect</span>
             </div>
-            <div style="padding:16px;">
-              <div style="font-size:12.5px;color:#475569;margin-bottom:12px;line-height:1.5;">
-                Choose a quick topic or describe your question to connect with a dedicated support executive. You can share screenshots anytime inside the chat.
-              </div>
-              <div class="fk-quick-chips" style="padding:0 0 12px;border-top:none;" id="lcStartTopicChips">
-                <button type="button" class="fk-chip" data-start-topic="Withdrawal Lock Verification">Withdrawal Review</button>
-                <button type="button" class="fk-chip" data-start-topic="Deposit UTR Not Credited">Deposit UTR Help</button>
-                <button type="button" class="fk-chip" data-start-topic="Bank Account Verification">Bank Verification</button>
-                <button type="button" class="fk-chip" data-start-topic="Account Help & Bonus">Account Help</button>
-              </div>
-              <form id="lcStartForm">
-                <div class="field">
-                  <label for="lcReqSubject">How can we help?</label>
-                  <input id="lcReqSubject" type="text" maxlength="140" placeholder="e.g. Withdrawal lock verification / Deposit UTR" />
-                </div>
-                <div class="field">
-                  <label for="lcReqMsg">Additional Details (Optional)</label>
-                  <textarea id="lcReqMsg" style="min-height:74px;" maxlength="1000" placeholder="Share order ID, UTR, or a brief note for the executive..."></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary" id="lcStartBtn">Connect to Support Executive</button>
-              </form>
+            <div class="fk-quick-chips" style="padding:0 0 12px;" id="lcStartTopicChips">
+              <button type="button" class="fk-chip" data-start-topic="Withdrawal Lock Verification">Withdrawal Review</button>
+              <button type="button" class="fk-chip" data-start-topic="Deposit UTR Not Credited">Deposit UTR Help</button>
+              <button type="button" class="fk-chip" data-start-topic="Bank Account Verification">Bank Verification</button>
+              <button type="button" class="fk-chip" data-start-topic="Account Help & Bonus">Account Help</button>
             </div>
+            <form id="lcStartForm">
+              <div class="field">
+                <label for="lcReqSubject">How can we help?</label>
+                <input id="lcReqSubject" type="text" maxlength="140" placeholder="e.g. Withdrawal lock verification / Deposit UTR" />
+              </div>
+              <div class="field">
+                <label for="lcReqMsg">Message (Optional)</label>
+                <textarea id="lcReqMsg" style="min-height:74px;" maxlength="1000" placeholder="Type something for the executive..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" style="background:#2ac092;" id="lcStartBtn">Connect to Support Executive</button>
+            </form>
           </div>
         `;
       } else {
         html += `
-          <div class="card">
-            <h2>Live Chat</h2>
-            <div class="empty-box">Live Chat unlocks once an administrator allows Live Chat for your account or invites you directly.</div>
+          <div style="border:1px solid #e5e7eb;border-radius:16px;padding:18px;margin-bottom:14px;">
+            <div class="empty-box" style="padding:14px;">Live Chat unlocks once an administrator allows Live Chat for your account or invites you directly.</div>
           </div>
         `;
       }
 
       const past = (sessions || []).filter((s) => s.status !== 'active' && s.status !== 'pending_admin' && s.status !== 'pending_user');
       if (past.length > 0) {
-        html += `<div class="card"><h2>Previous Live Chats</h2>`;
+        html += `<div style="margin-top:8px;"><div style="font-size:13px;font-weight:700;color:#6b7280;margin-bottom:10px;">Previous Conversations</div>`;
         html += past
           .map((s) => `
             <div class="ticket-item" style="margin-bottom:10px;">
@@ -2022,15 +2109,18 @@
                 <span class="status-pill st-closed">${escapeHtml(s.status)}</span>
               </div>
               <div class="ticket-subject">${escapeHtml(s.subject)}</div>
-              <div class="ticket-meta">Updated ${escapeHtml(s.updatedAt)} &bull; Executive: ${escapeHtml(s.executiveName || 'Support')}</div>
-              <div class="thread">${renderMessagesHtml(s.messages)}</div>
+              <div class="ticket-meta">Updated ${escapeHtml(s.updatedAt)} &bull; ${escapeHtml(s.executiveName || 'Support')}</div>
+              <div class="thread" style="gap:12px;">${renderMessagesHtml(s.messages, { showDateDivider: false, executiveName: s.executiveName })}</div>
             </div>
           `)
           .join('');
         html += `</div>`;
       }
 
+      html += `</div></div>`;
+
       container.innerHTML = html;
+      bindDrBack();
       container.querySelectorAll('[data-lightbox-url]').forEach((img) => {
         img.addEventListener('click', () => openImageLightbox(img.dataset.lightboxUrl));
       });
@@ -2090,19 +2180,6 @@
         if (!data.waitingSession) lcDismissedWaitModal = false;
         liveChatState = data;
 
-        const hasAccessOrHistory = Boolean(
-          lcManuallyOpenedLiveChat ||
-          data.allowed ||
-          data.pendingInvite ||
-          data.waitingSession ||
-          data.activeSession ||
-          (data.sessions && data.sessions.length > 0) ||
-          urlParams.get('tab') === 'livechat'
-        );
-        const tabBtn = document.getElementById('tabLiveChat');
-        tabBtn.classList.toggle('hidden', !hasAccessOrHistory);
-        const hasUnreadOrLive = Boolean(data.pendingInvite || data.waitingSession || data.activeSession);
-        document.getElementById('liveChatTabDot').classList.toggle('hidden', !hasUnreadOrLive);
         const lcMenuBadge = document.getElementById('menuLiveChatBadge');
         if (lcMenuBadge) {
           if (data.activeSession) {
