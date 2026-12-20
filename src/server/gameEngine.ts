@@ -38,8 +38,10 @@ export interface BetRecord {
 }
 
 export function formatDateTime(date: Date): string {
+  // Always format in IST (Asia/Kolkata, UTC+05:30) so timestamps match India time on UTC serverless hosts like Vercel
+  const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())} ${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}:${pad(ist.getUTCSeconds())}`;
 }
 
 export function getIntervalConfig(typeId: number): { intervalM: number; intervalSeconds: number; prefix: string } {
