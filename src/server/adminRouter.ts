@@ -1691,7 +1691,99 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, importedCount });
   });
 
-  // Free AI grammar & Hinglish/English customer-support rewriter (Pollinations AI -> LanguageTool fallback, links protected)
+  function expandShortSupportReply(input: string): { text: string; expanded: boolean } {
+    const trimmed = input.trim();
+    const low = trimmed.toLowerCase().replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
+
+    // Exact / short Hinglish & English customer-support intent templates
+    const templates: Array<[RegExp, string]> = [
+      [
+        /^(wait|ruko|please wait|thoda wait|wait kro|wait karo|wait karo bhai|wait pls|plz wait|wait kr|wait kijiye)$/,
+        'Thank you for your patience. Our support team is currently checking your request—please wait a few minutes and we will update you shortly.',
+      ],
+      [
+        /^(check|checking|check kr rhe|check kr rha|check kar rahe|check kar raha|checking now|wait check|check kr rhe h|check kar rahe hai|check kr rhe hai|checking your account|check karke batata|check karke batate)$/,
+        'Thank you for reaching out to All Win Support. We are currently checking your account details and will share an update with you shortly. Please stay tuned.',
+      ],
+      [
+        /^(utr|utr do|utr bhejo|utr send|utr number do|send utr|utr number|share utr|please send utr)$/,
+        'Thank you for contacting All Win Support. To help us verify your deposit quickly, please share your 12-digit UTR / transaction reference number along with the payment screenshot.',
+      ],
+      [
+        /^(ss|ss do|ss bhejo|screenshot|screenshot do|screenshot bhejo|send ss|send screenshot|share screenshot|photo bhejo|proof bhejo|proof do)$/,
+        'Thank you for your message. To resolve your issue as quickly as possible, please share a clear screenshot / proof of the transaction or error in this chat.',
+      ],
+      [
+        /^(done|ho gaya|ho gya|kar diya|kr diya|complete|completed|resolved|fixed|ok done|done sir)$/,
+        'Great news! Your request has been successfully processed and completed. Please check your account and let us know if you need any further assistance.',
+      ],
+      [
+        /^(approved|approve|approve kr diya|approve kar diya|deposit approved|withdrawal approved|wdr approved|credit ho gaya|paise add ho gaye|paisa aa gaya)$/,
+        'We are happy to inform you that your request has been approved and processed. Please refresh your account to see the updated balance. Thank you for choosing All Win!',
+      ],
+      [
+        /^(reject|rejected|reject kr diya|reject kar diya|nahi hua|wrong utr|invalid utr|galat utr)$/,
+        'We checked your submission and unfortunately we could not verify the details provided, so the request was rejected. Please re-check your UTR / transaction details and submit a valid screenshot for assistance.',
+      ],
+      [
+        /^(bank|bank detail|bank details|bank galat|wrong bank|ifsc galat|account no galat|check bank)$/,
+        'Please double-check your linked bank account number, account holder name, and IFSC code to make sure they are correct. Once verified, let us know and our team will assist you further.',
+      ],
+      [
+        /^(lock|locked|withdraw lock|withdrawal lock|account lock|verify|verification|verify kro|verify karo|kyc)$/,
+        'For your account security, your withdrawal is currently under verification review. Please complete the requested verification details and reply here so our team can assist you in unlocking it quickly.',
+      ],
+      [
+        /^(time lagega|thoda time|24 hour|24 hours|15 min|30 min|5 min|soon|jald hi|jaldi)$/,
+        'Your request is actively being processed by our team. It may take a short while to reflect in your account. Thank you for your patience—we will notify you as soon as it is updated.',
+      ],
+      [
+        /^(hi|hello|hey|namaste|good morning|good evening|good afternoon)$/,
+        'Hello! Welcome to All Win 24/7 Customer Support. How may I assist you today? Please share your issue or order/UTR number so we can help you quickly.',
+      ],
+      [
+        /^(thanks|thank you|thx|tnx|dhanyawad|shukriya|ok|okay|ok sir)$/,
+        'Thank you for contacting All Win Support! Please let us know if there is anything else we can help you with. Have a great day ahead!',
+      ],
+      [
+        /^(sorry|sory|maaf|apologize|issue|problem|glitch|error)$/,
+        'We sincerely apologize for the inconvenience caused. Our technical team is looking into this issue with priority to resolve it as soon as possible. Thank you for your patience.',
+      ],
+    ];
+
+    for (const [pattern, reply] of templates) {
+      if (pattern.test(low)) {
+        return { text: reply, expanded: true };
+      }
+    }
+
+    // Also expand very short 1-5 word phrases containing key support words
+    const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+    if (wordCount <= 6) {
+      if (/\b(utr|ref|reference)\b/i.test(low)) {
+        return {
+          text: `${trimmed.charAt(0).toUpperCase() + trimmed.slice(1).replace(/[.!?]*$/, '')}. Please share your exact 12-digit UTR / reference number so our team can verify it right away.`,
+          expanded: true,
+        };
+      }
+      if (/\b(ss|screenshot|photo|image|proof)\b/i.test(low)) {
+        return {
+          text: `${trimmed.charAt(0).toUpperCase() + trimmed.slice(1).replace(/[.!?]*$/, '')}. Kindly attach a clear screenshot here so we can review and assist you immediately.`,
+          expanded: true,
+        };
+      }
+      if (/\b(wait|ruko|hold|check|checking)\b/i.test(low)) {
+        return {
+          text: `Thank you for your patience. ${trimmed.charAt(0).toUpperCase() + trimmed.slice(1).replace(/[.!?]*$/, '')} — we will update you as soon as possible.`,
+          expanded: true,
+        };
+      }
+    }
+
+    return { text: trimmed, expanded: false };
+  }
+
+  // Grammar, spelling & customer-support AI rewriter (optional GEMINI_API_KEY / OPENAI_API_KEY -> smart support expander -> LanguageTool fallback, links protected)
   router.post('/api/autocorrect', requireAdmin, async (req, res) => {
     const raw = String(req.body?.text || '').slice(0, 2000);
     if (!raw.trim()) {
@@ -1705,44 +1797,91 @@ export function createAdminRouter(): express.Router {
       return token;
     });
 
-    let engine: 'ai' | 'languagetool' | 'local' = 'local';
+    const systemPrompt =
+      'You are a senior customer support executive for All Win. Rewrite the agent message so that all spelling, grammar, and missing words are corrected, AND expand short or blunt replies into a clear, polite, helpful, complete customer-support response (1-3 sentences). Keep the same language (English stays English; Hinglish stays clean polite Hinglish). Preserve placeholders like AWLINKTOKEN0Z EXACTLY unchanged. Reply ONLY with the final rewritten message.';
 
-    // 1) Try free Pollinations AI (understands Hinglish & intent naturally, no API key needed)
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5500);
-      const resp = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: 'openai',
-          temperature: 0.2,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are a customer support copy-editor for All Win. Fix all spelling, grammar, and punctuation mistakes in the user message and make it sound polite, clear, and professional. Keep the same language (English stays English; Hinglish stays clean polite Hinglish). Keep placeholders like AWLINKTOKEN0Z EXACTLY unchanged. Do NOT add quotes, explanations, or greetings not implied by the text. Reply ONLY with the corrected message.',
-            },
-            { role: 'user', content: masked },
-          ],
-        }),
-      });
-      clearTimeout(timer);
-      if (resp.ok) {
-        const data: any = await resp.json();
-        const candidate = String(data?.choices?.[0]?.message?.content || '').trim();
-        const allTokensPreserved = links.every((_, idx) => candidate.includes(`AWLINKTOKEN${idx}Z`));
-        if (candidate && allTokensPreserved) {
-          masked = candidate.replace(/^["']|["']$/g, '').trim();
-          engine = 'ai';
+    let engine: 'gemini' | 'openai' | 'support-ai' | 'languagetool' | 'local' = 'local';
+
+    // 1) Optional Gemini API (if GEMINI_API_KEY is configured in environment)
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (geminiKey) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5500);
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nMessage:\n${masked}` }] }],
+              generationConfig: { temperature: 0.3, maxOutputTokens: 256 },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (resp.ok) {
+          const data: any = await resp.json();
+          const candidate = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+          const allTokensPreserved = links.every((_, idx) => candidate.includes(`AWLINKTOKEN${idx}Z`));
+          if (candidate && allTokensPreserved) {
+            masked = candidate.replace(/^["']|["']$/g, '').trim();
+            engine = 'gemini';
+          }
         }
+      } catch {
+        // Continue to next engine
       }
-    } catch {
-      // Fallback to LanguageTool below
     }
 
-    // 2) Fallback: Open-source LanguageTool API
+    // 2) Optional OpenAI API (if OPENAI_API_KEY is configured in environment)
+    const openaiKey = process.env.OPENAI_API_KEY;
+    if (engine === 'local' && openaiKey) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5500);
+        const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openaiKey}`,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            temperature: 0.3,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: masked },
+            ],
+          }),
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const data: any = await resp.json();
+          const candidate = String(data?.choices?.[0]?.message?.content || '').trim();
+          const allTokensPreserved = links.every((_, idx) => candidate.includes(`AWLINKTOKEN${idx}Z`));
+          if (candidate && allTokensPreserved) {
+            masked = candidate.replace(/^["']|["']$/g, '').trim();
+            engine = 'openai';
+          }
+        }
+      } catch {
+        // Continue to next engine
+      }
+    }
+
+    // 3) Free zero-key smart support intent expander (always works on Hinglish + English!)
+    if (engine === 'local') {
+      const exp = expandShortSupportReply(masked);
+      if (exp.expanded) {
+        masked = exp.text;
+        engine = 'support-ai';
+      }
+    }
+
+    // 4) Open-source LanguageTool API pass for grammar & spelling polish
     if (engine === 'local') {
       try {
         const controller = new AbortController();
