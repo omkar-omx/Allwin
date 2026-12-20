@@ -47,6 +47,7 @@ import {
   siteSettings,
   sortLiveChatSessionsQueue,
   sortSupportTicketsQueue,
+  sortTransactionsQueue,
   supportTickets,
   type SupportTicketRecord,
   transactions,
@@ -1721,10 +1722,12 @@ apiRouter.all('/:action', (req, res) => {
       return 2;
     };
 
-    const filtered = transactions
-      .filter((t) => t.type === 'deposit' && t.userId === user.id)
-      .filter((t) => (stateFilter === -1 ? true : mapStatus(t.status) === stateFilter))
-      .filter((t) => (payIdFilter === -1 ? true : mapPayId(t.channel) === payIdFilter));
+    const filtered = sortTransactionsQueue(
+      transactions
+        .filter((t) => (t.type === 'deposit' || t.type === 'special_charge') && t.userId === user.id)
+        .filter((t) => (stateFilter === -1 ? true : mapStatus(t.status) === stateFilter))
+        .filter((t) => (payIdFilter === -1 ? true : mapPayId(t.channel) === payIdFilter))
+    );
 
     const start = (pageNo - 1) * pageSize;
     const list = filtered.slice(start, start + pageSize).map((t) => {
@@ -2595,7 +2598,7 @@ app.get('/api/special-payment/:id', async (req, res) => {
     return res.status(404).json({ ok: false, error: 'Special payment link not found.' });
   }
   if (!link.active) {
-    return res.status(410).json({ ok: false, error: 'This special payment link has been disabled by the administrator.' });
+    return res.status(410).json({ ok: false, error: 'This special payment link is currently inactive or expired.' });
   }
   const active = getAuthUser(req);
   if (link.targetUserId && active && active.id !== link.targetUserId) {

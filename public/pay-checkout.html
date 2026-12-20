@@ -937,16 +937,16 @@
         iconWrap.style.background = '#fef3c7';
         iconWrap.style.color = '#b45309';
         iconWrap.innerHTML = '&#9203;';
-        heading.textContent = 'Verifying Your Payment...';
+        heading.textContent = 'Sent to Verification Team';
         heading.style.color = '#0f172a';
-        subtext.textContent = 'Your UTR has been submitted and is currently under verification. This screen automatically updates to Confirmed once verified.';
+        subtext.textContent = 'Your UTR has been submitted and forwarded to the Payment Verification Team. Redirecting you to Deposit History for live confirmation...';
         stCell.textContent = 'PENDING VERIFICATION';
         stCell.style.color = '#b45309';
         badge.textContent = 'Verifying...';
         badge.className = 'timer-badge warning';
         refreshBtn?.classList.remove('hidden');
-        retryBtn.textContent = 'Submit Another UTR';
-        retryBtn.onclick = () => resetSpecialOrderView();
+        retryBtn.textContent = 'Open Deposit History Now';
+        retryBtn.onclick = () => { window.location.href = '/#/wallet/RechargeHistory'; };
       }
     }
 
@@ -1335,20 +1335,25 @@
         clearInterval(countdownInterval);
         sessionStorage.removeItem(getStorageKey());
         if (isSpecialLink) {
-          clearStatus();
           renderSpecialOrderReceipt(data.transaction);
-          startSpecialOrderPolling(data.transaction.id);
+          showStatus(
+            `Payment ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Sent to Verification Team. Redirecting to Deposit History...`,
+            false
+          );
           window.scrollTo({ top: 0, behavior: 'smooth' });
+          setTimeout(() => {
+            window.location.href = '/#/wallet/RechargeHistory';
+          }, 1500);
         } else {
           showStatus(
-            `Deposit ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Pending admin verification. Returning to Deposit History...`,
+            `Deposit ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Sent to Verification Team. Redirecting to Deposit History...`,
             false
           );
           btn.textContent = 'UTR Submitted';
           window.scrollTo({ top: 0, behavior: 'smooth' });
           setTimeout(() => {
             window.location.href = '/#/wallet/RechargeHistory';
-          }, 1600);
+          }, 1500);
         }
       } catch (err) {
         showStatus((err && err.message) || 'Deposit submission failed.', true);
