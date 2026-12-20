@@ -638,8 +638,30 @@
     <!-- Status Alert -->
     <div id="statusMsg" class="alert" role="alert"></div>
 
+    <!-- Live Special Payment Receipt / Confirmation Screen -->
+    <section id="specialOrderStatusCard" class="panel-card hidden" style="text-align:center;padding:22px 18px;">
+      <div id="splStatusIconWrap" style="width:62px;height:62px;border-radius:999px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;"></div>
+      <h2 id="splStatusHeading" style="font-size:19px;font-weight:800;margin-bottom:6px;color:#0f172a;">Checking Payment...</h2>
+      <p id="splStatusSubtext" style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:14px;"></p>
+
+      <div class="info-box" style="text-align:left;margin-bottom:14px;">
+        <div class="info-row"><span class="info-label">Order ID</span><span class="info-val" id="splRecOrderId" style="font-family:monospace;">—</span></div>
+        <div class="info-row"><span class="info-label">Reason</span><span class="info-val" id="splRecReason">—</span></div>
+        <div class="info-row"><span class="info-label">Amount Paid</span><span class="info-val" id="splRecAmount">—</span></div>
+        <div class="info-row"><span class="info-label">UTR / Reference</span><span class="info-val" id="splRecUtr" style="font-family:monospace;">—</span></div>
+        <div class="info-row"><span class="info-label">Status</span><span class="info-val" id="splRecStatus">—</span></div>
+        <div class="info-row"><span class="info-label">Updated Time</span><span class="info-val" id="splRecTime">—</span></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" id="splRefreshReceiptBtn" class="btn btn-primary">Refresh Payment Status</button>
+        <button type="button" id="splPayAgainBtn" class="btn btn-secondary">Submit New UTR / Pay Again</button>
+        <a href="/#/" class="support-link">Back to All Win Home</a>
+      </div>
+    </section>
+
     <!-- Payment QR & UPI Copy Card -->
-    <section class="panel-card qr-center" aria-label="Deposit QR Code">
+    <section class="panel-card qr-center" id="qrPanelCard" aria-label="Deposit QR Code">
       <div class="panel-head">
         <span class="panel-title" id="qrLabel">All Win Official Payment QR</span>
         <span class="panel-badge">Verified Merchant</span>
@@ -689,7 +711,7 @@
     </section>
 
     <!-- Order Info & UTR Confirmation Form -->
-    <section class="panel-card">
+    <section class="panel-card" id="utrPanelCard">
       <div class="info-box">
         <div class="info-row">
           <span class="info-label">Payment Method</span>
@@ -840,6 +862,147 @@
     let isExpired = false;
     let isSubmitted = false;
     let activeUpiId = '';
+    let specialOrderPollTimer = null;
+    let activeSpecialTxId = '';
+
+    function getOrderStorageKey() {
+      return `allwin_spl_order_${specialId}`;
+    }
+
+    function renderSpecialOrderReceipt(order) {
+      if (!order) return;
+      activeSpecialTxId = order.id;
+      try {
+        localStorage.setItem(getOrderStorageKey(), order.id);
+      } catch {
+        // ignore
+      }
+
+      document.getElementById('qrPanelCard')?.classList.add('hidden');
+      document.getElementById('utrPanelCard')?.classList.add('hidden');
+      document.querySelector('.notice-pill')?.classList.add('hidden');
+      const card = document.getElementById('specialOrderStatusCard');
+      card?.classList.remove('hidden');
+
+      const iconWrap = document.getElementById('splStatusIconWrap');
+      const heading = document.getElementById('splStatusHeading');
+      const subtext = document.getElementById('splStatusSubtext');
+      const refreshBtn = document.getElementById('splRefreshReceiptBtn');
+      const retryBtn = document.getElementById('splPayAgainBtn');
+      const stCell = document.getElementById('splRecStatus');
+      const badge = document.getElementById('timerBadge');
+
+      document.getElementById('splRecOrderId').textContent = order.id || '—';
+      document.getElementById('splRecReason').textContent = specialLinkMeta?.reasonTitle || order.channel || 'Special Payment';
+      document.getElementById('splRecAmount').textContent =
+        '₹' + Number(order.amount || amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById('splRecUtr').textContent = order.reference || '—';
+      document.getElementById('splRecTime').textContent = order.updatedAt || order.createdAt || '—';
+
+      if (order.status === 'approved') {
+        clearInterval(specialOrderPollTimer);
+        specialOrderPollTimer = null;
+        iconWrap.style.background = '#dcfce7';
+        iconWrap.style.color = '#15803d';
+        iconWrap.innerHTML = '&#10003;';
+        heading.textContent = 'Payment Confirmed!';
+        heading.style.color = '#15803d';
+        subtext.textContent = order.walletCredit
+          ? 'Your payment has been verified and confirmed by All Win, and credited to your wallet balance.'
+          : 'Your payment has been verified and confirmed successfully. Thank you for completing your All Win payment!';
+        stCell.textContent = 'CONFIRMED';
+        stCell.style.color = '#15803d';
+        badge.textContent = 'CONFIRMED';
+        badge.className = 'timer-badge';
+        refreshBtn?.classList.add('hidden');
+        retryBtn.textContent = 'Done / Back to Wallet';
+        retryBtn.onclick = () => { window.location.href = '/#/wallet'; };
+      } else if (order.status === 'rejected') {
+        clearInterval(specialOrderPollTimer);
+        specialOrderPollTimer = null;
+        iconWrap.style.background = '#fee2e2';
+        iconWrap.style.color = '#b91c1c';
+        iconWrap.innerHTML = '&#10005;';
+        heading.textContent = 'Payment Not Verified (Rejected)';
+        heading.style.color = '#b91c1c';
+        subtext.textContent = 'Our verification team could not verify this UTR. Please check your receipt and submit a valid 12-digit UTR or contact Customer Support.';
+        stCell.textContent = 'REJECTED';
+        stCell.style.color = '#b91c1c';
+        badge.textContent = 'REJECTED';
+        badge.className = 'timer-badge expired';
+        refreshBtn?.classList.add('hidden');
+        retryBtn.textContent = 'Try Submitting Again';
+        retryBtn.onclick = () => resetSpecialOrderView();
+      } else {
+        iconWrap.style.background = '#fef3c7';
+        iconWrap.style.color = '#b45309';
+        iconWrap.innerHTML = '&#9203;';
+        heading.textContent = 'Verifying Your Payment...';
+        heading.style.color = '#0f172a';
+        subtext.textContent = 'Your UTR has been submitted and is currently under verification. This screen automatically updates to Confirmed once verified.';
+        stCell.textContent = 'PENDING VERIFICATION';
+        stCell.style.color = '#b45309';
+        badge.textContent = 'Verifying...';
+        badge.className = 'timer-badge warning';
+        refreshBtn?.classList.remove('hidden');
+        retryBtn.textContent = 'Submit Another UTR';
+        retryBtn.onclick = () => resetSpecialOrderView();
+      }
+    }
+
+    function resetSpecialOrderView() {
+      clearInterval(specialOrderPollTimer);
+      specialOrderPollTimer = null;
+      activeSpecialTxId = '';
+      try {
+        localStorage.removeItem(getOrderStorageKey());
+      } catch {
+        // ignore
+      }
+      document.getElementById('specialOrderStatusCard')?.classList.add('hidden');
+      document.getElementById('qrPanelCard')?.classList.remove('hidden');
+      document.getElementById('utrPanelCard')?.classList.remove('hidden');
+      document.querySelector('.notice-pill')?.classList.remove('hidden');
+      document.getElementById('utrInput').value = '';
+      updateUtrCounter();
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('submitBtn').textContent = 'Confirm Payment & Submit UTR';
+      clearStatus();
+      initDepositSession(true);
+    }
+
+    async function pollSpecialOrderStatus(txId) {
+      if (!isSpecialLink || !txId) return;
+      try {
+        const res = await fetch(
+          `/api/special-payment/${encodeURIComponent(specialId)}/order/${encodeURIComponent(txId)}`,
+          { cache: 'no-store' }
+        );
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.ok && data.order) {
+          renderSpecialOrderReceipt(data.order);
+        } else if (res.status === 404 || res.status === 403) {
+          clearInterval(specialOrderPollTimer);
+          specialOrderPollTimer = null;
+          try { localStorage.removeItem(getOrderStorageKey()); } catch {}
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    }
+
+    function startSpecialOrderPolling(txId) {
+      clearInterval(specialOrderPollTimer);
+      activeSpecialTxId = txId;
+      pollSpecialOrderStatus(txId);
+      specialOrderPollTimer = setInterval(() => {
+        if (activeSpecialTxId) pollSpecialOrderStatus(activeSpecialTxId);
+      }, 3000);
+    }
+
+    document.getElementById('splRefreshReceiptBtn')?.addEventListener('click', () => {
+      if (activeSpecialTxId) pollSpecialOrderStatus(activeSpecialTxId);
+    });
 
     function formatMMSS(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -1172,11 +1335,9 @@
         clearInterval(countdownInterval);
         sessionStorage.removeItem(getStorageKey());
         if (isSpecialLink) {
-          showStatus(
-            `Payment ${data.transaction.id} submitted (${specialLinkMeta?.reasonTitle || 'Special Payment'}) with UTR ${data.transaction.reference}! Pending admin verification.`,
-            false
-          );
-          btn.textContent = 'Payment Submitted';
+          clearStatus();
+          renderSpecialOrderReceipt(data.transaction);
+          startSpecialOrderPolling(data.transaction.id);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           showStatus(
@@ -1201,6 +1362,23 @@
     (async () => {
       try {
         await loadQrInfo();
+        const savedOrderId = isSpecialLink ? (params.get('order') || localStorage.getItem(getOrderStorageKey()) || '') : '';
+        if (isSpecialLink && savedOrderId) {
+          const checkRes = await fetch(
+            `/api/special-payment/${encodeURIComponent(specialId)}/order/${encodeURIComponent(savedOrderId)}`,
+            { cache: 'no-store' }
+          );
+          const checkData = await checkRes.json().catch(() => null);
+          if (checkRes.ok && checkData && checkData.ok && checkData.order) {
+            renderSpecialOrderReceipt(checkData.order);
+            if (checkData.order.status === 'pending') {
+              startSpecialOrderPolling(checkData.order.id);
+            }
+            return;
+          } else {
+            try { localStorage.removeItem(getOrderStorageKey()); } catch {}
+          }
+        }
         await initDepositSession(false);
       } catch {
         // Error banner already rendered

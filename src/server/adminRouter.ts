@@ -61,7 +61,7 @@ import {
   vipRewardTiers,
   wingoOverrides,
 } from './store.ts';
-import { flushSqlSync } from '../db/sqlSync.ts';
+import { flushSqlSync, updateTransactionStatusInSql } from '../db/sqlSync.ts';
 import {
   ALLOWED_TICKET_STATUSES,
   type TicketStatus,
@@ -996,6 +996,7 @@ export function createAdminRouter(): express.Router {
       // Note: 'special_charge' transactions (membership/fees) do not alter wallet balance
     }
     persistStoreToDisk();
+    await updateTransactionStatusInSql(tx.id, tx.status, tx.updatedAt);
     await flushSqlSync().catch(() => {});
     return res.json({
       ok: true,

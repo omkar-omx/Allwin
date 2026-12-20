@@ -1633,3 +1633,56 @@ export async function submitSpecialPaymentAtomicToSql(opts: {
     };
   }
 }
+
+export async function getTransactionStatusFromSql(txId: string): Promise<{
+  id: string;
+  type: string;
+  amount: number;
+  channel: string;
+  reference: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+} | null> {
+  if (!isSqlConfigured()) return null;
+  try {
+    const res = await db.execute(sql`
+      SELECT id, type, amount, channel, reference, status, created_at, updated_at
+      FROM transactions
+      WHERE id = ${txId}
+      LIMIT 1
+    `);
+    const row = (res as { rows?: Array<Record<string, unknown>> }).rows?.[0];
+    if (!row) return null;
+    return {
+      id: String(row.id || ''),
+      type: String(row.type || 'deposit'),
+      amount: Number(row.amount || 0),
+      channel: String(row.channel || ''),
+      reference: String(row.reference || ''),
+      status: String(row.status || 'pending'),
+      createdAt: String(row.created_at || ''),
+      updatedAt: String(row.updated_at || ''),
+    };
+  } catch (err) {
+    console.error('Failed to read transaction status from Cloud SQL:', err);
+    return null;
+  }
+}
+
+export async function updateTransactionStatusInSql(
+  txId: string,
+  status: string,
+  updatedAt: string
+): Promise<void> {
+  if (!isSqlConfigured()) return;
+  try {
+    await db.execute(sql`
+      UPDATE transactions
+      SET status = ${status}, updated_at = ${updatedAt}
+      WHERE id = ${txId}
+    `);
+  } catch (err) {
+    console.error('Failed to update transaction status in Cloud SQL:', err);
+  }
+}

@@ -106,6 +106,7 @@ import {
   ensureDepositQrLoaded,
   ensureSqlHydrated,
   flushSqlSync,
+  getTransactionStatusFromSql,
   isSqlHydrated,
   submitDepositAtomicToSql,
   submitSpecialPaymentAtomicToSql,
@@ -2862,6 +2863,52 @@ app.post('/api/special-payment/:id/submit', async (req, res) => {
     ok: true,
     transaction: record,
     specialLink: { id: link.id, reasonTitle: link.reasonTitle, walletCredit: link.walletCredit },
+  });
+});
+
+app.get('/api/special-payment/:id/order/:txId', async (req, res) => {
+  const linkId = String(req.params.id || '').trim().toUpperCase();
+  const txId = String(req.params.txId || '').trim().toUpperCase();
+  if (!linkId || !txId) {
+    return res.status(400).json({ ok: false, error: 'Missing order ID.' });
+  }
+
+  let tx = isSqlConfigured() ? await getTransactionStatusFromSql(txId) : null;
+  if (!tx) {
+    const memTx = transactions.find((t) => t.id.toUpperCase() === txId);
+    if (memTx) {
+      tx = {
+        id: memTx.id,
+        type: memTx.type,
+        amount: memTx.amount,
+        channel: memTx.channel,
+        reference: memTx.reference,
+        status: memTx.status,
+        createdAt: memTx.createdAt,
+        updatedAt: memTx.updatedAt,
+      };
+    }
+  }
+  if (!tx) {
+    return res.status(404).json({ ok: false, error: 'Order not found.' });
+  }
+  if (!(tx.channel || '').toUpperCase().startsWith(linkId)) {
+    return res.status(403).json({ ok: false, error: 'Order does not belong to this payment link.' });
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    ok: true,
+    order: {
+      id: tx.id,
+      status: tx.status,
+      amount: tx.amount,
+      reference: tx.reference,
+      channel: tx.channel,
+      createdAt: tx.createdAt,
+      updatedAt: tx.updatedAt,
+      walletCredit: tx.type === 'deposit',
+    },
   });
 });
 
