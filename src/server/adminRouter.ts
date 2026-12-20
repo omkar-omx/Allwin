@@ -23,6 +23,7 @@ import {
   type AdminAccount,
   admins,
   allocateLiveChatId,
+  allocateSpecialLinkId,
   allocateUserId,
   appendLiveChatMessage,
   bankCardsByUser,
@@ -30,9 +31,11 @@ import {
   clearDepositQrBinary,
   createAdminLiveChatInviteWindow,
   expireStaleLiveChatSessions,
+  findSpecialPaymentLinkById,
   giftCodes,
   type GiftCodeRecord,
   isUserLiveChatAllowed,
+  listAllSpecialPaymentLinks,
   liveChatSessions,
   type LiveChatSessionRecord,
   nowStr,
@@ -40,6 +43,7 @@ import {
   persistLiveChatSessionNow,
   persistStoreToDisk,
   saveDepositQrBinary,
+  saveSpecialPaymentLinkRecord,
   serializeLiveChatSession,
   settleAllPendingBets,
   siteSettings,
@@ -47,6 +51,7 @@ import {
   sortLiveChatSessionsQueue,
   sortSupportTicketsQueue,
   sortTransactionsQueue,
+  type SpecialPaymentLinkRecord,
   supportTickets,
   transactions,
   type TransactionRecord,
@@ -968,7 +973,7 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, transactions: list });
   });
 
-  router.post('/api/transactions/:id/action', requireAdmin, (req, res) => {
+  router.post('/api/transactions/:id/action', requireAdmin, async (req, res) => {
     const tx = transactions.find((t) => t.id === req.params.id);
     if (!tx) return res.status(404).json({ ok: false, error: 'Transaction not found.' });
     if (tx.status !== 'pending') {
@@ -988,14 +993,169 @@ export function createAdminRouter(): express.Router {
       } else if (tx.type === 'withdrawal' && decision === 'rejected') {
         user.balance = Number((user.balance + tx.amount).toFixed(2));
       }
+      // Note: 'special_charge' transactions (membership/fees) do not alter wallet balance
     }
     persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
     return res.json({
       ok: true,
       transaction: tx,
       userBalance: user?.balance ?? null,
       bonusUnlocked,
     });
+  });
+
+  // Special Transaction Links (membership purchases, rare verification charges, custom QR per link)
+  const SPECIAL_REASON_LABELS: Record<string, string> = {
+    membership: 'Purchase Membership',
+    vip_upgrade: 'VIP Upgrade Charge',
+    verification_charge: 'Verification / Processing Charge',
+    security_fee: 'Account Security / Activation Fee',
+    adjustment: 'Penalty / Adjustment Charge',
+    custom: 'Special Payment',
+  };
+
+  router.get('/api/special-links', requireAdmin, async (_req, res) => {
+    const links = await listAllSpecialPaymentLinks();
+    const specialTxs = sortTransactionsQueue(
+      transactions.filter((t) => t.id.startsWith('SPL-') || t.type === 'special_charge' || /^PAY-/i.test(t.channel || ''))
+    );
+
+    const serialized = links.map((l) => {
+      const prefix = l.id + ' ';
+      const matchingTxs = specialTxs.filter((t) => (t.channel || '').startsWith(prefix) || t.channel === l.id);
+      return {
+        id: l.id,
+        amount: l.amount,
+        reasonType: l.reasonType,
+        reasonTitle: l.reasonTitle,
+        reasonText: l.reasonText,
+        walletCredit: l.walletCredit,
+        qrMode: l.qrMode,
+        hasCustomQr: l.qrMode === 'custom' && Boolean(l.qrBase64),
+        qrLabel: l.qrLabel,
+        qrNote: l.qrNote,
+        qrImageUrl: `/api/special-payment/${encodeURIComponent(l.id)}/qr-image?v=${encodeURIComponent(l.updatedAt || l.createdAt)}`,
+        upiId: l.upiId,
+        targetUserId: l.targetUserId,
+        active: l.active,
+        createdAt: l.createdAt,
+        updatedAt: l.updatedAt,
+        pendingCount: matchingTxs.filter((t) => t.status === 'pending').length,
+        approvedCount: matchingTxs.filter((t) => t.status === 'approved').length,
+      };
+    });
+
+    return res.json({
+      ok: true,
+      links: serialized,
+      submissions: specialTxs.slice(0, 80),
+    });
+  });
+
+  router.post('/api/special-links', requireAdmin, async (req, res) => {
+    const body = req.body || {};
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount < 1 || amount > 500000) {
+      return res.status(400).json({ ok: false, error: 'Amount must be between ₹1 and ₹5,00,000.' });
+    }
+
+    const reasonType = String(body.reasonType || 'membership').trim().toLowerCase();
+    const defaultTitle = SPECIAL_REASON_LABELS[reasonType] || 'Special Payment';
+    const reasonTitle = String(body.reasonTitle || defaultTitle).trim().slice(0, 80) || defaultTitle;
+    const reasonText = String(body.reasonText || '').trim().slice(0, 400);
+    if (!reasonText) {
+      return res.status(400).json({ ok: false, error: 'Please enter the exact reason shown to the user on checkout.' });
+    }
+
+    const walletCredit = Boolean(body.walletCredit);
+    const upiId = String(body.upiId || '').trim().slice(0, 120);
+    const qrLabel = String(body.qrLabel || '').trim().slice(0, 80);
+    const qrNote = String(body.qrNote || '').trim().slice(0, 240);
+
+    let targetUserId: number | null = null;
+    const rawTarget = String(body.targetUser || '').trim();
+    if (rawTarget) {
+      const cleanDigits = rawTarget.replace(/^\+91/, '').replace(/\D/g, '');
+      const byId = /^\d{1,7}$/.test(rawTarget) ? usersById.get(Number(rawTarget)) : undefined;
+      const byMob = cleanDigits.length >= 7 ? usersByMobile.get(cleanDigits) : undefined;
+      const matched = byId || byMob;
+      if (!matched) {
+        return res.status(404).json({ ok: false, error: `Member not found for "${rawTarget}". Leave blank for any member.` });
+      }
+      targetUserId = matched.id;
+    }
+
+    const requestedQrMode = String(body.qrMode || 'default').toLowerCase();
+    let qrMode: 'default' | 'custom' = 'default';
+    let qrMime = 'image/png';
+    let qrBase64 = '';
+
+    if (requestedQrMode === 'custom') {
+      const rawDataUrl = String(body.qrImageDataUrl || '').trim();
+      const check = validateQrImageDataUrl(rawDataUrl);
+      if (!check.ok) {
+        return res.status(400).json({ ok: false, error: check.error });
+      }
+      qrMode = 'custom';
+      qrMime = check.mime;
+      qrBase64 = check.buffer.toString('base64');
+    } else if (requestedQrMode === 'reuse') {
+      const reuseId = String(body.reuseLinkId || '').trim().toUpperCase();
+      const src = reuseId ? await findSpecialPaymentLinkById(reuseId) : null;
+      if (!src || src.qrMode !== 'custom' || !src.qrBase64) {
+        return res.status(400).json({ ok: false, error: 'Selected custom QR template could not be found.' });
+      }
+      qrMode = 'custom';
+      qrMime = src.qrMime;
+      qrBase64 = src.qrBase64;
+    }
+
+    const now = nowStr();
+    const rec: SpecialPaymentLinkRecord = {
+      id: allocateSpecialLinkId(),
+      amount: Number(amount.toFixed(2)),
+      reasonType,
+      reasonTitle,
+      reasonText,
+      walletCredit,
+      qrMode,
+      qrLabel,
+      qrNote,
+      qrMime,
+      qrBase64,
+      upiId,
+      targetUserId,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await saveSpecialPaymentLinkRecord(rec);
+    return res.json({
+      ok: true,
+      link: {
+        ...rec,
+        qrBase64: undefined,
+        hasCustomQr: rec.qrMode === 'custom' && Boolean(rec.qrBase64),
+        qrImageUrl: `/api/special-payment/${encodeURIComponent(rec.id)}/qr-image?v=${encodeURIComponent(rec.updatedAt)}`,
+      },
+    });
+  });
+
+  router.post('/api/special-links/:id/toggle', requireAdmin, async (req, res) => {
+    const existing = await findSpecialPaymentLinkById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'Special payment link not found.' });
+    }
+    const nextActive = typeof req.body?.active === 'boolean' ? req.body.active : !existing.active;
+    const updated: SpecialPaymentLinkRecord = {
+      ...existing,
+      active: nextActive,
+      updatedAt: nowStr(),
+    };
+    await saveSpecialPaymentLinkRecord(updated);
+    return res.json({ ok: true, id: updated.id, active: updated.active });
   });
 
   // Gift Codes

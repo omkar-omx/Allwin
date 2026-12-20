@@ -18,11 +18,15 @@ import {
   verifySignedDepositSessionToken,
 } from './depositSupport';
 import {
+  allocateSpecialLinkId,
+  findSpecialPaymentLinkById,
   parseRecordTimestampMs,
+  saveSpecialPaymentLinkRecord,
   sortByNewestTimestamp,
   sortLiveChatSessionsQueue,
   sortSupportTicketsQueue,
   sortTransactionsQueue,
+  specialPaymentLinks,
 } from './store';
 
 test('validateUtrNumber accepts 12-digit UTRs and rejects short or invalid strings', () => {
@@ -232,5 +236,40 @@ test('queue sorters prioritize pending/incomplete records first and newest times
     newest.map((b) => b.id),
     ['B2', 'B3', 'B1']
   );
+});
+
+test('special payment link records allocate IDs, persist custom QR metadata, and resolve case-insensitively', async () => {
+  const id = allocateSpecialLinkId();
+  assert.ok(id.startsWith('PAY-'));
+
+  await saveSpecialPaymentLinkRecord({
+    id,
+    amount: 999,
+    reasonType: 'membership',
+    reasonTitle: 'Purchase Membership',
+    reasonText: 'VIP Gold Membership activation fee',
+    walletCredit: false,
+    qrMode: 'custom',
+    qrLabel: 'Membership QR',
+    qrNote: 'Pay exact ₹999',
+    qrMime: 'image/png',
+    qrBase64: 'AAAA',
+    upiId: 'vip@upi',
+    targetUserId: 10002,
+    active: true,
+    createdAt: '2026-12-20 21:45:00',
+    updatedAt: '2026-12-20 21:45:00',
+  });
+
+  const found = await findSpecialPaymentLinkById(id.toLowerCase());
+  assert.ok(found);
+  assert.equal(found.amount, 999);
+  assert.equal(found.reasonTitle, 'Purchase Membership');
+  assert.equal(found.walletCredit, false);
+  assert.equal(found.qrMode, 'custom');
+
+  // Clean up test entry from in-memory array
+  const idx = specialPaymentLinks.findIndex((x) => x.id === id);
+  if (idx >= 0) specialPaymentLinks.splice(idx, 1);
 });
 

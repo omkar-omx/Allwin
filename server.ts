@@ -30,6 +30,7 @@ import {
   demoUser,
   depositSessions,
   expireStaleLiveChatSessions,
+  findSpecialPaymentLinkById,
   giftCodes,
   isUserLiveChatAllowed,
   liveChatSessions,
@@ -101,7 +102,14 @@ import { createAdminRouter } from './src/server/adminRouter.ts';
 import { AssetResolver, buildGameThumbnailSvg } from './src/server/assetResolver.ts';
 import { aviatorEngine, ensureAviatorSynced, getAviatorSyncVersion, withAviatorTransaction } from './src/server/aviatorStore.ts';
 import { isSqlConfigured } from './src/db/index.ts';
-import { ensureDepositQrLoaded, ensureSqlHydrated, flushSqlSync, isSqlHydrated, submitDepositAtomicToSql } from './src/db/sqlSync.ts';
+import {
+  ensureDepositQrLoaded,
+  ensureSqlHydrated,
+  flushSqlSync,
+  isSqlHydrated,
+  submitDepositAtomicToSql,
+  submitSpecialPaymentAtomicToSql,
+} from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
 
@@ -2334,8 +2342,8 @@ app.post('/api/aviator/cashout', (req, res) => {
   return handleAviatorTxAction(req, res, (uid, now) => aviatorEngine.cashOut(uid, slot, now));
 });
 
-// Deposit checkout UI & APIs (QR-Only with 5-minute server-enforced timer + UTR confirmation)
-app.get(['/pay/checkout', '/pay/pkpay.php', '/pay/usdt', '/pay/usdtuu'], (_req, res) => {
+// Deposit & Special Link checkout UI & APIs (QR-Only with 5-minute server-enforced timer + UTR confirmation)
+app.get(['/pay/checkout', '/pay/special', '/pay/special/:id', '/pay/pkpay.php', '/pay/usdt', '/pay/usdtuu'], (_req, res) => {
   res.sendFile(PAY_CHECKOUT_HTML);
 });
 
@@ -2576,6 +2584,284 @@ app.post('/api/deposit/submit', async (req, res) => {
     ok: true,
     transaction: record,
     balance: targetUser.balance,
+  });
+});
+
+// Special Transaction Payment Link Public APIs
+app.get('/api/special-payment/:id', async (req, res) => {
+  const link = await findSpecialPaymentLinkById(req.params.id);
+  if (!link) {
+    return res.status(404).json({ ok: false, error: 'Special payment link not found.' });
+  }
+  if (!link.active) {
+    return res.status(410).json({ ok: false, error: 'This special payment link has been disabled by the administrator.' });
+  }
+  const active = getAuthUser(req);
+  if (link.targetUserId && active && active.id !== link.targetUserId) {
+    return res.status(403).json({
+      ok: false,
+      error: `This special payment link is assigned specifically to Member #${link.targetUserId}.`,
+    });
+  }
+  const effectiveUpi = link.upiId || (link.qrMode === 'default' ? siteSettings.upiId || '' : '');
+  const ver = link.updatedAt || link.createdAt || '1';
+  return res.json({
+    ok: true,
+    link: {
+      id: link.id,
+      amount: link.amount,
+      reasonType: link.reasonType,
+      reasonTitle: link.reasonTitle,
+      reasonText: link.reasonText,
+      walletCredit: link.walletCredit,
+      qrMode: link.qrMode,
+      qrLabel:
+        link.qrLabel ||
+        (link.qrMode === 'custom' ? `${link.reasonTitle} QR` : siteSettings.depositQrLabel || 'All Win Official Payment QR'),
+      qrNote:
+        link.qrNote ||
+        link.reasonText ||
+        'Scan QR using GPay, PhonePe, Paytm or any UPI app, then submit your 12-digit UTR within 5 minutes.',
+      qrImageUrl: `/api/special-payment/${encodeURIComponent(link.id)}/qr-image?v=${encodeURIComponent(ver)}`,
+      upiId: effectiveUpi,
+      targetUserId: link.targetUserId,
+      active: link.active,
+      createdAt: link.createdAt,
+      ttlSeconds: Math.floor(DEPOSIT_SESSION_TTL_MS / 1000),
+    },
+  });
+});
+
+app.get('/api/special-payment/:id/qr-image', async (req, res) => {
+  const link = await findSpecialPaymentLinkById(req.params.id);
+  res.setHeader('Cache-Control', 'no-store');
+  if (link && link.qrMode === 'custom' && link.qrBase64) {
+    try {
+      const buffer = Buffer.from(link.qrBase64, 'base64');
+      res.setHeader('Content-Type', link.qrMime || 'image/png');
+      return res.send(buffer);
+    } catch {
+      // Fallback below
+    }
+  }
+  await ensureDepositQrLoaded();
+  const custom = readDepositQrBinary();
+  if (custom) {
+    res.setHeader('Content-Type', custom.mime);
+    return res.send(custom.buffer);
+  }
+  const svg = buildDefaultDepositQrSvg(link?.qrLabel || siteSettings.depositQrLabel || 'All Win Payment QR');
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  return res.send(svg);
+});
+
+app.post('/api/special-payment/:id/session', async (req, res) => {
+  const link = await findSpecialPaymentLinkById(req.params.id);
+  if (!link) return res.status(404).json({ ok: false, error: 'Special payment link not found.' });
+  if (!link.active) {
+    return res.status(410).json({ ok: false, error: 'This special payment link has been disabled or expired.' });
+  }
+  const authUser = getAuthUser(req);
+  if (link.targetUserId && authUser && authUser.id !== link.targetUserId) {
+    return res.status(403).json({
+      ok: false,
+      error: `This special payment link is assigned specifically to Member #${link.targetUserId}.`,
+    });
+  }
+  const bodyUid = Number(req.body?.userId || 0);
+  const userId =
+    authUser?.id ||
+    (link.targetUserId && usersById.has(link.targetUserId) ? link.targetUserId : 0) ||
+    (Number.isInteger(bodyUid) && bodyUid > 0 && usersById.has(bodyUid) ? bodyUid : 0) ||
+    demoUser.id;
+  const amount = Number(link.amount.toFixed(2));
+  const nowMs = Date.now();
+  const secret = getDepositSessionSecret();
+  const requestedSessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+
+  if (requestedSessionId && !usedDepositSessions.has(requestedSessionId)) {
+    const signedExisting = verifySignedDepositSessionToken(requestedSessionId, secret);
+    const memExisting = depositSessions.get(requestedSessionId);
+    const existing = signedExisting
+      ? {
+          sessionId: requestedSessionId,
+          userId: signedExisting.userId,
+          amount: signedExisting.amount,
+          createdAtMs: signedExisting.createdAtMs,
+          expiresAtMs: signedExisting.expiresAtMs,
+          used: Boolean(memExisting?.used || usedDepositSessions.has(requestedSessionId)),
+        }
+      : memExisting;
+    if (
+      existing &&
+      !existing.used &&
+      existing.amount === amount &&
+      !isDepositSessionExpired(existing.expiresAtMs, nowMs)
+    ) {
+      return res.json({
+        ok: true,
+        sessionId: existing.sessionId,
+        userId: existing.userId,
+        amount: existing.amount,
+        createdAtMs: existing.createdAtMs,
+        expiresAtMs: existing.expiresAtMs,
+        remainingSeconds: getRemainingSeconds(existing.expiresAtMs, nowMs),
+      });
+    }
+  }
+
+  const { createdAtMs, expiresAtMs } = createDepositWindow(nowMs);
+  const nonce = crypto.randomBytes(8).toString('hex').toUpperCase();
+  const sessionId = createSignedDepositSessionToken(
+    { nonce, userId, amount, createdAtMs, expiresAtMs },
+    secret
+  );
+  depositSessions.set(sessionId, {
+    sessionId,
+    userId,
+    amount,
+    createdAtMs,
+    expiresAtMs,
+    used: false,
+  });
+
+  return res.json({
+    ok: true,
+    sessionId,
+    userId,
+    amount,
+    createdAtMs,
+    expiresAtMs,
+    remainingSeconds: getRemainingSeconds(expiresAtMs, nowMs),
+  });
+});
+
+app.post('/api/special-payment/:id/submit', async (req, res) => {
+  const link = await findSpecialPaymentLinkById(req.params.id);
+  if (!link) return res.status(404).json({ ok: false, error: 'Special payment link not found.' });
+  if (!link.active) {
+    return res.status(410).json({ ok: false, error: 'This special payment link is no longer active.' });
+  }
+
+  const utrCheck = validateUtrNumber(req.body?.utr ?? req.body?.reference);
+  if (!utrCheck.ok) {
+    return res.status(400).json({ ok: false, error: utrCheck.error });
+  }
+
+  const sessionId = String(req.body?.sessionId || '').trim();
+  const nowMs = Date.now();
+  const secret = getDepositSessionSecret();
+  const signed = verifySignedDepositSessionToken(sessionId, secret);
+  const memSession = sessionId ? depositSessions.get(sessionId) : null;
+  const session = signed
+    ? {
+        sessionId,
+        userId: signed.userId,
+        amount: signed.amount,
+        createdAtMs: signed.createdAtMs,
+        expiresAtMs: signed.expiresAtMs,
+        used: Boolean(memSession?.used || usedDepositSessions.has(sessionId)),
+      }
+    : memSession;
+
+  if (!session) {
+    return res.status(410).json({ ok: false, error: 'Payment session expired. Please refresh and try again.' });
+  }
+  if (session.used) {
+    return res.status(409).json({ ok: false, error: 'This payment session was already submitted.' });
+  }
+  if (isDepositSessionExpired(session.expiresAtMs, nowMs)) {
+    return res.status(410).json({ ok: false, error: 'The 5-minute payment timer expired. Please start a new session.' });
+  }
+
+  const authUser = getAuthUser(req);
+  if (link.targetUserId && authUser && authUser.id !== link.targetUserId) {
+    return res.status(403).json({
+      ok: false,
+      error: `This special payment link is assigned specifically to Member #${link.targetUserId}.`,
+    });
+  }
+
+  const submittedMobile = extractMobileDigits(String(req.body?.mobile || ''));
+  const mobileUser = submittedMobile.length >= 7 ? usersByMobile.get(submittedMobile) : undefined;
+  const requestedUserId = Number(req.body?.userId || 0);
+  const resolvedUserId =
+    authUser?.id ||
+    (link.targetUserId && usersById.has(link.targetUserId) ? link.targetUserId : 0) ||
+    mobileUser?.id ||
+    (Number.isInteger(requestedUserId) && requestedUserId > 0 && requestedUserId !== demoUser.id
+      ? requestedUserId
+      : session.userId || demoUser.id);
+
+  if (!authUser && !link.targetUserId && submittedMobile && !mobileUser) {
+    return res.status(404).json({ ok: false, error: 'No All Win account found with that mobile number.' });
+  }
+
+  const channelLabel = `${link.id} · ${link.reasonTitle}`.slice(0, 80);
+  const cleanAmount = Number(link.amount.toFixed(2));
+  const now = nowStr();
+
+  if (isSqlConfigured()) {
+    const sqlOut = await submitSpecialPaymentAtomicToSql({
+      userId: resolvedUserId,
+      amount: cleanAmount,
+      utr: utrCheck.utr,
+      channel: channelLabel,
+      walletCredit: link.walletCredit,
+      nowStr: now,
+    });
+    if (!sqlOut.ok) {
+      return res.status(sqlOut.status).json({ ok: false, error: sqlOut.error });
+    }
+    usedDepositSessions.add(sessionId);
+    if (memSession) {
+      memSession.used = true;
+      memSession.txId = sqlOut.transaction.id;
+    }
+    bumpTxSeq(sqlOut.nextTxSeq);
+    if (!transactions.some((t) => t.id === sqlOut.transaction.id)) {
+      transactions.unshift(sqlOut.transaction);
+    }
+    return res.json({
+      ok: true,
+      transaction: sqlOut.transaction,
+      specialLink: { id: link.id, reasonTitle: link.reasonTitle, walletCredit: link.walletCredit },
+    });
+  }
+
+  const duplicate = transactions.find(
+    (t) => t.reference.trim().toUpperCase() === utrCheck.utr
+  );
+  if (duplicate) {
+    return res.status(409).json({ ok: false, error: 'This UTR number has already been submitted.' });
+  }
+
+  const targetUser = usersById.get(resolvedUserId) || demoUser;
+  const txId = allocateTxId('SPL');
+  const record: TransactionRecord = {
+    id: txId,
+    type: link.walletCredit ? 'deposit' : 'special_charge',
+    userId: targetUser.id,
+    mobile: targetUser.mobile,
+    amount: cleanAmount,
+    channel: channelLabel,
+    reference: utrCheck.utr,
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+  };
+  usedDepositSessions.add(sessionId);
+  if (memSession) {
+    memSession.used = true;
+    memSession.txId = txId;
+  }
+  transactions.unshift(record);
+  persistStoreToDisk();
+
+  return res.json({
+    ok: true,
+    transaction: record,
+    specialLink: { id: link.id, reasonTitle: link.reasonTitle, walletCredit: link.walletCredit },
   });
 });
 

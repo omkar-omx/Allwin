@@ -1313,7 +1313,7 @@ export async function submitDepositAtomicToSql(opts: {
       const maxRes = await tx.execute(sql`
         SELECT COALESCE(MAX((substring(id from '([0-9]+)$'))::int), 1004) AS "maxSeq"
         FROM transactions
-        WHERE id ~ '^(DEP|WDR)-[0-9]+$'
+        WHERE id ~ '^(DEP|WDR|SPL)-[0-9]+$'
       `);
       const maxExisting = Number(
         ((maxRes as { rows?: Array<Record<string, unknown>> }).rows?.[0]?.maxSeq) || 1004
@@ -1363,6 +1363,269 @@ export async function submitDepositAtomicToSql(opts: {
     return out;
   } catch (err) {
     console.error('Atomic deposit SQL submit failed:', err);
+    return {
+      ok: false,
+      status: 503,
+      error: 'Database is temporarily unavailable. Please try submitting your UTR again.',
+    };
+  }
+}
+
+export interface SqlSpecialPaymentLinkRecord {
+  id: string;
+  amount: number;
+  reasonType: string;
+  reasonTitle: string;
+  reasonText: string;
+  walletCredit: boolean;
+  qrMode: 'default' | 'custom';
+  qrLabel: string;
+  qrNote: string;
+  qrMime: string;
+  qrBase64: string;
+  upiId: string;
+  targetUserId: number | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+let specialLinksTableReady = false;
+
+async function ensureSpecialLinksTableSql(): Promise<void> {
+  if (!isSqlConfigured() || specialLinksTableReady) return;
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS special_payment_links (
+      id TEXT PRIMARY KEY,
+      amount DOUBLE PRECISION NOT NULL,
+      reason_type TEXT NOT NULL,
+      reason_title TEXT NOT NULL,
+      reason_text TEXT NOT NULL DEFAULT '',
+      wallet_credit BOOLEAN NOT NULL DEFAULT false,
+      qr_mode TEXT NOT NULL DEFAULT 'default',
+      qr_label TEXT NOT NULL DEFAULT '',
+      qr_note TEXT NOT NULL DEFAULT '',
+      qr_mime TEXT NOT NULL DEFAULT 'image/png',
+      qr_base64 TEXT NOT NULL DEFAULT '',
+      upi_id TEXT NOT NULL DEFAULT '',
+      target_user_id INTEGER,
+      active BOOLEAN NOT NULL DEFAULT true,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+  specialLinksTableReady = true;
+}
+
+function mapSpecialLinkRow(row: Record<string, unknown>): SqlSpecialPaymentLinkRecord {
+  return {
+    id: String(row.id || ''),
+    amount: Number(row.amount || 0),
+    reasonType: String(row.reason_type || 'custom'),
+    reasonTitle: String(row.reason_title || 'Special Payment'),
+    reasonText: String(row.reason_text || ''),
+    walletCredit: Boolean(row.wallet_credit),
+    qrMode: String(row.qr_mode) === 'custom' ? 'custom' : 'default',
+    qrLabel: String(row.qr_label || ''),
+    qrNote: String(row.qr_note || ''),
+    qrMime: String(row.qr_mime || 'image/png'),
+    qrBase64: String(row.qr_base64 || ''),
+    upiId: String(row.upi_id || ''),
+    targetUserId: row.target_user_id == null ? null : Number(row.target_user_id),
+    active: row.active !== false,
+    createdAt: String(row.created_at || ''),
+    updatedAt: String(row.updated_at || ''),
+  };
+}
+
+export async function listSpecialLinksFromSql(): Promise<SqlSpecialPaymentLinkRecord[] | null> {
+  if (!isSqlConfigured()) return null;
+  try {
+    await ensureSpecialLinksTableSql();
+    const res = await db.execute(sql`
+      SELECT * FROM special_payment_links
+      ORDER BY created_at DESC, id DESC
+    `);
+    const rows = (res as { rows?: Array<Record<string, unknown>> }).rows || [];
+    return rows.map(mapSpecialLinkRow);
+  } catch (err) {
+    console.error('Failed to list special payment links from Cloud SQL:', err);
+    return null;
+  }
+}
+
+export async function getSpecialLinkFromSql(id: string): Promise<SqlSpecialPaymentLinkRecord | null> {
+  if (!isSqlConfigured()) return null;
+  try {
+    await ensureSpecialLinksTableSql();
+    const res = await db.execute(sql`
+      SELECT * FROM special_payment_links
+      WHERE id = ${id}
+      LIMIT 1
+    `);
+    const row = (res as { rows?: Array<Record<string, unknown>> }).rows?.[0];
+    return row ? mapSpecialLinkRow(row) : null;
+  } catch (err) {
+    console.error('Failed to load special payment link from Cloud SQL:', err);
+    return null;
+  }
+}
+
+export async function upsertSpecialLinkToSql(link: SqlSpecialPaymentLinkRecord): Promise<boolean> {
+  if (!isSqlConfigured()) return false;
+  try {
+    await ensureSpecialLinksTableSql();
+    await db.execute(sql`
+      INSERT INTO special_payment_links (
+        id, amount, reason_type, reason_title, reason_text, wallet_credit,
+        qr_mode, qr_label, qr_note, qr_mime, qr_base64, upi_id,
+        target_user_id, active, created_at, updated_at
+      ) VALUES (
+        ${link.id}, ${link.amount}, ${link.reasonType}, ${link.reasonTitle}, ${link.reasonText}, ${link.walletCredit},
+        ${link.qrMode}, ${link.qrLabel}, ${link.qrNote}, ${link.qrMime}, ${link.qrBase64}, ${link.upiId},
+        ${link.targetUserId}, ${link.active}, ${link.createdAt}, ${link.updatedAt}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        amount = EXCLUDED.amount,
+        reason_type = EXCLUDED.reason_type,
+        reason_title = EXCLUDED.reason_title,
+        reason_text = EXCLUDED.reason_text,
+        wallet_credit = EXCLUDED.wallet_credit,
+        qr_mode = EXCLUDED.qr_mode,
+        qr_label = EXCLUDED.qr_label,
+        qr_note = EXCLUDED.qr_note,
+        qr_mime = EXCLUDED.qr_mime,
+        qr_base64 = EXCLUDED.qr_base64,
+        upi_id = EXCLUDED.upi_id,
+        target_user_id = EXCLUDED.target_user_id,
+        active = EXCLUDED.active,
+        updated_at = EXCLUDED.updated_at
+    `);
+    return true;
+  } catch (err) {
+    console.error('Failed to save special payment link to Cloud SQL:', err);
+    return false;
+  }
+}
+
+export async function submitSpecialPaymentAtomicToSql(opts: {
+  userId: number;
+  amount: number;
+  utr: string;
+  channel: string;
+  walletCredit: boolean;
+  nowStr: string;
+}): Promise<AtomicDepositSqlResult> {
+  const cleanUtr = opts.utr.trim().toUpperCase();
+  const cleanAmount = Number(Number(opts.amount).toFixed(2));
+  const txType: 'deposit' | 'special_charge' = opts.walletCredit ? 'deposit' : 'special_charge';
+
+  try {
+    const out = await db.transaction(async (tx): Promise<AtomicDepositSqlResult> => {
+      const userRows = await tx
+        .select({ id: usersTable.id, mobile: usersTable.mobile })
+        .from(usersTable)
+        .where(sql`${usersTable.id} = ${opts.userId}`)
+        .limit(1);
+      const userRow = userRows[0];
+      if (!userRow) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Account not found. Please log in or enter your registered mobile number.',
+        };
+      }
+
+      const dupRows = await tx.execute(sql`
+        SELECT id FROM transactions
+        WHERE upper(trim(reference)) = ${cleanUtr}
+        LIMIT 1
+      `);
+      const dupList = (dupRows as { rows?: Array<Record<string, unknown>> }).rows || [];
+      if (dupList.length > 0) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'This UTR number has already been submitted.',
+        };
+      }
+
+      await tx
+        .insert(appSequences)
+        .values({
+          id: 1,
+          nextUserId: 10004,
+          nextTxSeq: 1005,
+          nextBankId: 2002,
+          nextTicketSeq: 1002,
+          nextLiveChatSeq: 1001,
+          updatedAt: new Date(),
+        })
+        .onConflictDoNothing({ target: appSequences.id });
+
+      const seqRes = await tx.execute(sql`
+        SELECT next_tx_seq AS "nextTxSeq"
+        FROM app_sequences
+        WHERE id = 1
+        FOR UPDATE
+      `);
+      const currentSeq = Number(
+        ((seqRes as { rows?: Array<Record<string, unknown>> }).rows?.[0]?.nextTxSeq) || 1005
+      );
+
+      const maxRes = await tx.execute(sql`
+        SELECT COALESCE(MAX((substring(id from '([0-9]+)$'))::int), 1004) AS "maxSeq"
+        FROM transactions
+        WHERE id ~ '^(DEP|WDR|SPL)-[0-9]+$'
+      `);
+      const maxExisting = Number(
+        ((maxRes as { rows?: Array<Record<string, unknown>> }).rows?.[0]?.maxSeq) || 1004
+      );
+
+      const allocatedSeq = Math.max(currentSeq, maxExisting + 1);
+      const nextTxSeq = allocatedSeq + 1;
+      const txId = `SPL-${allocatedSeq}`;
+
+      await tx
+        .update(appSequences)
+        .set({ nextTxSeq, updatedAt: new Date() })
+        .where(sql`${appSequences.id} = 1`);
+
+      const record: TransactionRecord = {
+        id: txId,
+        type: txType,
+        userId: userRow.id,
+        mobile: userRow.mobile,
+        amount: cleanAmount,
+        channel: opts.channel,
+        reference: cleanUtr,
+        status: 'pending',
+        createdAt: opts.nowStr,
+        updatedAt: opts.nowStr,
+      };
+
+      await tx.insert(transactionsTable).values({
+        id: record.id,
+        type: record.type,
+        userId: record.userId,
+        mobile: record.mobile,
+        amount: record.amount,
+        channel: record.channel,
+        reference: record.reference,
+        status: record.status,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+      });
+
+      return { ok: true, transaction: record, nextTxSeq };
+    });
+
+    if (out.ok) {
+      lastHydratedAt = Date.now();
+    }
+    return out;
+  } catch (err) {
+    console.error('Atomic special payment SQL submit failed:', err);
     return {
       ok: false,
       status: 503,

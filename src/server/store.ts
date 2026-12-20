@@ -24,12 +24,16 @@ import { DEFAULT_PLATFORM_LIMITS } from './platformConfig.ts';
 import { isSqlConfigured } from '../db/index.ts';
 import type { StoredLiveChatMessage } from '../db/schema.ts';
 import {
+  getSpecialLinkFromSql,
+  listSpecialLinksFromSql,
   loadLiveChatImageFromSql,
   registerSqlStoreBridge,
   saveLiveChatImageToSql,
   saveLiveChatSessionToSql,
   scheduleSqlSync,
+  type SqlSpecialPaymentLinkRecord,
   type StoreSnapshot,
+  upsertSpecialLinkToSql,
 } from '../db/sqlSync.ts';
 
 export interface VipClaimRecord {
@@ -91,7 +95,7 @@ export interface AdminAccount {
 
 export interface TransactionRecord {
   id: string;
-  type: 'deposit' | 'withdrawal';
+  type: 'deposit' | 'withdrawal' | 'special_charge';
   userId: number;
   mobile: string;
   amount: number;
@@ -101,6 +105,8 @@ export interface TransactionRecord {
   createdAt: string;
   updatedAt: string;
 }
+
+export type SpecialPaymentLinkRecord = SqlSpecialPaymentLinkRecord;
 
 export interface GiftCodeRecord {
   code: string;
@@ -701,10 +707,85 @@ export function allocateUserId(): number {
   return id;
 }
 
-export function allocateTxId(prefix: 'DEP' | 'WDR'): string {
+export function allocateTxId(prefix: 'DEP' | 'WDR' | 'SPL'): string {
   const id = `${prefix}-${nextTxSeq++}`;
   persistStoreToDisk();
   return id;
+}
+
+const SPECIAL_LINKS_PATH = '/tmp/allwin_special_links.json';
+export const specialPaymentLinks: SpecialPaymentLinkRecord[] = [];
+
+function loadSpecialLinksFromDisk(): SpecialPaymentLinkRecord[] {
+  try {
+    if (!fs.existsSync(SPECIAL_LINKS_PATH)) return [];
+    const parsed = JSON.parse(fs.readFileSync(SPECIAL_LINKS_PATH, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSpecialLinksToDisk(list: SpecialPaymentLinkRecord[]): void {
+  try {
+    fs.writeFileSync(SPECIAL_LINKS_PATH, JSON.stringify(list), 'utf8');
+  } catch {
+    // ignore read-only disk environments
+  }
+}
+
+export async function listAllSpecialPaymentLinks(): Promise<SpecialPaymentLinkRecord[]> {
+  if (isSqlConfigured()) {
+    const sqlList = await listSpecialLinksFromSql();
+    if (sqlList) {
+      specialPaymentLinks.splice(0, specialPaymentLinks.length, ...sqlList);
+      return [...specialPaymentLinks];
+    }
+  }
+  if (specialPaymentLinks.length === 0) {
+    const disk = loadSpecialLinksFromDisk();
+    if (disk.length > 0) {
+      specialPaymentLinks.splice(0, specialPaymentLinks.length, ...disk);
+    }
+  }
+  return sortByNewestTimestamp(specialPaymentLinks);
+}
+
+export async function findSpecialPaymentLinkById(id: string): Promise<SpecialPaymentLinkRecord | null> {
+  const cleanId = String(id || '').trim().toUpperCase();
+  if (!cleanId) return null;
+  if (isSqlConfigured()) {
+    const sqlItem = await getSpecialLinkFromSql(cleanId);
+    if (sqlItem) {
+      const idx = specialPaymentLinks.findIndex((x) => x.id === cleanId);
+      if (idx >= 0) specialPaymentLinks[idx] = sqlItem;
+      else specialPaymentLinks.unshift(sqlItem);
+      return sqlItem;
+    }
+  }
+  if (specialPaymentLinks.length === 0) {
+    const disk = loadSpecialLinksFromDisk();
+    if (disk.length > 0) {
+      specialPaymentLinks.splice(0, specialPaymentLinks.length, ...disk);
+    }
+  }
+  return specialPaymentLinks.find((x) => x.id.toUpperCase() === cleanId) || null;
+}
+
+export function allocateSpecialLinkId(): string {
+  const code = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `PAY-${Date.now().toString(36).toUpperCase().slice(-4)}${code}`;
+}
+
+export async function saveSpecialPaymentLinkRecord(rec: SpecialPaymentLinkRecord): Promise<SpecialPaymentLinkRecord> {
+  const idx = specialPaymentLinks.findIndex((x) => x.id === rec.id);
+  if (idx >= 0) specialPaymentLinks[idx] = rec;
+  else specialPaymentLinks.unshift(rec);
+  writeSpecialLinksToDisk(specialPaymentLinks);
+  if (isSqlConfigured()) {
+    await upsertSpecialLinkToSql(rec);
+  }
+  return rec;
 }
 
 export function bumpTxSeq(minNextSeq: number): void {

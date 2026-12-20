@@ -610,15 +610,24 @@
     <!-- Payment Amount Hero Card -->
     <header class="hero-card">
       <div class="hero-top-row">
-        <span class="hero-title">Payment Amount (INR)</span>
+        <span class="hero-title" id="heroAmountTitle">Payment Amount (INR)</span>
         <span class="timer-badge" id="timerBadge" aria-live="polite">Time Left: 05:00</span>
       </div>
       <div class="amount-box" id="displayAmount">₹0.00</div>
       <div class="meta-strip">
-        <span class="channel-tag">QR &amp; UPI Instant Pay</span>
+        <span class="channel-tag" id="heroChannelTag">QR &amp; UPI Instant Pay</span>
         <span style="font-weight:700;">Member UID: <span id="displayUid">—</span></span>
       </div>
     </header>
+
+    <!-- Special Transaction Reason Card (shown ONLY for Admin-created Special Payment Links) -->
+    <section id="specialReasonCard" class="panel-card hidden" style="border-left:4px solid #059669;background:linear-gradient(135deg,#ecfdf5 0%,#ffffff 100%);">
+      <div class="panel-head" style="margin-bottom:6px;">
+        <span class="panel-title" id="specialReasonTitle" style="color:#065f46;">Special Payment</span>
+        <span class="panel-badge" id="specialReasonModeBadge">Verified Request</span>
+      </div>
+      <p id="specialReasonDesc" style="font-size:13px;color:#1e293b;line-height:1.5;font-weight:500;"></p>
+    </section>
 
     <!-- Important Return Reminder -->
     <div class="notice-pill">
@@ -684,10 +693,10 @@
       <div class="info-box">
         <div class="info-row">
           <span class="info-label">Payment Method</span>
-          <span class="info-val">QR Code / UPI Transfer</span>
+          <span class="info-val" id="displayMethodVal">QR Code / UPI Transfer</span>
         </div>
         <div class="info-row">
-          <span class="info-label">Deposit Amount</span>
+          <span class="info-label" id="displayAmountRowLabel">Deposit Amount</span>
           <span class="info-val" id="displayRowAmount">₹0.00</span>
         </div>
         <div class="info-row">
@@ -697,6 +706,14 @@
       </div>
 
       <form id="depositForm" novalidate>
+        <div id="specialMobileField" class="hidden" style="margin-bottom:12px;">
+          <div class="field-head">
+            <label for="specialMobileInput">Registered Mobile Number (+91)</label>
+          </div>
+          <div class="utr-input-group">
+            <input id="specialMobileInput" type="tel" inputmode="numeric" maxlength="12" placeholder="Enter your 10-digit All Win mobile" />
+          </div>
+        </div>
         <div class="field-head">
           <label for="utrInput">Enter 12-Digit UTR / Ref No.</label>
           <span class="utr-counter" id="utrCharCount">0 / 12</span>
@@ -766,9 +783,19 @@
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    const amount = Math.max(1, Number(params.get('amount') || 500));
+    const pathMatch = window.location.pathname.match(/\/pay\/special\/([A-Za-z0-9_-]+)/i);
+    const specialId = (
+      (pathMatch && pathMatch[1]) ||
+      params.get('special') ||
+      (window.location.pathname.startsWith('/pay/special') ? params.get('id') : '') ||
+      ''
+    ).trim().toUpperCase();
+    const isSpecialLink = Boolean(specialId);
+
+    let amount = Math.max(1, Number(params.get('amount') || 500));
     const paramUid = Number(params.get('uid') || 0);
     let uid = Number.isInteger(paramUid) && paramUid > 0 ? paramUid : 0;
+    let specialLinkMeta = null;
 
     function getStoredToken() {
       try {
@@ -792,14 +819,21 @@
       return headers;
     }
 
-    const formattedAmount = '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    document.getElementById('displayAmount').textContent = formattedAmount;
-    document.getElementById('displayRowAmount').textContent = formattedAmount;
+    function updateAmountDisplay(val) {
+      amount = Math.max(1, Number(val || 1));
+      const formattedAmount = '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById('displayAmount').textContent = formattedAmount;
+      document.getElementById('displayRowAmount').textContent = formattedAmount;
+    }
+
+    updateAmountDisplay(amount);
     document.getElementById('displayUid').textContent = uid > 0 ? '#' + uid : 'Connecting...';
     document.getElementById('supportHelpLink').href =
       '/support?category=deposit' + (uid > 0 ? '&uid=' + encodeURIComponent(String(uid)) : '');
 
-    const storageKey = `allwin_qr_session_${uid || 'auth'}_${amount}`;
+    function getStorageKey() {
+      return isSpecialLink ? `allwin_spl_session_${specialId}` : `allwin_qr_session_${uid || 'auth'}_${amount}`;
+    }
     let activeSessionId = '';
     let expiresAtMs = 0;
     let countdownInterval = null;
@@ -884,7 +918,7 @@
 
         if (remainingSec <= 0) {
           clearInterval(countdownInterval);
-          sessionStorage.removeItem(storageKey);
+          sessionStorage.removeItem(getStorageKey());
           setExpiredState(true);
           return;
         }
@@ -918,6 +952,50 @@
     }
 
     async function loadQrInfo() {
+      if (isSpecialLink) {
+        const res = await fetch('/api/special-payment/' + encodeURIComponent(specialId), {
+          headers: authHeaders(),
+          cache: 'no-store',
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.ok) {
+          const msg = (data && data.error) || 'Special payment link is unavailable or disabled.';
+          showStatus(msg, true);
+          document.getElementById('submitBtn').disabled = true;
+          document.getElementById('utrInput').disabled = true;
+          throw new Error(msg);
+        }
+        const link = data.link;
+        specialLinkMeta = link;
+        document.title = `All Win — ${link.reasonTitle || 'Special Payment'}`;
+        updateAmountDisplay(link.amount);
+        document.getElementById('heroAmountTitle').textContent = 'Special Payment (INR)';
+        document.getElementById('heroChannelTag').textContent = link.reasonTitle || 'Special Payment';
+        document.getElementById('displayMethodVal').textContent = link.reasonTitle || 'Special Payment QR';
+        document.getElementById('displayAmountRowLabel').textContent = 'Payable Amount';
+        document.getElementById('specialReasonCard').classList.remove('hidden');
+        document.getElementById('specialReasonTitle').textContent = link.reasonTitle || 'Special Payment';
+        document.getElementById('specialReasonModeBadge').textContent = link.walletCredit ? 'Credits Wallet' : 'Membership / Charge';
+        document.getElementById('specialReasonDesc').textContent = link.reasonText || '';
+
+        if (link.qrLabel) document.getElementById('qrLabel').textContent = link.qrLabel;
+        if (link.qrNote) document.getElementById('qrNote').textContent = link.qrNote;
+        if (link.qrImageUrl) {
+          document.getElementById('qrImage').src = link.qrImageUrl;
+          document.getElementById('downloadQrBtn').href = link.qrImageUrl;
+        }
+        applyUpiDeepLinks(link.upiId || '');
+
+        if (link.targetUserId) {
+          uid = Number(link.targetUserId);
+          document.getElementById('displayUid').textContent = '#' + uid;
+        } else if (!getStoredToken() && uid <= 0) {
+          document.getElementById('specialMobileField').classList.remove('hidden');
+          document.getElementById('displayUid').textContent = 'Enter Mobile Below';
+        }
+        return;
+      }
+
       try {
         const res = await fetch('/api/deposit/info');
         const data = await res.json();
@@ -940,9 +1018,13 @@
     async function initDepositSession(forceNew = false) {
       clearStatus();
       isSubmitted = false;
-      const savedSessionId = forceNew ? '' : (sessionStorage.getItem(storageKey) || '');
+      const sKey = getStorageKey();
+      const savedSessionId = forceNew ? '' : (sessionStorage.getItem(sKey) || '');
       try {
-        const res = await fetch('/api/deposit/session', {
+        const endpoint = isSpecialLink
+          ? `/api/special-payment/${encodeURIComponent(specialId)}/session`
+          : '/api/deposit/session';
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({
@@ -967,11 +1049,11 @@
           document.getElementById('supportHelpLink').href = '/support?category=deposit&uid=' + encodeURIComponent(String(uid));
         }
         expiresAtMs = Number(data.expiresAtMs);
-        sessionStorage.setItem(storageKey, activeSessionId);
+        sessionStorage.setItem(sKey, activeSessionId);
         setExpiredState(false);
         startCountdown();
       } catch (err) {
-        showStatus((err && err.message) || 'Could not start deposit timer.', true);
+        showStatus((err && err.message) || 'Could not start payment timer.', true);
       }
     }
 
@@ -1053,12 +1135,21 @@
         if (!activeSessionId) {
           throw new Error('Could not initialize payment session. Please tap Start New 5-Minute Session.');
         }
-        const res = await fetch('/api/deposit/submit', {
+        const mobileFieldVisible = !document.getElementById('specialMobileField').classList.contains('hidden');
+        const enteredMobile = document.getElementById('specialMobileInput')?.value.replace(/\D/g, '') || '';
+        if (isSpecialLink && mobileFieldVisible && enteredMobile.length < 7) {
+          throw new Error('Please enter your registered 10-digit mobile number.');
+        }
+        const submitEndpoint = isSpecialLink
+          ? `/api/special-payment/${encodeURIComponent(specialId)}/submit`
+          : '/api/deposit/submit';
+        const res = await fetch(submitEndpoint, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({
             sessionId: activeSessionId,
             userId: uid > 0 ? uid : undefined,
+            mobile: enteredMobile || undefined,
             amount,
             utr,
           }),
@@ -1071,24 +1162,33 @@
         }
         if (!res.ok || !data || !data.ok) {
           if (res.status === 410) {
-            sessionStorage.removeItem(storageKey);
+            sessionStorage.removeItem(getStorageKey());
             setExpiredState(true);
           }
-          throw new Error((data && data.error) || 'Deposit submission failed.');
+          throw new Error((data && data.error) || 'Payment submission failed.');
         }
 
         isSubmitted = true;
         clearInterval(countdownInterval);
-        sessionStorage.removeItem(storageKey);
-        showStatus(
-          `Deposit ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Pending admin verification. Returning to Deposit History...`,
-          false
-        );
-        btn.textContent = 'UTR Submitted';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => {
-          window.location.href = '/#/wallet/RechargeHistory';
-        }, 1600);
+        sessionStorage.removeItem(getStorageKey());
+        if (isSpecialLink) {
+          showStatus(
+            `Payment ${data.transaction.id} submitted (${specialLinkMeta?.reasonTitle || 'Special Payment'}) with UTR ${data.transaction.reference}! Pending admin verification.`,
+            false
+          );
+          btn.textContent = 'Payment Submitted';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          showStatus(
+            `Deposit ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Pending admin verification. Returning to Deposit History...`,
+            false
+          );
+          btn.textContent = 'UTR Submitted';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          setTimeout(() => {
+            window.location.href = '/#/wallet/RechargeHistory';
+          }, 1600);
+        }
       } catch (err) {
         showStatus((err && err.message) || 'Deposit submission failed.', true);
         if (!isExpired) {
@@ -1098,8 +1198,14 @@
       }
     });
 
-    loadQrInfo();
-    initDepositSession(false);
+    (async () => {
+      try {
+        await loadQrInfo();
+        await initDepositSession(false);
+      } catch {
+        // Error banner already rendered
+      }
+    })();
   </script>
 </body>
 </html>

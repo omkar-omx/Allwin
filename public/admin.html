@@ -1802,6 +1802,12 @@
               </a>
             </li>
             <li class="nav-item">
+              <a href="#" class="nav-link nav-btn" data-nav="speciallinks" data-section="speciallinks" onclick="return false;">
+                <i class="nav-icon fas fa-link"></i>
+                <p>Special Pay Links <span id="splPendingBadge" class="right badge badge-warning hidden">0</span></p>
+              </a>
+            </li>
+            <li class="nav-item">
               <a href="#" class="nav-link nav-btn" data-nav="tickets" data-section="tickets" onclick="return false;">
                 <i class="nav-icon fas fa-headset"></i>
                 <p>Support Tickets <span id="ticketsBadge" class="right badge badge-danger hidden">0</span></p>
@@ -2546,6 +2552,163 @@
           </div>
         </section>
 
+        <!-- Section: Special Transaction Payment Links -->
+        <section id="sec-speciallinks" class="hidden">
+          <div id="splCreatedBanner" class="card card-primary hidden" style="margin-bottom:16px;">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fas fa-check-circle mr-2"></i>Special Payment Link Ready!</h2>
+              <button type="button" id="splCopyBannerBtn" class="btn btn-outline btn-sm">Copy Link</button>
+            </div>
+            <div class="card-body">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+                <input id="splCreatedUrlInput" type="text" readonly class="form-control" style="flex:1;min-width:240px;font-family:monospace;font-weight:700;" />
+                <a id="splOpenPreviewBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Checkout</a>
+              </div>
+              <div style="font-size:12px;color:var(--muted);">
+                Tip: Paste this URL inside <strong>Live Chat</strong> or <strong>Support Tickets</strong> — it automatically turns into a clean <strong>Click Link</strong> button for the player!
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Create Special Transaction Payment Link</h2>
+                <p style="font-size:12px;color:var(--muted);margin-top:2px;">Create one-off payment links for rare cases like Membership Purchase, VIP Upgrade, Verification Charges, or custom fees with custom reason &amp; QR code selection.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <form id="specialLinkForm" novalidate>
+                <div class="form-grid">
+                  <div class="field" style="margin:0;">
+                    <label for="splReasonType">Reason Category</label>
+                    <select id="splReasonType">
+                      <option value="membership">Purchase Membership</option>
+                      <option value="vip_upgrade">VIP Upgrade Charge</option>
+                      <option value="verification_charge">Verification / Processing Charge</option>
+                      <option value="security_fee">Account Security / Activation Fee</option>
+                      <option value="adjustment">Penalty / Adjustment Charge</option>
+                      <option value="custom">Other Custom Reason</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="splReasonTitle">Checkout Title</label>
+                    <input id="splReasonTitle" type="text" maxlength="80" value="Purchase Membership" required />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="splAmount">Payable Amount (₹ INR)</label>
+                    <input id="splAmount" type="number" min="1" max="500000" step="1" value="999" required />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="splWalletCredit">Wallet Balance Behavior</label>
+                    <select id="splWalletCredit">
+                      <option value="0" selected>Charge / Membership Only (Do NOT add to wallet)</option>
+                      <option value="1">Credit Amount to User Wallet on Approval</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="splTargetUser">Target Member UID or Mobile (Optional)</label>
+                    <input id="splTargetUser" type="text" placeholder="Blank = Any member can pay" />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="splUpiId">Custom UPI ID (Optional)</label>
+                    <input id="splUpiId" type="text" maxlength="120" placeholder="Leave blank or enter special@upi" />
+                  </div>
+                </div>
+
+                <div class="field" style="margin-top:14px;">
+                  <label for="splReasonText">Reason &amp; Instructions Shown to Customer</label>
+                  <textarea id="splReasonText" maxlength="400" placeholder="e.g. One-time Premium VIP Membership activation fee. Complete payment via QR and submit your 12-digit UTR below." required></textarea>
+                </div>
+
+                <div class="qr-admin-grid" style="margin-top:14px;">
+                  <div class="qr-preview-box">
+                    <div style="font-size:13px;font-weight:700;color:var(--text);">Selected Link QR Preview</div>
+                    <div class="qr-preview-frame" style="margin:10px auto;">
+                      <img id="splQrPreviewImg" src="/api/deposit/qr-image" alt="Selected QR Preview" />
+                    </div>
+                    <div id="splQrModeNote" style="font-size:12px;color:var(--muted);">Using main Deposit QR</div>
+                  </div>
+
+                  <div>
+                    <div class="field">
+                      <label for="splQrMode">Select QR Code for This Special Link</label>
+                      <select id="splQrMode">
+                        <option value="default">Use Main Site Deposit QR</option>
+                        <option value="custom">Upload Custom QR Image for This Link</option>
+                        <option value="reuse">Reuse Custom QR from Existing Special Link</option>
+                      </select>
+                    </div>
+
+                    <div id="splCustomQrUploadBox" class="qr-file-box hidden" style="margin-bottom:12px;">
+                      <label for="splQrFileInput" style="display:block;font-size:12.5px;font-weight:700;color:var(--primary-dark);">
+                        Upload Custom QR (PNG, JPG, WEBP · Max 2 MB)
+                      </label>
+                      <input id="splQrFileInput" type="file" accept="image/png,image/jpeg,image/webp" />
+                      <div id="splQrFileStatus" style="font-size:11.5px;color:var(--muted);margin-top:4px;">Choose custom QR screenshot/image for this link.</div>
+                    </div>
+
+                    <div id="splReuseQrBox" class="field hidden">
+                      <label for="splReuseSelect">Choose Existing Custom Link QR</label>
+                      <select id="splReuseSelect"></select>
+                    </div>
+
+                    <div class="field">
+                      <label for="splQrLabel">QR Card Header Label (Optional)</label>
+                      <input id="splQrLabel" type="text" maxlength="80" placeholder="e.g. Membership Verification Merchant QR" />
+                    </div>
+                    <button type="submit" id="createSpecialLinkBtn" class="btn btn-primary">Create Special Payment Link</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Created Special Payment Links</h2>
+              <button type="button" id="splRefreshBtn" class="btn btn-outline btn-sm">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Link ID &amp; Date</th>
+                    <th>Reason &amp; Mode</th>
+                    <th>Amount</th>
+                    <th>QR Code</th>
+                    <th>Target</th>
+                    <th>Status / Submissions</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="splLinksTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Special Link UTR Submissions (Pending First)</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Member &amp; Time</th>
+                    <th>Amount</th>
+                    <th>Reason &amp; UTR</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="splSubTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- Section: Support Tickets (Independent) -->
         <section id="sec-tickets" class="hidden">
           <div id="supportTicketsPane">
@@ -2945,6 +3108,8 @@
       liveChatPollTimer: null,
       liveChatClockTimer: null,
       pendingQrDataUrl: '',
+      splPendingQrDataUrl: '',
+      splLinksCache: [],
       countdownTimer: null,
       aviatorTimer: null,
     };
@@ -2964,6 +3129,7 @@
       withdraw: 'Withdrawal List (Pending Payouts)',
       withdrawRecord: 'Approved Withdrawal Records',
       depositqr: 'Deposit QR & UPI Manager',
+      speciallinks: 'Special Transaction Payment Links',
       support: 'Customer Support Tickets',
       tickets: 'Support Tickets',
       livechat: 'Customer Live Chat',
@@ -3184,6 +3350,7 @@
         else if (state.section === 'collaborators') await loadCollaborators();
         else if (state.section === 'finance') await loadTransactions();
         else if (state.section === 'depositqr') await loadDepositQr();
+        else if (state.section === 'speciallinks') await loadSpecialLinks();
         else if (state.section === 'tickets') await loadTickets();
         else if (state.section === 'livechat') await loadLiveChatSessions();
         else if (state.section === 'viprewards') await loadVipRewards();
@@ -3888,7 +4055,7 @@
           (t) => `
           <tr>
             <td style="font-family:monospace;"><strong>${escapeHtml(t.id)}</strong></td>
-            <td style="text-transform:capitalize;">${escapeHtml(t.type)}</td>
+            <td style="text-transform:capitalize;">${escapeHtml(t.type === 'special_charge' ? 'Special Charge' : t.type)}</td>
             <td>#${t.userId} (+91 ${escapeHtml(t.mobile)})<br/><span style="font-size:11px;color:var(--muted);">${escapeHtml(t.createdAt)}</span></td>
             <td><strong>${formatRs(t.amount)}</strong></td>
             <td>
@@ -3929,7 +4096,7 @@
       document.getElementById('mpTitle').textContent = `Member #${u.id} · ${u.nickName}`;
       document.getElementById('mpSubtitle').textContent = `+91 ${u.mobile} · Joined ${u.createdate || '—'} · Last Login ${u.lastLogin || '—'}`;
 
-      const depList = (data.recentTransactions || []).filter((t) => t.type === 'deposit');
+      const depList = (data.recentTransactions || []).filter((t) => t.type === 'deposit' || t.type === 'special_charge');
       const wdrList = (data.recentTransactions || []).filter((t) => t.type === 'withdrawal');
       const betList = data.recentBets || [];
       const avList = data.aviatorBets || [];
@@ -5458,6 +5625,285 @@
         await loadDepositQr();
       } catch (err) {
         showToast(err.message, true);
+      }
+    });
+
+    // Special Payment Links Manager
+    const SPL_DEFAULT_TITLES = {
+      membership: 'Purchase Membership',
+      vip_upgrade: 'VIP Upgrade Charge',
+      verification_charge: 'Verification / Processing Charge',
+      security_fee: 'Account Security / Activation Fee',
+      adjustment: 'Penalty / Adjustment Charge',
+      custom: 'Special Payment',
+    };
+
+    function syncSpecialQrPreview() {
+      const mode = document.getElementById('splQrMode').value;
+      const uploadBox = document.getElementById('splCustomQrUploadBox');
+      const reuseBox = document.getElementById('splReuseQrBox');
+      const previewImg = document.getElementById('splQrPreviewImg');
+      const modeNote = document.getElementById('splQrModeNote');
+
+      uploadBox.classList.toggle('hidden', mode !== 'custom');
+      reuseBox.classList.toggle('hidden', mode !== 'reuse');
+
+      if (mode === 'custom' && state.splPendingQrDataUrl) {
+        previewImg.src = state.splPendingQrDataUrl;
+        modeNote.textContent = 'Using uploaded custom QR for this link';
+      } else if (mode === 'reuse') {
+        const selId = document.getElementById('splReuseSelect').value;
+        const found = (state.splLinksCache || []).find((l) => l.id === selId);
+        if (found) {
+          previewImg.src = found.qrImageUrl;
+          modeNote.textContent = `Reusing QR from ${found.id} (${found.reasonTitle})`;
+        } else {
+          previewImg.src = '/api/deposit/qr-image';
+          modeNote.textContent = 'No custom link QR available to reuse yet';
+        }
+      } else {
+        previewImg.src = '/api/deposit/qr-image?t=' + Date.now();
+        modeNote.textContent = 'Using main Deposit QR';
+      }
+    }
+
+    async function loadSpecialLinks() {
+      const res = await api('/special-links');
+      const links = res.links || [];
+      const submissions = res.submissions || [];
+      state.splLinksCache = links;
+
+      const totalPendingSpl = submissions.filter((s) => s.status === 'pending').length;
+      const splBadge = document.getElementById('splPendingBadge');
+      if (splBadge) {
+        splBadge.textContent = String(totalPendingSpl);
+        splBadge.classList.toggle('hidden', totalPendingSpl === 0);
+      }
+
+      const reuseSel = document.getElementById('splReuseSelect');
+      if (reuseSel) {
+        const customLinks = links.filter((l) => l.hasCustomQr);
+        reuseSel.innerHTML = customLinks.length
+          ? customLinks.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.id)} — ${escapeHtml(l.reasonTitle)} (${formatRs(l.amount)})</option>`).join('')
+          : '<option value="">No custom QRs saved yet</option>';
+      }
+      syncSpecialQrPreview();
+
+      const tbody = document.getElementById('splLinksTableBody');
+      if (!links.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No special payment links created yet.</td></tr>';
+      } else {
+        tbody.innerHTML = links
+          .map((l) => {
+            const fullUrl = `${window.location.origin}/pay/special?id=${encodeURIComponent(l.id)}`;
+            return `
+              <tr>
+                <td>
+                  <strong style="font-family:monospace;color:var(--primary);">${escapeHtml(l.id)}</strong><br/>
+                  <span style="font-size:11.5px;color:var(--muted);">${escapeHtml(l.createdAt)}</span>
+                </td>
+                <td>
+                  <strong>${escapeHtml(l.reasonTitle)}</strong>
+                  <span class="status-tag ${l.walletCredit ? 'tag-approved' : 'tag-pending'}" style="margin-left:5px;font-size:10.5px;">${l.walletCredit ? 'Credits Wallet' : 'Charge Only'}</span>
+                  <div style="font-size:12px;color:var(--muted);margin-top:3px;max-width:260px;">${escapeHtml(l.reasonText)}</div>
+                </td>
+                <td><strong>${formatRs(l.amount)}</strong></td>
+                <td>
+                  <img src="${escapeHtml(l.qrImageUrl)}" alt="QR" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:zoom-in;" data-admin-lightbox="${escapeHtml(l.qrImageUrl)}" />
+                  <div style="font-size:11px;color:var(--muted);">${l.hasCustomQr ? 'Custom QR' : 'Main QR'}</div>
+                </td>
+                <td>${l.targetUserId ? `<button type="button" class="btn btn-outline btn-sm" data-profile-user="${l.targetUserId}">#${l.targetUserId}</button>` : '<span style="color:var(--muted);font-size:12px;">Any Member</span>'}</td>
+                <td>
+                  <span class="status-tag ${l.active ? 'tag-active' : 'tag-closed'}">${l.active ? 'ACTIVE' : 'DISABLED'}</span>
+                  <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">${l.pendingCount || 0} pend · ${l.approvedCount || 0} ok</div>
+                </td>
+                <td>
+                  <div class="inline-actions">
+                    <button type="button" class="btn btn-primary btn-sm" data-spl-copy="${escapeHtml(fullUrl)}">Copy Link</button>
+                    <a href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open</a>
+                    <button type="button" class="btn ${l.active ? 'btn-danger' : 'btn-success'} btn-sm" data-spl-toggle="${escapeHtml(l.id)}" data-spl-next="${l.active ? '0' : '1'}">${l.active ? 'Disable' : 'Enable'}</button>
+                  </div>
+                </td>
+              </tr>`;
+          })
+          .join('');
+      }
+
+      const subBody = document.getElementById('splSubTableBody');
+      if (!submissions.length) {
+        subBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No special payment submissions yet.</td></tr>';
+      } else {
+        subBody.innerHTML = submissions
+          .map(
+            (t) => `
+            <tr>
+              <td style="font-family:monospace;"><strong>${escapeHtml(t.id)}</strong></td>
+              <td>#${t.userId} (+91 ${escapeHtml(t.mobile)})<br/><span style="font-size:11px;color:var(--muted);">${escapeHtml(t.createdAt)}</span></td>
+              <td><strong>${formatRs(t.amount)}</strong><br/><span style="font-size:11px;color:var(--muted);">${t.type === 'deposit' ? 'Credits Wallet' : 'Charge Only'}</span></td>
+              <td>
+                ${escapeHtml(t.channel)}<br/>
+                <span style="font-size:12px;color:var(--muted);font-family:monospace;">UTR: ${escapeHtml(t.reference)}</span>
+              </td>
+              <td><span class="status-tag tag-${t.status}">${escapeHtml(t.status.toUpperCase())}</span></td>
+              <td>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-outline btn-sm" data-profile-user="${t.userId}">Profile</button>
+                  ${
+                    t.status === 'pending'
+                      ? `<button type="button" class="btn btn-success btn-sm" data-spl-tx="${escapeHtml(t.id)}" data-spl-dec="approve">Approve</button>
+                         <button type="button" class="btn btn-danger btn-sm" data-spl-tx="${escapeHtml(t.id)}" data-spl-dec="reject">Reject</button>`
+                      : '<span style="font-size:12px;color:var(--muted);">Processed</span>'
+                  }
+                </div>
+              </td>
+            </tr>`
+          )
+          .join('');
+      }
+    }
+
+    document.getElementById('splReasonType')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      const titleInput = document.getElementById('splReasonTitle');
+      if (titleInput && SPL_DEFAULT_TITLES[val]) {
+        titleInput.value = SPL_DEFAULT_TITLES[val];
+      }
+    });
+
+    document.getElementById('splQrMode')?.addEventListener('change', syncSpecialQrPreview);
+    document.getElementById('splReuseSelect')?.addEventListener('change', syncSpecialQrPreview);
+
+    document.getElementById('splQrFileInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const statusEl = document.getElementById('splQrFileStatus');
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('QR image must be smaller than 2 MB.', true);
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.splPendingQrDataUrl = String(reader.result || '');
+        if (statusEl) statusEl.textContent = `Ready: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+        syncSpecialQrPreview();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('specialLinkForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('createSpecialLinkBtn');
+      const qrMode = document.getElementById('splQrMode').value;
+      const payload = {
+        reasonType: document.getElementById('splReasonType').value,
+        reasonTitle: document.getElementById('splReasonTitle').value.trim(),
+        reasonText: document.getElementById('splReasonText').value.trim(),
+        amount: Number(document.getElementById('splAmount').value),
+        walletCredit: document.getElementById('splWalletCredit').value === '1',
+        targetUser: document.getElementById('splTargetUser').value.trim(),
+        upiId: document.getElementById('splUpiId').value.trim(),
+        qrLabel: document.getElementById('splQrLabel').value.trim(),
+        qrMode,
+        qrImageDataUrl: qrMode === 'custom' ? state.splPendingQrDataUrl : '',
+        reuseLinkId: qrMode === 'reuse' ? document.getElementById('splReuseSelect').value : '',
+      };
+      if (!payload.reasonText) {
+        showToast('Enter the reason shown to the user.', true);
+        return;
+      }
+      if (qrMode === 'custom' && !payload.qrImageDataUrl) {
+        showToast('Please select a custom QR image file to upload.', true);
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await api('/special-links', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        const fullUrl = `${window.location.origin}/pay/special?id=${encodeURIComponent(res.link.id)}`;
+        document.getElementById('splCreatedUrlInput').value = fullUrl;
+        document.getElementById('splOpenPreviewBtn').href = fullUrl;
+        document.getElementById('splCreatedBanner').classList.remove('hidden');
+        document.getElementById('splTargetUser').value = '';
+        document.getElementById('splQrLabel').value = '';
+        state.splPendingQrDataUrl = '';
+        const fInp = document.getElementById('splQrFileInput');
+        if (fInp) fInp.value = '';
+        showToast(`Created special link ${res.link.id}`);
+        await loadSpecialLinks();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('splCopyBannerBtn')?.addEventListener('click', () => {
+      const url = document.getElementById('splCreatedUrlInput')?.value || '';
+      if (!url) return;
+      navigator.clipboard?.writeText(url).then(
+        () => showToast('Special link copied! Paste in chat for Click Link button.'),
+        () => showToast(url)
+      );
+    });
+
+    document.getElementById('splRefreshBtn')?.addEventListener('click', () => {
+      loadSpecialLinks().catch((err) => showToast(err.message, true));
+    });
+
+    document.getElementById('sec-speciallinks')?.addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-spl-copy]');
+      if (copyBtn) {
+        const url = copyBtn.dataset.splCopy || '';
+        navigator.clipboard?.writeText(url).then(
+          () => showToast('Payment link copied!'),
+          () => showToast(url)
+        );
+        return;
+      }
+      const lb = e.target.closest('[data-admin-lightbox]');
+      if (lb) {
+        openAdminLightbox(lb.dataset.adminLightbox);
+        return;
+      }
+      const profBtn = e.target.closest('[data-profile-user]');
+      if (profBtn) {
+        openMemberProfile(Number(profBtn.dataset.profileUser));
+        return;
+      }
+      const togBtn = e.target.closest('[data-spl-toggle]');
+      if (togBtn) {
+        const id = togBtn.dataset.splToggle;
+        const active = togBtn.dataset.splNext === '1';
+        try {
+          await api(`/special-links/${encodeURIComponent(id)}/toggle`, {
+            method: 'POST',
+            body: JSON.stringify({ active }),
+          });
+          showToast(active ? `Link ${id} enabled` : `Link ${id} disabled`);
+          await loadSpecialLinks();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+      const txBtn = e.target.closest('[data-spl-tx]');
+      if (txBtn) {
+        const txId = txBtn.dataset.splTx;
+        const dec = txBtn.dataset.splDec;
+        try {
+          const res = await api(`/transactions/${encodeURIComponent(txId)}/action`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: dec }),
+          });
+          showToast(`Order ${txId} ${dec === 'approve' ? 'approved' : 'rejected'}${res.bonusUnlocked ? ' (Welcome Bonus unlocked)' : ''}`);
+          await loadSpecialLinks();
+          loadDashboard().catch(() => {});
+        } catch (err) {
+          showToast(err.message, true);
+        }
       }
     });
 
