@@ -26,6 +26,11 @@ export interface StoredSupportMessage {
   sender: 'user' | 'admin';
   senderName: string;
   text: string;
+  editedAt?: string;
+  seenByAdmin?: boolean;
+  seenByAdminAt?: string;
+  seenByUser?: boolean;
+  seenByUserAt?: string;
   createdAt: string;
 }
 
@@ -36,6 +41,11 @@ export interface StoredLiveChatMessage {
   text: string;
   imageId?: string;
   imageMime?: string;
+  editedAt?: string;
+  seenByAdmin?: boolean;
+  seenByAdminAt?: string;
+  seenByUser?: boolean;
+  seenByUserAt?: string;
   createdAt: string;
 }
 
@@ -192,6 +202,7 @@ export const siteSettingsTable = pgTable('site_settings', {
   welcomeBonusAmount: doublePrecision('welcome_bonus_amount').notNull().default(30),
   welcomeBonusRequiresDeposit: boolean('welcome_bonus_requires_deposit').notNull().default(true),
   liveChatEnabled: boolean('live_chat_enabled').notNull().default(false),
+  supportSeenEnabled: boolean('support_seen_enabled').notNull().default(true),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 

@@ -10,7 +10,10 @@ import {
   md5Hash,
 } from './gameEngine.ts';
 import {
+  isLiveChatTypingActive,
   LIVE_CHAT_INVITE_TTL_MS,
+  markMessagesSeen,
+  sanitizeMessagesForCustomer,
   type TicketCategory,
   type TicketStatus,
   validateLiveChatImageDataUrl,
@@ -33,6 +36,7 @@ import {
   scheduleSqlSync,
   type SqlSpecialPaymentLinkRecord,
   type StoreSnapshot,
+  upsertLiveChatTypingInSql,
   upsertSpecialLinkToSql,
 } from '../db/sqlSync.ts';
 
@@ -133,6 +137,10 @@ export interface SupportTicketMessage {
   senderName: string;
   text: string;
   editedAt?: string;
+  seenByAdmin?: boolean;
+  seenByAdminAt?: string;
+  seenByUser?: boolean;
+  seenByUserAt?: string;
   createdAt: string;
 }
 
@@ -180,6 +188,13 @@ export interface LiveChatSessionRecord {
   updatedAt: string;
 }
 
+export interface LiveChatTypingRecord {
+  sessionId: string;
+  userTypingAtMs: number;
+  adminTypingAtMs: number;
+  adminTypingName: string;
+}
+
 export interface LiveChatImageRecord {
   id: string;
   sessionId: string;
@@ -215,6 +230,7 @@ export interface SiteSettings {
   welcomeBonusAmount: number;
   welcomeBonusRequiresDeposit: boolean;
   liveChatEnabled: boolean;
+  supportSeenEnabled: boolean;
 }
 
 export function nowStr(): string {
@@ -239,6 +255,7 @@ export const redeemedGiftsByUser = new Map<number, string[]>();
 export const wingoOverrides = new Map<string, number>();
 export const depositSessions = new Map<string, DepositSessionRecord>();
 export const liveChatSessions: LiveChatSessionRecord[] = [];
+export const liveChatTypingBySession = new Map<string, LiveChatTypingRecord>();
 const liveChatImagesCache = new Map<string, LiveChatImageRecord>();
 
 export const supportTickets: SupportTicketRecord[] = [
@@ -389,6 +406,7 @@ export const siteSettings: SiteSettings = {
   welcomeBonusAmount: DEFAULT_WELCOME_BONUS,
   welcomeBonusRequiresDeposit: true,
   liveChatEnabled: false,
+  supportSeenEnabled: true,
 };
 
 export const vipRewardTiers: VipRewardTier[] = cloneDefaultVipTiers();
@@ -626,6 +644,9 @@ function applyStoreSnapshot(parsed: Partial<StoreSnapshot>) {
     if (typeof siteSettings.liveChatEnabled !== 'boolean') {
       siteSettings.liveChatEnabled = false;
     }
+    if (typeof siteSettings.supportSeenEnabled !== 'boolean') {
+      siteSettings.supportSeenEnabled = true;
+    }
     if (!Number.isFinite(Number(siteSettings.maxDeposit)) || siteSettings.maxDeposit < siteSettings.minDeposit) {
       siteSettings.maxDeposit = Math.max(siteSettings.minDeposit, DEFAULT_PLATFORM_LIMITS.maxDeposit);
     }
@@ -845,23 +866,67 @@ export function verifyLiveChatImageToken(imageId: string, sessionId: string, sig
   return crypto.timingSafeEqual(a, b);
 }
 
-export function serializeLiveChatSession(session: LiveChatSessionRecord) {
+export function setLiveChatTypingMemory(
+  sessionId: string,
+  role: 'user' | 'admin',
+  typing: boolean,
+  adminName?: string,
+  nowMs = Date.now()
+): LiveChatTypingRecord {
+  const prev = liveChatTypingBySession.get(sessionId) || {
+    sessionId,
+    userTypingAtMs: 0,
+    adminTypingAtMs: 0,
+    adminTypingName: '',
+  };
+  if (role === 'user') {
+    prev.userTypingAtMs = typing ? nowMs : 0;
+  } else {
+    prev.adminTypingAtMs = typing ? nowMs : 0;
+    if (adminName) prev.adminTypingName = adminName;
+  }
+  liveChatTypingBySession.set(sessionId, prev);
+  return prev;
+}
+
+export function serializeLiveChatSession(
+  session: LiveChatSessionRecord,
+  opts?: {
+    audience?: 'admin' | 'customer';
+    supportSeenEnabled?: boolean;
+    typingRecord?: LiveChatTypingRecord | null;
+    nowMs?: number;
+  }
+) {
   const user = usersById.get(session.userId);
-  const nowMs = Date.now();
+  const nowMs = opts?.nowMs ?? Date.now();
   const remainingSeconds =
     session.status === 'pending_user' && session.expiresAtMs > nowMs
       ? Math.ceil((session.expiresAtMs - nowMs) / 1000)
       : 0;
+  const typingRec = opts?.typingRecord ?? liveChatTypingBySession.get(session.id) ?? null;
+  const isActive = session.status === 'active';
+  const showSeen = opts?.supportSeenEnabled ?? Boolean(siteSettings.supportSeenEnabled);
+  const withImages = (session.messages || []).map((m) => ({
+    ...m,
+    imageUrl: m.imageId ? buildSignedLiveChatImageUrl(m.imageId, session.id) : undefined,
+  }));
+  const messages =
+    opts?.audience === 'customer'
+      ? sanitizeMessagesForCustomer(withImages, showSeen)
+      : withImages;
+
   return {
     ...session,
     remainingSeconds,
     userWithdrawLocked: Boolean(user?.withdrawLocked),
     userWithdrawLockReason: user?.withdrawLockReason || '',
     userLiveChatAllowed: isUserLiveChatAllowed(user),
-    messages: (session.messages || []).map((m) => ({
-      ...m,
-      imageUrl: m.imageId ? buildSignedLiveChatImageUrl(m.imageId, session.id) : undefined,
-    })),
+    userTyping: isActive && isLiveChatTypingActive(typingRec?.userTypingAtMs, nowMs),
+    adminTyping: isActive && isLiveChatTypingActive(typingRec?.adminTypingAtMs, nowMs),
+    adminTypingName: typingRec?.adminTypingName || session.executiveName || 'Customer Executive',
+    supportSeenEnabled: showSeen,
+    messages,
   };
 }
 
@@ -999,14 +1064,20 @@ export async function appendLiveChatMessage(
   }
 
   const now = nowStr();
+  markMessagesSeen(session.messages, opts.sender, now);
   session.messages.push({
     id: `LCM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     sender: opts.sender,
     senderName: opts.senderName,
     text,
     ...(imageId ? { imageId, imageMime } : {}),
+    seenByAdmin: opts.sender === 'admin',
+    ...(opts.sender === 'admin' ? { seenByAdminAt: now } : {}),
+    seenByUser: opts.sender === 'user',
+    ...(opts.sender === 'user' ? { seenByUserAt: now } : {}),
     createdAt: now,
   });
+  setLiveChatTypingMemory(session.id, opts.sender, false);
   session.updatedAt = now;
   if (opts.sender === 'user') {
     session.unreadByAdmin = true;
@@ -1016,6 +1087,7 @@ export async function appendLiveChatMessage(
     session.unreadByAdmin = false;
   }
   await persistLiveChatSessionNow(session);
+  await upsertLiveChatTypingInSql(session.id, opts.sender, false);
   return { ok: true, session: serializeLiveChatSession(session) };
 }
 

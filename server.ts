@@ -43,6 +43,7 @@ import {
   readLiveChatImage,
   redeemedGiftsByUser,
   serializeLiveChatSession,
+  setLiveChatTypingMemory,
   settleUserBets,
   siteSettings,
   sortLiveChatSessionsQueue,
@@ -67,6 +68,8 @@ import {
   getRemainingSeconds,
   isAllowedThirdPartyGame,
   isDepositSessionExpired,
+  markMessagesSeen,
+  sanitizeMessagesForCustomer,
   validateSupportTicketInput,
   validateUtrNumber,
   verifySignedDepositSessionToken,
@@ -107,10 +110,12 @@ import {
   ensureDepositQrLoaded,
   ensureSqlHydrated,
   flushSqlSync,
+  getLiveChatTypingMapFromSql,
   getTransactionStatusFromSql,
   isSqlHydrated,
   submitDepositAtomicToSql,
   submitSpecialPaymentAtomicToSql,
+  upsertLiveChatTypingInSql,
 } from './src/db/sqlSync.ts';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateFirebaseUser, getTransactionsForFirebaseUid } from './src/db/users.ts';
@@ -307,9 +312,19 @@ const ensureSqlMiddleware: express.RequestHandler = async (req, res, next) => {
       return next();
     }
 
+    const isTypingHeartbeat = req.method === 'POST' && /^\/api\/live-chat\/[^/]+\/typing$/i.test(cleanPath);
+    if (isTypingHeartbeat) {
+      if (!isSqlHydrated()) {
+        await ensureSqlHydrated(false);
+      }
+      return next();
+    }
+
     const forceRefresh =
       cleanPath.startsWith('/admin/api') ||
       (webapiAction ? FORCE_SQL_ACTIONS.has(webapiAction) : false) ||
+      (cleanPath === '/api/support/tickets' && req.method === 'GET' && req.query.markSeen === '1') ||
+      (cleanPath === '/api/live-chat/status' && req.method === 'GET' && (req.query.markRead === '1' || req.query.live === '1')) ||
       (req.method === 'POST' &&
         (cleanPath.startsWith('/api/support/tickets') ||
           cleanPath.startsWith('/api/live-chat/')));
@@ -2949,13 +2964,14 @@ app.get('/api/support/me', (req, res) => {
   });
 });
 
-app.get('/api/support/tickets', (req, res) => {
+app.get('/api/support/tickets', async (req, res) => {
   const active = getAuthUser(req);
   const rawMobile = String(req.query.mobile || '').trim();
   const normalizedQueryMobile = rawMobile ? extractMobileDigits(rawMobile) : '';
+  const showSeen = Boolean(siteSettings.supportSeenEnabled);
 
   if (!active && normalizedQueryMobile.length < 7) {
-    return res.json({ ok: true, tickets: [] });
+    return res.json({ ok: true, supportSeenEnabled: showSeen, tickets: [] });
   }
 
   const list = sortSupportTicketsQueue(
@@ -2967,7 +2983,26 @@ app.get('/api/support/tickets', (req, res) => {
     false
   );
 
-  return res.json({ ok: true, tickets: list });
+  if (req.query.markSeen === '1' && list.length > 0) {
+    const now = nowStr();
+    let changed = false;
+    for (const t of list) {
+      if (markMessagesSeen(t.messages, 'user', now)) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      persistStoreToDisk();
+      await flushSqlSync().catch(() => {});
+    }
+  }
+
+  const sanitized = list.map((t) => ({
+    ...t,
+    messages: sanitizeMessagesForCustomer(t.messages, showSeen),
+  }));
+
+  return res.json({ ok: true, supportSeenEnabled: showSeen, tickets: sanitized });
 });
 
 app.post('/api/support/tickets', async (req, res) => {
@@ -2997,6 +3032,9 @@ app.post('/api/support/tickets', async (req, res) => {
         sender: 'user',
         senderName: matchedUser ? matchedUser.nickName : `+91 ${cleanMobile}`,
         text: parsed.value.message,
+        seenByAdmin: false,
+        seenByUser: true,
+        seenByUserAt: now,
         createdAt: now,
       },
     ],
@@ -3007,7 +3045,13 @@ app.post('/api/support/tickets', async (req, res) => {
   persistStoreToDisk();
   await flushSqlSync().catch(() => {});
 
-  return res.json({ ok: true, ticket });
+  return res.json({
+    ok: true,
+    ticket: {
+      ...ticket,
+      messages: sanitizeMessagesForCustomer(ticket.messages, Boolean(siteSettings.supportSeenEnabled)),
+    },
+  });
 });
 
 app.post('/api/support/tickets/:id/reply', async (req, res) => {
@@ -3034,11 +3078,15 @@ app.post('/api/support/tickets/:id/reply', async (req, res) => {
   }
 
   const now = nowStr();
+  markMessagesSeen(ticket.messages, 'user', now);
   ticket.messages.push({
     id: `MSG-${Date.now()}`,
     sender: 'user',
     senderName: active?.nickName || ticket.nickName,
     text,
+    seenByAdmin: false,
+    seenByUser: true,
+    seenByUserAt: now,
     createdAt: now,
   });
   ticket.unreadByAdmin = true;
@@ -3047,7 +3095,13 @@ app.post('/api/support/tickets/:id/reply', async (req, res) => {
   persistStoreToDisk();
   await flushSqlSync().catch(() => {});
 
-  return res.json({ ok: true, ticket });
+  return res.json({
+    ok: true,
+    ticket: {
+      ...ticket,
+      messages: sanitizeMessagesForCustomer(ticket.messages, Boolean(siteSettings.supportSeenEnabled)),
+    },
+  });
 });
 
 function resolveOwnedLiveChatSession(
@@ -3089,12 +3143,14 @@ app.get('/api/live-chat/status', async (req, res) => {
   if (expireStaleLiveChatSessions()) persistStoreToDisk();
   const active = getAuthUser(req);
   const globalEnabled = Boolean(siteSettings.liveChatEnabled);
+  const showSeen = Boolean(siteSettings.supportSeenEnabled);
   if (!active) {
     return res.json({
       ok: true,
       authenticated: false,
       allowed: false,
       globalEnabled,
+      supportSeenEnabled: showSeen,
       pendingInvite: null,
       waitingSession: null,
       activeSession: null,
@@ -3110,11 +3166,22 @@ app.get('/api/live-chat/status', async (req, res) => {
   const waitingSession = userSessions.find((s) => s.status === 'pending_admin') || null;
   const activeSession = userSessions.find((s) => s.status === 'active') || null;
 
-  if (req.query.markRead === '1' && activeSession && activeSession.unreadByUser) {
-    activeSession.unreadByUser = false;
-    await persistLiveChatSessionNow(activeSession);
-    persistStoreToDisk();
+  if (req.query.markRead === '1' && activeSession) {
+    const seenChanged = markMessagesSeen(activeSession.messages, 'user', nowStr());
+    if (activeSession.unreadByUser || seenChanged) {
+      activeSession.unreadByUser = false;
+      await persistLiveChatSessionNow(activeSession);
+      persistStoreToDisk();
+    }
   }
+
+  const typingMap = activeSession ? await getLiveChatTypingMapFromSql([activeSession.id]) : new Map();
+  const serializeCust = (s: LiveChatSessionRecord) =>
+    serializeLiveChatSession(s, {
+      audience: 'customer',
+      supportSeenEnabled: showSeen,
+      typingRecord: typingMap.get(s.id) || null,
+    });
 
   return res.json({
     ok: true,
@@ -3122,10 +3189,11 @@ app.get('/api/live-chat/status', async (req, res) => {
     userId: active.id,
     allowed: isUserLiveChatAllowed(active),
     globalEnabled,
-    pendingInvite: pendingInvite ? serializeLiveChatSession(pendingInvite) : null,
-    waitingSession: waitingSession ? serializeLiveChatSession(waitingSession) : null,
-    activeSession: activeSession ? serializeLiveChatSession(activeSession) : null,
-    sessions: userSessions.slice(0, 15).map(serializeLiveChatSession),
+    supportSeenEnabled: showSeen,
+    pendingInvite: pendingInvite ? serializeCust(pendingInvite) : null,
+    waitingSession: waitingSession ? serializeCust(waitingSession) : null,
+    activeSession: activeSession ? serializeCust(activeSession) : null,
+    sessions: userSessions.slice(0, 15).map(serializeCust),
   });
 });
 
@@ -3142,7 +3210,14 @@ app.post('/api/live-chat/request', async (req, res) => {
       (s.status === 'active' || s.status === 'pending_admin' || s.status === 'pending_user')
   );
   if (existing) {
-    return res.json({ ok: true, reused: true, session: serializeLiveChatSession(existing) });
+    return res.json({
+      ok: true,
+      reused: true,
+      session: serializeLiveChatSession(existing, {
+        audience: 'customer',
+        supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+      }),
+    });
   }
 
   if (!isUserLiveChatAllowed(active)) {
@@ -3170,6 +3245,9 @@ app.post('/api/live-chat/request', async (req, res) => {
       sender: 'user',
       senderName: active.nickName || active.mobile,
       text: initialMessage,
+      seenByAdmin: false,
+      seenByUser: true,
+      seenByUserAt: now,
       createdAt: now,
     });
   }
@@ -3195,7 +3273,13 @@ app.post('/api/live-chat/request', async (req, res) => {
   liveChatSessions.unshift(session);
   await persistLiveChatSessionNow(session);
   persistStoreToDisk();
-  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  return res.json({
+    ok: true,
+    session: serializeLiveChatSession(session, {
+      audience: 'customer',
+      supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+    }),
+  });
 });
 
 app.post('/api/live-chat/:id/accept', async (req, res) => {
@@ -3211,7 +3295,13 @@ app.post('/api/live-chat/:id/accept', async (req, res) => {
     });
   }
   if (session.status === 'active') {
-    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+    return res.json({
+      ok: true,
+      session: serializeLiveChatSession(session, {
+        audience: 'customer',
+        supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+      }),
+    });
   }
   if (session.status !== 'pending_user') {
     return res.status(409).json({ ok: false, error: `Invitation cannot be accepted in "${session.status}" state.` });
@@ -3232,7 +3322,13 @@ app.post('/api/live-chat/:id/accept', async (req, res) => {
   });
   await persistLiveChatSessionNow(session);
   persistStoreToDisk();
-  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  return res.json({
+    ok: true,
+    session: serializeLiveChatSession(session, {
+      audience: 'customer',
+      supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+    }),
+  });
 });
 
 app.post('/api/live-chat/:id/decline', async (req, res) => {
@@ -3261,7 +3357,26 @@ app.post('/api/live-chat/:id/decline', async (req, res) => {
   });
   await persistLiveChatSessionNow(session);
   persistStoreToDisk();
-  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  return res.json({
+    ok: true,
+    session: serializeLiveChatSession(session, {
+      audience: 'customer',
+      supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+    }),
+  });
+});
+
+app.post('/api/live-chat/:id/typing', async (req, res) => {
+  const ctx = resolveOwnedLiveChatSession(req, res);
+  if (!ctx) return;
+  const { session } = ctx;
+  if (session.status !== 'active') {
+    return res.json({ ok: true, active: false });
+  }
+  const typing = Boolean(req.body?.typing);
+  setLiveChatTypingMemory(session.id, 'user', typing);
+  await upsertLiveChatTypingInSql(session.id, 'user', typing);
+  return res.json({ ok: true, typing });
 });
 
 app.post('/api/live-chat/:id/message', async (req, res) => {
@@ -3277,7 +3392,13 @@ app.post('/api/live-chat/:id/message', async (req, res) => {
   if (!result.ok) {
     return res.status(result.status).json({ ok: false, error: result.error });
   }
-  return res.json({ ok: true, session: serializeLiveChatSession(result.session) });
+  return res.json({
+    ok: true,
+    session: serializeLiveChatSession(session, {
+      audience: 'customer',
+      supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+    }),
+  });
 });
 
 app.post('/api/live-chat/:id/end', async (req, res) => {
@@ -3285,7 +3406,13 @@ app.post('/api/live-chat/:id/end', async (req, res) => {
   if (!ctx) return;
   const { session } = ctx;
   if (session.status === 'closed' || session.status === 'rejected' || session.status === 'expired') {
-    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+    return res.json({
+      ok: true,
+      session: serializeLiveChatSession(session, {
+        audience: 'customer',
+        supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+      }),
+    });
   }
   const now = nowStr();
   session.status = 'closed';
@@ -3302,7 +3429,13 @@ app.post('/api/live-chat/:id/end', async (req, res) => {
   });
   await persistLiveChatSessionNow(session);
   persistStoreToDisk();
-  return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  return res.json({
+    ok: true,
+    session: serializeLiveChatSession(session, {
+      audience: 'customer',
+      supportSeenEnabled: Boolean(siteSettings.supportSeenEnabled),
+    }),
+  });
 });
 
 // Block direct download of raw PHP source or SQL dumps via static middleware

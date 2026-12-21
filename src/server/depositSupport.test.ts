@@ -10,7 +10,11 @@ import {
   getRemainingSeconds,
   isAllowedThirdPartyGame,
   isDepositSessionExpired,
+  isLiveChatTypingActive,
   LIVE_CHAT_INVITE_TTL_MS,
+  markMessagesSeen,
+  sanitizeMessagesForCustomer,
+  type ChatSeenFields,
   validateLiveChatImageDataUrl,
   validateQrImageDataUrl,
   validateSupportTicketInput,
@@ -271,5 +275,40 @@ test('special payment link records allocate IDs, persist custom QR metadata, and
   // Clean up test entry from in-memory array
   const idx = specialPaymentLinks.findIndex((x) => x.id === id);
   if (idx >= 0) specialPaymentLinks.splice(idx, 1);
+});
+
+test('markMessagesSeen marks opposite-party messages and sanitizeMessagesForCustomer hides support seen when disabled', () => {
+  const msgs: ChatSeenFields[] = [
+    { id: 'M1', sender: 'user', senderName: 'U', text: 'hi', createdAt: '2026-12-21 10:00:00', seenByAdmin: false, seenByUser: true } as ChatSeenFields & Record<string, unknown>,
+    { id: 'M2', sender: 'admin', senderName: 'Exec', text: 'hello', createdAt: '2026-12-21 10:01:00', seenByAdmin: true, seenByUser: false } as ChatSeenFields & Record<string, unknown>,
+  ];
+
+  assert.equal(markMessagesSeen(msgs, 'admin', '2026-12-21 10:02:00'), true);
+  assert.equal(msgs[0].seenByAdmin, true);
+  assert.equal(msgs[0].seenByAdminAt, '2026-12-21 10:02:00');
+  assert.equal(msgs[1].seenByUser, false);
+  // Idempotent second call
+  assert.equal(markMessagesSeen(msgs, 'admin', '2026-12-21 10:02:05'), false);
+
+  assert.equal(markMessagesSeen(msgs, 'user', '2026-12-21 10:03:00'), true);
+  assert.equal(msgs[1].seenByUser, true);
+  assert.equal(msgs[1].seenByUserAt, '2026-12-21 10:03:00');
+
+  const visible = sanitizeMessagesForCustomer(msgs, true);
+  assert.equal(visible[0].seenByAdmin, true);
+
+  const hidden = sanitizeMessagesForCustomer(msgs, false);
+  assert.equal(hidden[0].seenByAdmin, false);
+  assert.equal(hidden[0].seenByAdminAt, undefined);
+  // Underlying stored array remains untouched
+  assert.equal(msgs[0].seenByAdmin, true);
+});
+
+test('isLiveChatTypingActive honors 4.5s TTL accurately', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(isLiveChatTypingActive(0, now), false);
+  assert.equal(isLiveChatTypingActive(now - 2000, now), true);
+  assert.equal(isLiveChatTypingActive(now - 4500, now), true);
+  assert.equal(isLiveChatTypingActive(now - 4501, now), false);
 });
 

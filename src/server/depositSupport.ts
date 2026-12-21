@@ -334,3 +334,67 @@ export function isAllowedThirdPartyGame(gameCode: unknown, vendorCode?: unknown)
   return code === '800' || code.includes('aviator');
 }
 
+export const LIVE_CHAT_TYPING_TTL_MS = 4500;
+
+export interface ChatSeenFields {
+  sender: string;
+  seenByAdmin?: boolean;
+  seenByAdminAt?: string;
+  seenByUser?: boolean;
+  seenByUserAt?: string;
+}
+
+/**
+ * Marks messages from the opposite party as seen when the reader views the conversation.
+ */
+export function markMessagesSeen<T extends ChatSeenFields>(
+  messages: T[] | undefined,
+  readerRole: 'admin' | 'user',
+  seenAt: string
+): boolean {
+  if (!Array.isArray(messages) || messages.length === 0) return false;
+  let changed = false;
+  const targetSender = readerRole === 'admin' ? 'user' : 'admin';
+  for (const m of messages) {
+    if (!m || m.sender !== targetSender) continue;
+    if (readerRole === 'admin') {
+      if (!m.seenByAdmin) {
+        m.seenByAdmin = true;
+        m.seenByAdminAt = seenAt;
+        changed = true;
+      }
+    } else if (!m.seenByUser) {
+      m.seenByUser = true;
+      m.seenByUserAt = seenAt;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/**
+ * Masks support seen status on user messages when Seen Activity is disabled in Admin Settings.
+ */
+export function sanitizeMessagesForCustomer<T extends ChatSeenFields>(
+  messages: T[] | undefined,
+  supportSeenEnabled: boolean
+): T[] {
+  if (!Array.isArray(messages)) return [];
+  if (supportSeenEnabled) {
+    return messages.map((m) => ({ ...m }));
+  }
+  return messages.map((m) => {
+    const copy: T = { ...m };
+    if (copy.sender === 'user') {
+      copy.seenByAdmin = false;
+      delete copy.seenByAdminAt;
+    }
+    return copy;
+  });
+}
+
+export function isLiveChatTypingActive(typingAtMs: unknown, nowMs = Date.now()): boolean {
+  const ts = Number(typingAtMs || 0);
+  return Number.isFinite(ts) && ts > 0 && nowMs - ts <= LIVE_CHAT_TYPING_TTL_MS;
+}
+

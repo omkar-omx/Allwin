@@ -45,6 +45,7 @@ import {
   saveDepositQrBinary,
   saveSpecialPaymentLinkRecord,
   serializeLiveChatSession,
+  setLiveChatTypingMemory,
   settleAllPendingBets,
   siteSettings,
   sortByNewestTimestamp,
@@ -61,9 +62,15 @@ import {
   vipRewardTiers,
   wingoOverrides,
 } from './store.ts';
-import { flushSqlSync, updateTransactionStatusInSql } from '../db/sqlSync.ts';
+import {
+  flushSqlSync,
+  getLiveChatTypingMapFromSql,
+  updateTransactionStatusInSql,
+  upsertLiveChatTypingInSql,
+} from '../db/sqlSync.ts';
 import {
   ALLOWED_TICKET_STATUSES,
+  markMessagesSeen,
   type TicketStatus,
   validateQrImageDataUrl,
 } from './depositSupport.ts';
@@ -387,7 +394,7 @@ export function createAdminRouter(): express.Router {
     const userLiveChats = sortLiveChatSessionsQueue(
       liveChatSessions.filter((s) => s.userId === u.id || (u.mobile && s.mobile === u.mobile)),
       true
-    ).map(serializeLiveChatSession);
+    ).map((s) => serializeLiveChatSession(s, { audience: 'admin' }));
 
     const cards = (bankCardsByUser.get(u.id) || []).map((c) => ({
       bid: c.bid,
@@ -1305,11 +1312,15 @@ export function createAdminRouter(): express.Router {
     }
 
     const now = nowStr();
+    markMessagesSeen(ticket.messages, 'admin', now);
     ticket.messages.push({
       id: `MSG-${Date.now()}`,
       sender: 'admin',
       senderName: admin.displayName || 'All Win Support',
       text,
+      seenByAdmin: true,
+      seenByAdminAt: now,
+      seenByUser: false,
       createdAt: now,
     });
     ticket.unreadByAdmin = false;
@@ -1323,6 +1334,20 @@ export function createAdminRouter(): express.Router {
     await flushSqlSync().catch(() => {});
 
     return res.json({ ok: true, ticket });
+  });
+
+  router.post('/api/tickets/:id/seen', requireAdmin, async (req, res) => {
+    const ticket = supportTickets.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ ok: false, error: 'Support ticket not found.' });
+    const now = nowStr();
+    const msgChanged = markMessagesSeen(ticket.messages, 'admin', now);
+    const unreadChanged = Boolean(ticket.unreadByAdmin);
+    if (msgChanged || unreadChanged) {
+      ticket.unreadByAdmin = false;
+      persistStoreToDisk();
+      await flushSqlSync().catch(() => {});
+    }
+    return res.json({ ok: true, changed: msgChanged || unreadChanged, ticket });
   });
 
   router.post('/api/tickets/:id/messages/:msgId/edit', requireAdmin, async (req, res) => {
@@ -1354,18 +1379,23 @@ export function createAdminRouter(): express.Router {
     if (!ALLOWED_TICKET_STATUSES.includes(nextStatus)) {
       return res.status(400).json({ ok: false, error: 'Invalid ticket status.' });
     }
+    const now = nowStr();
+    markMessagesSeen(ticket.messages, 'admin', now);
     ticket.status = nextStatus;
     ticket.unreadByAdmin = false;
-    ticket.updatedAt = nowStr();
+    ticket.updatedAt = now;
     persistStoreToDisk();
     await flushSqlSync().catch(() => {});
     return res.json({ ok: true, ticket });
   });
 
   // Live Chat Management
-  router.get('/api/live-chat', requireAdmin, (_req, res) => {
+  router.get('/api/live-chat', requireAdmin, async (_req, res) => {
     if (expireStaleLiveChatSessions()) persistStoreToDisk();
     const ordered = sortLiveChatSessionsQueue(liveChatSessions, true);
+    const slice = ordered.slice(0, 120);
+    const activeIds = slice.filter((s) => s.status === 'active').map((s) => s.id);
+    const typingMap = await getLiveChatTypingMapFromSql(activeIds);
     const counts = {
       pendingAdmin: liveChatSessions.filter((s) => s.status === 'pending_admin').length,
       pendingUser: liveChatSessions.filter((s) => s.status === 'pending_user').length,
@@ -1376,7 +1406,9 @@ export function createAdminRouter(): express.Router {
       ok: true,
       globalEnabled: Boolean(siteSettings.liveChatEnabled),
       counts,
-      sessions: ordered.slice(0, 120).map(serializeLiveChatSession),
+      sessions: slice.map((s) =>
+        serializeLiveChatSession(s, { audience: 'admin', typingRecord: typingMap.get(s.id) || null })
+      ),
     });
   });
 
@@ -1384,12 +1416,22 @@ export function createAdminRouter(): express.Router {
     if (expireStaleLiveChatSessions()) persistStoreToDisk();
     const session = liveChatSessions.find((s) => s.id === req.params.id);
     if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
-    if (session.unreadByAdmin && req.query.markRead !== '0') {
-      session.unreadByAdmin = false;
-      await persistLiveChatSessionNow(session);
-      persistStoreToDisk();
+    if (req.query.markRead !== '0') {
+      const seenChanged = markMessagesSeen(session.messages, 'admin', nowStr());
+      if (session.unreadByAdmin || seenChanged) {
+        session.unreadByAdmin = false;
+        await persistLiveChatSessionNow(session);
+        persistStoreToDisk();
+      }
     }
-    return res.json({ ok: true, session: serializeLiveChatSession(session) });
+    const typingMap = session.status === 'active' ? await getLiveChatTypingMapFromSql([session.id]) : new Map();
+    return res.json({
+      ok: true,
+      session: serializeLiveChatSession(session, {
+        audience: 'admin',
+        typingRecord: typingMap.get(session.id) || null,
+      }),
+    });
   });
 
   router.post('/api/live-chat/settings', requireAdmin, async (req, res) => {
@@ -1515,6 +1557,7 @@ export function createAdminRouter(): express.Router {
     session.unreadByAdmin = false;
     session.unreadByUser = true;
     session.updatedAt = now;
+    markMessagesSeen(session.messages, 'admin', now);
     session.messages.push({
       id: `LCM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       sender: 'system',
@@ -1551,6 +1594,20 @@ export function createAdminRouter(): express.Router {
     await persistLiveChatSessionNow(session);
     persistStoreToDisk();
     return res.json({ ok: true, session: serializeLiveChatSession(session) });
+  });
+
+  router.post('/api/live-chat/:id/typing', requireAdmin, async (req, res) => {
+    const admin: AdminAccount = (req as any).admin;
+    const session = liveChatSessions.find((s) => s.id === req.params.id);
+    if (!session) return res.status(404).json({ ok: false, error: 'Live chat session not found.' });
+    if (session.status !== 'active') {
+      return res.json({ ok: true, active: false });
+    }
+    const typing = Boolean(req.body?.typing);
+    const execName = admin.displayName || session.executiveName || 'Customer Executive';
+    setLiveChatTypingMemory(session.id, 'admin', typing, execName);
+    await upsertLiveChatTypingInSql(session.id, 'admin', typing, execName);
+    return res.json({ ok: true, typing });
   });
 
   router.post('/api/live-chat/:id/message', requireAdmin, async (req, res) => {
@@ -1677,7 +1734,7 @@ export function createAdminRouter(): express.Router {
     return res.json({ ok: true, settings: siteSettings });
   });
 
-  router.post('/api/settings', requireAdmin, (req, res) => {
+  router.post('/api/settings', requireAdmin, async (req, res) => {
     const body = req.body || {};
     const validated = validatePlatformSettingsUpdate(body, siteSettings);
     if (!validated.ok) {
@@ -1685,6 +1742,7 @@ export function createAdminRouter(): express.Router {
     }
     Object.assign(siteSettings, validated.updates);
     persistStoreToDisk();
+    await flushSqlSync().catch(() => {});
     return res.json({ ok: true, settings: siteSettings });
   });
 

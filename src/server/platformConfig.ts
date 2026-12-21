@@ -101,6 +101,7 @@ export interface PlatformSettingsLike extends PlatformLimits {
   usdtAddress: string;
   welcomeBonusAmount: number;
   welcomeBonusRequiresDeposit: boolean;
+  supportSeenEnabled?: boolean;
 }
 
 export function getLotteryFamilyForAction(action: string, typeId?: number): LotteryFamily {
@@ -329,6 +330,9 @@ export function validatePlatformSettingsUpdate(
 
   if (typeof patch.welcomeBonusRequiresDeposit === 'boolean') {
     updates.welcomeBonusRequiresDeposit = patch.welcomeBonusRequiresDeposit;
+  }
+  if (typeof patch.supportSeenEnabled === 'boolean') {
+    updates.supportSeenEnabled = patch.supportSeenEnabled;
   }
   if (typeof patch.maintenanceMode === 'boolean') {
     updates.maintenanceMode = patch.maintenanceMode;

@@ -1549,6 +1549,68 @@
       padding: 6px 12px;
       border-radius: 999px;
     }
+    .admin-msg-ticks {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+      margin-left: 5px;
+      line-height: 1;
+      opacity: 0.72;
+    }
+    .ticket-msg.admin .admin-msg-ticks.is-seen {
+      color: #bae6fd;
+      opacity: 1;
+    }
+    .lc-msg-bubble.admin .admin-msg-ticks {
+      color: #475569;
+    }
+    .lc-msg-bubble.admin .admin-msg-ticks.is-seen {
+      color: #0284c7;
+      opacity: 1;
+    }
+    .lc-typing-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.16);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .lc-admin-typing-bubble {
+      align-self: flex-start;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .aw-admin-typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .aw-admin-typing-dots span {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #34d399;
+      opacity: 0.4;
+      animation: awAdminTypingBounce 1.25s infinite ease-in-out;
+    }
+    .aw-admin-typing-dots span:nth-child(2) { animation-delay: 0.18s; }
+    .aw-admin-typing-dots span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes awAdminTypingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
     .lc-admin-img {
       display: block;
       max-width: 240px;
@@ -2808,7 +2870,10 @@
               <div class="card" style="margin:0;">
                 <div class="card-header">
                   <h2 class="card-title" id="lcRoomHeading">Select a Live Chat Session</h2>
-                  <span id="lcRoomStatusTag" class="status-tag hidden"></span>
+                  <div class="inline-actions" style="gap:6px;">
+                    <span id="lcRoomTypingPill" class="lc-typing-pill hidden">typing...</span>
+                    <span id="lcRoomStatusTag" class="status-tag hidden"></span>
+                  </div>
                 </div>
                 <div class="card-body" id="lcRoomDetailCol">
                   <p style="font-size:13px;color:var(--muted);">Select a waiting request to accept &amp; start live chat, view an active chat room, or send a 5-minute invite above.</p>
@@ -2983,6 +3048,10 @@
                   <label class="wb-toggle-row">
                     <input id="setMaintenanceMode" type="checkbox" />
                     <span><strong>Maintenance Mode</strong><br/><span style="font-size:12px;color:var(--muted);">Flag site under scheduled maintenance</span></span>
+                  </label>
+                  <label class="wb-toggle-row">
+                    <input id="setSupportSeenEnabled" type="checkbox" checked />
+                    <span><strong>Show Support Seen Activity (&#10003;&#10003;)</strong><br/><span style="font-size:12px;color:var(--muted);">When off, users cannot see whether Customer Support has seen their ticket or live chat</span></span>
                   </label>
                 </div>
 
@@ -4402,11 +4471,19 @@
       return escapeHtml(text).replace(/\r?\n/g, '<br>');
     }
 
+    function buildAdminMsgTicksHtml(isSeen) {
+      if (isSeen) {
+        return `<span class="admin-msg-ticks is-seen" title="Seen by user" aria-label="Seen"><svg width="15" height="11" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6.5L4.8 9.8L11.2 2.4"/><path d="M6.8 6.8L9.8 9.8L16.5 2.4"/></svg></span>`;
+      }
+      return `<span class="admin-msg-ticks" title="Sent" aria-label="Sent"><svg width="12" height="11" viewBox="0 0 14 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6.5L4.8 9.8L11.8 2.4"/></svg></span>`;
+    }
+
     function renderTicketMessagesHtml(messages) {
       return (messages || [])
         .map((m) => {
           const isEditing = m.sender === 'admin' && state.editingTicketMsgId === m.id;
           const editedBadge = m.editedAt ? '<span class="msg-edited-pill">(Edited)</span>' : '';
+          const seenTickHtml = m.sender === 'admin' ? buildAdminMsgTicksHtml(Boolean(m.seenByUser)) : '';
           const editAction =
             m.sender === 'admin' && !isEditing
               ? `<button type="button" class="msg-edit-btn" data-edit-ticket-msg="${escapeHtml(m.id)}">Edit</button>`
@@ -4422,11 +4499,34 @@
             : `<div>${formatAdminChatText(m.text, m.sender === 'admin' ? 'on-dark' : '')}</div>`;
           return `
             <div class="ticket-msg ${m.sender === 'admin' ? 'admin' : 'user'}">
-              <div class="ticket-msg-head">${escapeHtml(m.senderName || (m.sender === 'admin' ? 'All Win Support' : 'User'))} · ${escapeHtml(m.createdAt || '')}${editedBadge}${editAction}</div>
+              <div class="ticket-msg-head">${escapeHtml(m.senderName || (m.sender === 'admin' ? 'All Win Support' : 'User'))} · ${escapeHtml(m.createdAt || '')}${seenTickHtml}${editedBadge}${editAction}</div>
               ${bodyHtml}
             </div>`;
         })
         .join('');
+    }
+
+    const adminTicketSeenRequested = new Map();
+    async function markAdminTicketSeen(ticket) {
+      if (!ticket || !ticket.id) return;
+      const unseenCount = (ticket.messages || []).filter((m) => m.sender === 'user' && !m.seenByAdmin).length;
+      if (!ticket.unreadByAdmin && unseenCount === 0) return;
+      const seenKey = `${ticket.id}:${(ticket.messages || []).length}:${ticket.unreadByAdmin ? 1 : 0}`;
+      if (adminTicketSeenRequested.get(ticket.id) === seenKey) return;
+      adminTicketSeenRequested.set(ticket.id, seenKey);
+      try {
+        const res = await api(`/tickets/${encodeURIComponent(ticket.id)}/seen`, { method: 'POST' });
+        if (res && res.ticket) {
+          const idx = state.ticketsCache.findIndex((t) => t.id === res.ticket.id);
+          if (idx >= 0) {
+            state.ticketsCache[idx] = { ...state.ticketsCache[idx], ...res.ticket };
+          }
+          const cardDot = document.querySelector(`[data-ticket-select="${CSS.escape(ticket.id)}"] .ticket-unread-dot`);
+          if (cardDot) cardDot.remove();
+        }
+      } catch {
+        adminTicketSeenRequested.delete(ticket.id);
+      }
     }
 
     async function loadTickets(opts = {}) {
@@ -4437,7 +4537,7 @@
       state.ticketsCache = data.tickets || [];
 
       const sig = state.ticketsCache
-        .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${t.unreadByAdmin ? 1 : 0}:${(t.messages || []).map((m) => m.id + ':' + (m.editedAt || '')).join(',')}:${t.userLiveChatAllowed ? 1 : 0}:${t.userWithdrawLocked ? 1 : 0}`)
+        .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${t.unreadByAdmin ? 1 : 0}:${(t.messages || []).map((m) => m.id + ':' + (m.editedAt || '') + ':' + (m.seenByUser ? 1 : 0) + ':' + (m.seenByAdmin ? 1 : 0)).join(',')}:${t.userLiveChatAllowed ? 1 : 0}:${t.userWithdrawLocked ? 1 : 0}`)
         .join('|');
       if (opts.silent && sig === state.lastTicketsSignature) {
         return;
@@ -4514,7 +4614,10 @@
       statusBadge.className = 'status-tag tag-' + ticket.status;
 
       const tKey = `${ticket.id}:${ticket.status}:${ticket.userWithdrawLocked ? 1 : 0}:${ticket.userLiveChatAllowed ? 1 : 0}`;
-      const mSig = (ticket.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|') + ':' + (state.editingTicketMsgId || '');
+      const mSig = (ticket.messages || []).map((m) => `${m.id}:${m.editedAt || ''}:${m.seenByUser ? 1 : 0}:${m.seenByAdmin ? 1 : 0}`).join('|') + ':' + (state.editingTicketMsgId || '');
+      if (state.section === 'tickets' && state.selectedTicketId === ticket.id) {
+        markAdminTicketSeen(ticket);
+      }
       const existingThread = container.querySelector('.ticket-thread');
       if (opts.silent && existingThread && state.renderedTicketKey === tKey) {
         if (!state.editingTicketMsgId && mSig !== state.renderedTicketMsgSig) {
@@ -4718,6 +4821,7 @@
       document.getElementById('setTrxEnabled').checked = settings.trxEnabled !== false;
       document.getElementById('setWelcomeBonusLock').checked = settings.welcomeBonusRequiresDeposit !== false;
       document.getElementById('setMaintenanceMode').checked = Boolean(settings.maintenanceMode);
+      document.getElementById('setSupportSeenEnabled').checked = settings.supportSeenEnabled !== false;
     }
 
     // Event Listeners
@@ -6161,6 +6265,7 @@
             welcomeBonusAmount: Number(document.getElementById('setWelcomeBonus').value),
             welcomeBonusRequiresDeposit: document.getElementById('setWelcomeBonusLock').checked,
             maintenanceMode: document.getElementById('setMaintenanceMode').checked,
+            supportSeenEnabled: document.getElementById('setSupportSeenEnabled').checked,
             wingoEnabled: document.getElementById('setWingoEnabled').checked,
             k3Enabled: document.getElementById('setK3Enabled').checked,
             d5Enabled: document.getElementById('setD5Enabled').checked,
@@ -6346,6 +6451,7 @@
       });
     }
 
+    let lcAdminPollTick = 0;
     function startLiveChatLoops() {
       clearInterval(state.liveChatPollTimer);
       clearInterval(state.liveChatClockTimer);
@@ -6353,9 +6459,11 @@
       loadLiveChatSessions({ badgeOnly: !isViewingLiveChat }).catch(() => {});
       state.liveChatPollTimer = setInterval(() => {
         if (!state.admin) return;
+        lcAdminPollTick += 1;
         const activeTabLive = state.section === 'livechat';
+        if (!activeTabLive && lcAdminPollTick % 2 !== 0) return;
         loadLiveChatSessions({ badgeOnly: !activeTabLive }).catch(() => {});
-      }, 3000);
+      }, 1800);
       state.liveChatClockTimer = setInterval(tickAdminLiveChatCountdowns, 1000);
     }
 
@@ -6387,6 +6495,40 @@
       }
     }
 
+    let lcAdminTypingLastSentAt = 0;
+    let lcAdminTypingIdleTimer = null;
+    let lcAdminTypingSessionId = '';
+
+    function sendAdminLiveChatTyping(sessionId, typing) {
+      if (!sessionId) return;
+      const now = Date.now();
+      if (typing && lcAdminTypingSessionId === sessionId && now - lcAdminTypingLastSentAt < 1600) {
+        clearTimeout(lcAdminTypingIdleTimer);
+        lcAdminTypingIdleTimer = setTimeout(() => sendAdminLiveChatTyping(sessionId, false), 3000);
+        return;
+      }
+      lcAdminTypingSessionId = sessionId;
+      lcAdminTypingLastSentAt = typing ? now : 0;
+      clearTimeout(lcAdminTypingIdleTimer);
+      if (typing) {
+        lcAdminTypingIdleTimer = setTimeout(() => sendAdminLiveChatTyping(sessionId, false), 3000);
+      }
+      api(`/live-chat/${encodeURIComponent(sessionId)}/typing`, {
+        method: 'POST',
+        body: JSON.stringify({ typing: Boolean(typing) }),
+      }).catch(() => {});
+    }
+
+    function buildAdminLcTypingBubbleHtml(session) {
+      const label = (session && session.nickName) ? session.nickName + ' is typing' : 'User is typing';
+      return `
+        <div class="lc-admin-typing-bubble" aria-live="polite" aria-label="${escapeHtml(label)}">
+          <span>${escapeHtml(session?.nickName || 'Customer')} typing</span>
+          <div class="aw-admin-typing-dots"><span></span><span></span><span></span></div>
+        </div>
+      `;
+    }
+
     function renderAdminLcMessagesHtml(messages) {
       return (messages || [])
         .map((m) => {
@@ -6399,6 +6541,7 @@
           }
           const isEditing = role === 'admin' && state.editingLcMsgId === m.id;
           const editedBadge = m.editedAt ? '<span class="msg-edited-pill">(Edited)</span>' : '';
+          const seenTickHtml = role === 'admin' ? buildAdminMsgTicksHtml(Boolean(m.seenByUser)) : '';
           const editBtn =
             role === 'admin' && !isEditing
               ? `<button type="button" class="msg-edit-btn" data-edit-lc-msg="${escapeHtml(m.id)}">Edit</button>`
@@ -6416,7 +6559,7 @@
               : '';
           return `
             <div class="lc-msg-bubble ${role}">
-              <div class="ticket-msg-head">${escapeHtml(m.senderName || role)} · ${escapeHtml(m.createdAt || '')}${editedBadge}${editBtn}</div>
+              <div class="ticket-msg-head">${escapeHtml(m.senderName || role)} · ${escapeHtml(m.createdAt || '')}${seenTickHtml}${editedBadge}${editBtn}</div>
               ${textBodyHtml}
               ${imgHtml}
             </div>
@@ -6428,6 +6571,7 @@
     function renderLiveChatRoom(session) {
       const heading = document.getElementById('lcRoomHeading');
       const statusTag = document.getElementById('lcRoomStatusTag');
+      const typingPill = document.getElementById('lcRoomTypingPill');
       const col = document.getElementById('lcRoomDetailCol');
 
       if (!session) {
@@ -6435,6 +6579,7 @@
         state.lcRenderedMsgSig = '';
         heading.textContent = 'Select a Live Chat Session';
         statusTag.classList.add('hidden');
+        if (typingPill) typingPill.classList.add('hidden');
         col.innerHTML =
           '<p style="font-size:13px;color:var(--muted);">Select a waiting request to accept &amp; start live chat, view an active chat room, or send a 5-minute invite above.</p>';
         return;
@@ -6443,14 +6588,21 @@
       heading.textContent = `${session.id} — ${session.nickName} (+91 ${session.mobile})`;
       statusTag.textContent = lcStatusLabel(session.status);
       statusTag.className = 'status-tag ' + lcStatusTagClass(session.status);
+      const isUserTyping = session.status === 'active' && Boolean(session.userTyping);
+      if (typingPill) typingPill.classList.toggle('hidden', !isUserTyping);
 
       const roomKey = `${session.id}:${session.status}`;
-      const msgSig = (session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|') + ':' + (state.editingLcMsgId || '');
+      const msgSig =
+        (session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}:${m.seenByUser ? 1 : 0}:${m.seenByAdmin ? 1 : 0}`).join('|') +
+        ':' + (state.editingLcMsgId || '') +
+        ':' + (isUserTyping ? 1 : 0);
+      const buildRoomThreadHtml = () =>
+        renderAdminLcMessagesHtml(session.messages) + (isUserTyping ? buildAdminLcTypingBubbleHtml(session) : '');
       if (session.status === 'active' && state.lcRenderedRoomKey === roomKey && document.getElementById('lcAdminThread')) {
         if (!state.editingLcMsgId && msgSig !== state.lcRenderedMsgSig) {
           const thread = document.getElementById('lcAdminThread');
           const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
-          thread.innerHTML = renderAdminLcMessagesHtml(session.messages);
+          thread.innerHTML = buildRoomThreadHtml();
           if (nearBottom) thread.scrollTop = thread.scrollHeight;
           state.lcRenderedMsgSig = msgSig;
         }
@@ -6528,7 +6680,7 @@
           <button type="button" class="btn btn-primary btn-sm" data-profile-user="${session.userId}">Manage Profile</button>
         </div>
         ${actionBar}
-        <div id="lcAdminThread" class="lc-admin-thread">${renderAdminLcMessagesHtml(session.messages)}</div>
+        <div id="lcAdminThread" class="lc-admin-thread">${buildRoomThreadHtml()}</div>
         ${composerHtml}
       `;
 
@@ -6600,7 +6752,7 @@
             <div class="lc-session-card ${s.id === state.selectedLiveChatId ? 'selected' : ''} ${s.status === 'pending_admin' ? 'waiting-highlight' : ''}" data-lc-select="${escapeHtml(s.id)}">
               <div class="ticket-card-head">
                 <strong style="font-size:12px;color:var(--primary);">${escapeHtml(s.id)} · #${s.userId}</strong>
-                <span class="status-tag ${lcStatusTagClass(s.status)}">${lcStatusLabel(s.status)}${s.status === 'pending_user' ? ` (<span data-lc-admin-expires="${Number(s.expiresAtMs || 0)}">${formatAdminMmSs(s.remainingSeconds)}</span>)` : ''}</span>
+                <span class="status-tag ${lcStatusTagClass(s.status)}">${s.status === 'active' && s.userTyping ? 'TYPING...' : lcStatusLabel(s.status)}${s.status === 'pending_user' ? ` (<span data-lc-admin-expires="${Number(s.expiresAtMs || 0)}">${formatAdminMmSs(s.remainingSeconds)}</span>)` : ''}</span>
               </div>
               <div style="font-weight:700;font-size:13.5px;margin-bottom:3px;">${escapeHtml(s.nickName)} (+91 ${escapeHtml(s.mobile)})</div>
               <div style="font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.subject)}</div>
@@ -6609,7 +6761,23 @@
           .join('');
       }
 
-      const selected = sessions.find((s) => s.id === state.selectedLiveChatId) || null;
+      let selected = sessions.find((s) => s.id === state.selectedLiveChatId) || null;
+      if (
+        selected &&
+        selected.status === 'active' &&
+        (selected.unreadByAdmin || (selected.messages || []).some((m) => m.sender === 'user' && !m.seenByAdmin))
+      ) {
+        try {
+          const detailRes = await api('/live-chat/' + encodeURIComponent(selected.id));
+          if (detailRes && detailRes.session) {
+            selected = detailRes.session;
+            const sIdx = state.liveChatCache.findIndex((s) => s.id === selected.id);
+            if (sIdx >= 0) state.liveChatCache[sIdx] = selected;
+          }
+        } catch {
+          // ignore transient seen mark error
+        }
+      }
       renderLiveChatRoom(selected);
     }
 
@@ -7007,6 +7175,17 @@
       }
     });
 
+    lcDetailColEl.addEventListener('input', (e) => {
+      if (e.target.id !== 'lcAdminMsgInput' || !state.selectedLiveChatId) return;
+      const hasVal = e.target.value.trim().length > 0;
+      sendAdminLiveChatTyping(state.selectedLiveChatId, hasVal);
+    });
+
+    lcDetailColEl.addEventListener('focusout', (e) => {
+      if (e.target.id !== 'lcAdminMsgInput' || !state.selectedLiveChatId) return;
+      sendAdminLiveChatTyping(state.selectedLiveChatId, false);
+    });
+
     lcDetailColEl.addEventListener('submit', async (e) => {
       if (e.target.id !== 'lcAdminReplyForm' || !state.selectedLiveChatId) return;
       e.preventDefault();
@@ -7019,6 +7198,8 @@
         return;
       }
       sendBtn.disabled = true;
+      clearTimeout(lcAdminTypingIdleTimer);
+      lcAdminTypingLastSentAt = 0;
       try {
         const finalText = text ? (await smartAutoCorrectReply(text)).text : '';
         const res = await api(`/live-chat/${encodeURIComponent(state.selectedLiveChatId)}/message`, {
@@ -7033,9 +7214,14 @@
         renderAdminPendingPhotoPreview();
         const thread = document.getElementById('lcAdminThread');
         if (thread) {
-          thread.innerHTML = renderAdminLcMessagesHtml(res.session.messages);
+          const isUsrTyp = res.session.status === 'active' && Boolean(res.session.userTyping);
+          thread.innerHTML =
+            renderAdminLcMessagesHtml(res.session.messages) + (isUsrTyp ? buildAdminLcTypingBubbleHtml(res.session) : '');
           thread.scrollTop = thread.scrollHeight;
-          state.lcRenderedMsgSig = (res.session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|') + ':' + (state.editingLcMsgId || '');
+          state.lcRenderedMsgSig =
+            (res.session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}:${m.seenByUser ? 1 : 0}:${m.seenByAdmin ? 1 : 0}`).join('|') +
+            ':' + (state.editingLcMsgId || '') +
+            ':' + (isUsrTyp ? 1 : 0);
         }
       } catch (err) {
         showToast(err.message, true);

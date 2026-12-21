@@ -24,6 +24,7 @@ import type {
   BankCardRecord,
   GiftCodeRecord,
   LiveChatSessionRecord,
+  LiveChatTypingRecord,
   SiteSettings,
   SupportTicketRecord,
   TransactionRecord,
@@ -63,8 +64,21 @@ let loadedQrVersion = '';
 let hydrationPromise: Promise<void> | null = null;
 let syncInFlight: Promise<void> | null = null;
 let pendingResync = false;
+let siteSettingsSupportSeenReady = false;
 
 const HYDRATE_TTL_MS = 4000;
+
+async function ensureSiteSettingsSupportSeenColumnSql(): Promise<void> {
+  if (!isSqlConfigured() || siteSettingsSupportSeenReady) return;
+  try {
+    await db.execute(
+      sql`ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS support_seen_enabled BOOLEAN NOT NULL DEFAULT true`
+    );
+    siteSettingsSupportSeenReady = true;
+  } catch (err) {
+    console.error('Failed ensuring support_seen_enabled column:', err);
+  }
+}
 
 export function registerSqlStoreBridge(nextBridge: SqlStoreBridge) {
   bridge = nextBridge;
@@ -81,6 +95,7 @@ async function performSqlHydration(): Promise<void> {
   }
 
   try {
+    await ensureSiteSettingsSupportSeenColumnSql();
     const [
       seqRows,
       userRows,
@@ -134,6 +149,7 @@ async function performSqlHydration(): Promise<void> {
           welcomeBonusAmount: siteSettingsTable.welcomeBonusAmount,
           welcomeBonusRequiresDeposit: siteSettingsTable.welcomeBonusRequiresDeposit,
           liveChatEnabled: siteSettingsTable.liveChatEnabled,
+          supportSeenEnabled: siteSettingsTable.supportSeenEnabled,
         })
         .from(siteSettingsTable),
       db.select().from(wingoOverridesTable),
@@ -307,6 +323,7 @@ async function performSqlHydration(): Promise<void> {
           welcomeBonusAmount: Number(sRow.welcomeBonusAmount),
           welcomeBonusRequiresDeposit: Boolean(sRow.welcomeBonusRequiresDeposit),
           liveChatEnabled: Boolean(sRow.liveChatEnabled),
+          supportSeenEnabled: sRow.supportSeenEnabled !== false,
         }
       : undefined;
 
@@ -412,6 +429,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
   if (!isSqlConfigured()) return;
 
   try {
+    await ensureSiteSettingsSupportSeenColumnSql();
     await db.transaction(async (tx) => {
       // 1. Sequences
       await tx
@@ -465,6 +483,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
         welcomeBonusAmount: sql`excluded.welcome_bonus_amount`,
         welcomeBonusRequiresDeposit: sql`excluded.welcome_bonus_requires_deposit`,
         liveChatEnabled: sql`excluded.live_chat_enabled`,
+        supportSeenEnabled: sql`excluded.support_seen_enabled`,
         updatedAt: new Date(),
       };
       if (snap.depositQrBase64 || !snap.siteSettings.depositQrHasCustom) {
@@ -502,6 +521,7 @@ async function writeSnapshotToSql(snap: StoreSnapshot): Promise<void> {
           welcomeBonusAmount: snap.siteSettings.welcomeBonusAmount,
           welcomeBonusRequiresDeposit: snap.siteSettings.welcomeBonusRequiresDeposit,
           liveChatEnabled: Boolean(snap.siteSettings.liveChatEnabled),
+          supportSeenEnabled: snap.siteSettings.supportSeenEnabled !== false,
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -1685,4 +1705,81 @@ export async function updateTransactionStatusInSql(
   } catch (err) {
     console.error('Failed to update transaction status in Cloud SQL:', err);
   }
+}
+
+let liveChatTypingTableReady = false;
+
+async function ensureLiveChatTypingTableSql(): Promise<void> {
+  if (!isSqlConfigured() || liveChatTypingTableReady) return;
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS live_chat_typing (
+      session_id TEXT PRIMARY KEY,
+      user_typing_at BIGINT NOT NULL DEFAULT 0,
+      admin_typing_at BIGINT NOT NULL DEFAULT 0,
+      admin_typing_name TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  liveChatTypingTableReady = true;
+}
+
+export async function upsertLiveChatTypingInSql(
+  sessionId: string,
+  role: 'user' | 'admin',
+  typing: boolean,
+  adminName?: string,
+  nowMs = Date.now()
+): Promise<void> {
+  if (!isSqlConfigured() || !sessionId) return;
+  try {
+    await ensureLiveChatTypingTableSql();
+    const ts = typing ? nowMs : 0;
+    if (role === 'user') {
+      await db.execute(sql`
+        INSERT INTO live_chat_typing (session_id, user_typing_at, admin_typing_at, admin_typing_name)
+        VALUES (${sessionId}, ${ts}, 0, '')
+        ON CONFLICT (session_id) DO UPDATE SET
+          user_typing_at = ${ts}
+      `);
+    } else {
+      const cleanName = String(adminName || '').slice(0, 80);
+      await db.execute(sql`
+        INSERT INTO live_chat_typing (session_id, user_typing_at, admin_typing_at, admin_typing_name)
+        VALUES (${sessionId}, 0, ${ts}, ${cleanName})
+        ON CONFLICT (session_id) DO UPDATE SET
+          admin_typing_at = ${ts},
+          admin_typing_name = CASE WHEN ${cleanName} <> '' THEN ${cleanName} ELSE live_chat_typing.admin_typing_name END
+      `);
+    }
+  } catch (err) {
+    console.error('Failed updating live chat typing in Cloud SQL:', err);
+  }
+}
+
+export async function getLiveChatTypingMapFromSql(
+  sessionIds: string[]
+): Promise<Map<string, LiveChatTypingRecord>> {
+  const out = new Map<string, LiveChatTypingRecord>();
+  if (!isSqlConfigured() || !sessionIds.length) return out;
+  try {
+    await ensureLiveChatTypingTableSql();
+    const res = await db.execute(sql`
+      SELECT session_id, user_typing_at, admin_typing_at, admin_typing_name
+      FROM live_chat_typing
+      WHERE session_id IN (${sql.join(sessionIds.map((id) => sql`${id}`), sql`, `)})
+    `);
+    const rows = (res as { rows?: Array<Record<string, unknown>> }).rows || [];
+    for (const r of rows) {
+      const sid = String(r.session_id || '');
+      if (!sid) continue;
+      out.set(sid, {
+        sessionId: sid,
+        userTypingAtMs: Number(r.user_typing_at || 0),
+        adminTypingAtMs: Number(r.admin_typing_at || 0),
+        adminTypingName: String(r.admin_typing_name || ''),
+      });
+    }
+  } catch (err) {
+    console.error('Failed loading live chat typing from Cloud SQL:', err);
+  }
+  return out;
 }

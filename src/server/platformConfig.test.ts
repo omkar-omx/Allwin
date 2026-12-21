@@ -89,6 +89,7 @@ describe('platformConfig validation & bounds', () => {
         lotteryMinBet: 10,
         lotteryMaxBet: 20000,
         k3Enabled: false,
+        supportSeenEnabled: false,
       },
       baseSettings
     );
@@ -98,6 +99,7 @@ describe('platformConfig validation & bounds', () => {
       assert.equal(good.updates.maxDeposit, 75000);
       assert.equal(good.updates.aviatorMinBet, 25);
       assert.equal(good.updates.k3Enabled, false);
+      assert.equal(good.updates.supportSeenEnabled, false);
     }
   });
 

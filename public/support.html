@@ -696,6 +696,57 @@
       padding: 6px 12px;
       border-radius: 999px;
     }
+    .msg-ticks {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+      margin-left: 4px;
+      color: #9ca3af;
+      line-height: 1;
+    }
+    .msg-ticks.is-seen {
+      color: #0284c7;
+    }
+    .dr-header-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .dr-typing-header-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #059669;
+      line-height: 1.2;
+    }
+    .dr-typing-bubble {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 12px 15px;
+      border-radius: 4px 18px 18px 18px;
+      min-height: 36px;
+    }
+    .aw-typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .aw-typing-dots span {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #059669;
+      opacity: 0.4;
+      animation: awWaTyping 1.25s infinite ease-in-out;
+    }
+    .aw-typing-dots span:nth-child(2) { animation-delay: 0.18s; }
+    .aw-typing-dots span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes awWaTyping {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
     .dr-composer-wrap {
       padding: 8px 16px 18px;
       background: #ffffff;
@@ -1344,25 +1395,39 @@
     let lastTicketsSignature = '';
     let ticketPollTick = 0;
 
+    function buildTickHtml(isSeen, label) {
+      if (isSeen) {
+        return `<span class="msg-ticks is-seen" title="${escapeHtml(label || 'Seen by Customer Support')}" aria-label="Seen"><svg width="16" height="11" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6.5L4.8 9.8L11.2 2.4"/><path d="M6.8 6.8L9.8 9.8L16.5 2.4"/></svg></span>`;
+      }
+      return `<span class="msg-ticks" title="Sent" aria-label="Sent"><svg width="12" height="11" viewBox="0 0 14 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6.5L4.8 9.8L11.8 2.4"/></svg></span>`;
+    }
+
     function buildTicketMsgsHtml(t) {
-      return renderMessagesHtml(t.messages || [], { showDateDivider: false, executiveName: 'All Win' });
+      const showSeen = liveChatState.supportSeenEnabled !== false;
+      return renderMessagesHtml(t.messages || [], { showDateDivider: false, executiveName: 'All Win', supportSeenEnabled: showSeen });
     }
 
     async function loadMyTickets(opts = {}) {
       const mobile = (document.getElementById('lookupMobile').value || document.getElementById('supMobile').value || '').replace(/\D/g, '');
       const container = document.getElementById('ticketsContainer');
       try {
-        const qs = mobile ? '?mobile=' + encodeURIComponent(mobile) : '';
+        const qp = [];
+        if (mobile) qp.push('mobile=' + encodeURIComponent(mobile));
+        if (lcActiveTab === 'mine') qp.push('markSeen=1');
+        const qs = qp.length ? '?' + qp.join('&') : '';
         const res = await fetch('/api/support/tickets' + qs, { headers: authHeaders(), cache: 'no-store' });
         const data = await res.json();
+        if (data && typeof data.supportSeenEnabled === 'boolean') {
+          liveChatState.supportSeenEnabled = data.supportSeenEnabled;
+        }
         const tickets = (data && data.ok && Array.isArray(data.tickets)) ? data.tickets : [];
         const badgeEl = document.getElementById('ticketCountBadge');
         if (badgeEl) badgeEl.textContent = String(tickets.length);
         const menuBadge = document.getElementById('menuTicketCountBadge');
         if (menuBadge) menuBadge.textContent = String(tickets.length);
 
-        const sig = tickets
-          .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${(t.messages || []).map((m) => m.id + ':' + (m.editedAt || '')).join(',')}`)
+        const sig = `${liveChatState.supportSeenEnabled !== false ? 1 : 0}|` + tickets
+          .map((t) => `${t.id}:${t.status}:${t.updatedAt}:${(t.messages || []).map((m) => m.id + ':' + (m.editedAt || '') + ':' + (m.seenByAdmin ? 1 : 0) + ':' + (m.seenByUser ? 1 : 0)).join(',')}`)
           .join('|');
         if (opts.silent && sig === lastTicketsSignature) {
           return;
@@ -1547,12 +1612,12 @@
       }
       if (!lcPollTimer) {
         lcPollTimer = setInterval(() => {
-          loadLiveChatStatus({ markRead: lcActiveTab === 'livechat' });
+          loadLiveChatStatus({ markRead: lcActiveTab === 'livechat', live: lcActiveTab === 'livechat' });
           ticketPollTick += 1;
           if (lcActiveTab === 'mine' && ticketPollTick % 2 === 0) {
             loadMyTickets({ silent: true });
           }
-        }, 2500);
+        }, 1800);
       }
       if (!lcCountdownTimer) {
         lcCountdownTimer = setInterval(tickLiveChatCountdowns, 1000);
@@ -1665,6 +1730,47 @@
     }
 
     let lcLastMessageSig = '';
+    let lcTypingLastSentAt = 0;
+    let lcTypingIdleTimer = null;
+    let lcTypingSessionId = '';
+
+    function sendCustomerTypingState(sessionId, typing) {
+      if (!sessionId) return;
+      const now = Date.now();
+      if (typing && lcTypingSessionId === sessionId && now - lcTypingLastSentAt < 1600) {
+        clearTimeout(lcTypingIdleTimer);
+        lcTypingIdleTimer = setTimeout(() => sendCustomerTypingState(sessionId, false), 3000);
+        return;
+      }
+      lcTypingSessionId = sessionId;
+      lcTypingLastSentAt = typing ? now : 0;
+      clearTimeout(lcTypingIdleTimer);
+      if (typing) {
+        lcTypingIdleTimer = setTimeout(() => sendCustomerTypingState(sessionId, false), 3000);
+      }
+      fetch('/api/live-chat/' + encodeURIComponent(sessionId) + '/typing', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ typing: Boolean(typing) }),
+      }).catch(() => {});
+    }
+
+    function buildCustomerTypingBubbleHtml(execName) {
+      const label = (execName || 'Customer Executive') + ' is typing';
+      return `
+        <div class="dr-msg-row dr-msg-row--agent" aria-live="polite" aria-label="${escapeHtml(label)}">
+          <div class="dr-agent-head-line">
+            <div class="dr-avatar" aria-hidden="true"><img src="/src/assets/images/allwin_icon_1797126213914.jpg" alt="All Win" /></div>
+            <div class="dr-msg-stack">
+              <div class="dr-meta-line"><span class="dr-meta-name">${escapeHtml(execName || 'Support')}</span> &middot; typing...</div>
+              <div class="dr-typing-bubble">
+                <div class="aw-typing-dots"><span></span><span></span><span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     function formatDribbbleTime(rawTs) {
       const s = String(rawTs || '').trim();
@@ -1711,6 +1817,7 @@
               : '';
             const timeLabel = formatDribbbleTime(m.createdAt);
             const editedTag = m.editedAt ? ' <span class="msg-edited-tag">(Edited)</span>' : '';
+            const showSeen = opts.supportSeenEnabled !== undefined ? Boolean(opts.supportSeenEnabled) : liveChatState.supportSeenEnabled !== false;
 
             if (m.sender === 'admin') {
               const execRaw = m.senderName || opts.executiveName || 'Support';
@@ -1731,9 +1838,12 @@
               `;
             }
 
+            const isSeen = showSeen && Boolean(m.seenByAdmin);
+            const tickHtml = buildTickHtml(isSeen, m.seenByAdminAt ? 'Seen ' + m.seenByAdminAt : 'Seen by Support');
+
             return `
               <div class="dr-msg-row dr-msg-row--user">
-                <div class="dr-meta-line"><span class="dr-meta-name">You</span> &middot; ${escapeHtml(timeLabel)}</div>
+                <div class="dr-meta-line"><span class="dr-meta-name">You</span> &middot; ${escapeHtml(timeLabel)}${editedTag}${tickHtml}</div>
                 <div class="dr-bubble-user">
                   ${m.text ? `<div>${formatChatText(m.text, '')}</div>` : ''}
                   ${imgHtml}
@@ -1845,7 +1955,10 @@
             <button type="button" class="dr-back-icon-btn" id="drBackToMenuBtn" aria-label="Back to Customer Service">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <span class="dr-header-title">Support chat</span>
+            <div class="dr-header-title-wrap">
+              <span class="dr-header-title">Support chat</span>
+              <span class="dr-typing-header-sub hidden" id="drHeaderTypingSub">typing...</span>
+            </div>
           </div>
           ${rightHtml}
         </div>
@@ -1869,20 +1982,37 @@
       }
 
       if (activeSession) {
-        const msgSig = (activeSession.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|');
+        const showSeen = liveChatState.supportSeenEnabled !== false;
+        const isExecTyping = Boolean(activeSession.adminTyping);
+        const execTypingName = activeSession.adminTypingName || activeSession.executiveName || 'Support';
+        const msgSig =
+          `${showSeen ? 1 : 0}:${isExecTyping ? 1 : 0}|` +
+          (activeSession.messages || [])
+            .map((m) => `${m.id}:${m.editedAt || ''}:${m.seenByAdmin ? 1 : 0}:${m.seenByUser ? 1 : 0}`)
+            .join('|');
         const alreadyMounted =
           !forceRebuild &&
           document.getElementById('lcThread') &&
           lcLastActiveId === activeSession.id;
 
+        const updateHeaderTypingSub = () => {
+          const hSub = document.getElementById('drHeaderTypingSub');
+          if (hSub) hSub.classList.toggle('hidden', !isExecTyping);
+        };
+
+        const renderLiveThreadContent = () =>
+          renderMessagesHtml(activeSession.messages, {
+            showDateDivider: true,
+            executiveName: activeSession.executiveName,
+            supportSeenEnabled: showSeen,
+          }) + (isExecTyping ? buildCustomerTypingBubbleHtml(execTypingName) : '');
+
         if (alreadyMounted) {
+          updateHeaderTypingSub();
           if (msgSig !== lcLastMessageSig) {
             const thread = document.getElementById('lcThread');
             const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
-            thread.innerHTML = renderMessagesHtml(activeSession.messages, {
-              showDateDivider: true,
-              executiveName: activeSession.executiveName,
-            });
+            thread.innerHTML = renderLiveThreadContent();
             if (nearBottom) thread.scrollTop = thread.scrollHeight;
             lcLastMessageSig = msgSig;
           }
@@ -1895,10 +2025,7 @@
         container.innerHTML = `
           <div class="dr-chat-screen">
             ${drHeaderHtml('<button type="button" class="dr-end-pill" id="lcEndChatBtn">End Chat</button>')}
-            <div class="dr-thread" id="lcThread">${renderMessagesHtml(activeSession.messages, {
-              showDateDivider: true,
-              executiveName: activeSession.executiveName,
-            })}</div>
+            <div class="dr-thread" id="lcThread">${renderLiveThreadContent()}</div>
             <div class="fk-quick-chips" id="lcQuickChips">
               <button type="button" class="fk-chip" data-lc-chip="Checking withdrawal status">Withdrawal status</button>
               <button type="button" class="fk-chip" data-lc-chip="Deposit UTR verification help">Deposit UTR help</button>
@@ -1920,6 +2047,7 @@
           </div>
         `;
         bindDrBack();
+        updateHeaderTypingSub();
         const thread = document.getElementById('lcThread');
         thread.scrollTop = thread.scrollHeight;
         thread.addEventListener('click', (e) => {
@@ -1977,6 +2105,16 @@
           const f = e.target.files && e.target.files[0];
           if (f) handleSelectedImage(f);
         });
+        const msgInpEl = document.getElementById('lcMsgInput');
+        if (msgInpEl) {
+          msgInpEl.addEventListener('input', () => {
+            const hasVal = msgInpEl.value.trim().length > 0;
+            sendCustomerTypingState(activeSession.id, hasVal);
+          });
+          msgInpEl.addEventListener('blur', () => {
+            sendCustomerTypingState(activeSession.id, false);
+          });
+        }
         document.getElementById('lcMsgInput').addEventListener('paste', (e) => {
           const items = (e.clipboardData && e.clipboardData.items) || [];
           for (let i = 0; i < items.length; i++) {
@@ -1998,6 +2136,8 @@
           if (!text && !imgData) return;
           const sendBtn = document.getElementById('lcSendMsgBtn');
           sendBtn.disabled = true;
+          clearTimeout(lcTypingIdleTimer);
+          lcTypingLastSentAt = 0;
           try {
             const res = await fetch('/api/live-chat/' + encodeURIComponent(activeSession.id) + '/message', {
               method: 'POST',
@@ -2013,12 +2153,19 @@
             renderDraftPreview();
             liveChatState.activeSession = data.session;
             const thr = document.getElementById('lcThread');
-            thr.innerHTML = renderMessagesHtml(data.session.messages, {
-              showDateDivider: true,
-              executiveName: data.session.executiveName,
-            });
+            const isExecTyp = Boolean(data.session.adminTyping);
+            thr.innerHTML =
+              renderMessagesHtml(data.session.messages, {
+                showDateDivider: true,
+                executiveName: data.session.executiveName,
+                supportSeenEnabled: data.session.supportSeenEnabled !== false,
+              }) + (isExecTyp ? buildCustomerTypingBubbleHtml(data.session.adminTypingName || data.session.executiveName) : '');
             thr.scrollTop = thr.scrollHeight;
-            lcLastMessageSig = (data.session.messages || []).map((m) => `${m.id}:${m.editedAt || ''}`).join('|');
+            lcLastMessageSig =
+              `${data.session.supportSeenEnabled !== false ? 1 : 0}:${isExecTyp ? 1 : 0}|` +
+              (data.session.messages || [])
+                .map((m) => `${m.id}:${m.editedAt || ''}:${m.seenByAdmin ? 1 : 0}:${m.seenByUser ? 1 : 0}`)
+                .join('|');
           } catch (err) {
             showAlert(err.message, true);
           } finally {
@@ -2169,7 +2316,10 @@
 
     async function loadLiveChatStatus(opts = {}) {
       try {
-        const qs = opts.markRead ? '?markRead=1' : '';
+        const qp = [];
+        if (opts.markRead) qp.push('markRead=1');
+        if (opts.live) qp.push('live=1');
+        const qs = qp.length ? '?' + qp.join('&') : '';
         const res = await fetch('/api/live-chat/status' + qs, {
           headers: authHeaders(),
           cache: 'no-store',
