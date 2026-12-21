@@ -3319,12 +3319,12 @@ app.use((req, res, next) => {
   const resolved = assetResolver.resolveMissingAsset(req.path);
   if (!resolved) return next();
   if (resolved.kind === 'file' && resolved.filePath) {
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     return res.sendFile(resolved.filePath);
   }
   if (resolved.kind === 'svg' && resolved.svg) {
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     return res.send(resolved.svg);
   }
   return next();
