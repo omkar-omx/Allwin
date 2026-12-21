@@ -3,741 +3,422 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>All Win — Secure UPI &amp; QR Deposit Checkout</title>
+  <title>All Win - UPI Payment</title>
   <link rel="icon" type="image/jpeg" href="/src/assets/images/allwin_icon_1797126213914.jpg" />
   <style>
-    :root {
-      --aw-primary: #00b977;
-      --aw-primary-dark: #059669;
-      --aw-primary-soft: #ecfdf5;
-      --aw-slate: #0f172a;
-      --aw-bg: #f1f5f9;
-      --aw-surface: #ffffff;
-      --aw-border: #e2e8f0;
-      --aw-muted: #64748b;
-      --aw-warn: #f59e0b;
-      --aw-danger: #dc2626;
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: linear-gradient(180deg, #e8f5ef 0%, var(--aw-bg) 36%, #e2e8f0 100%);
-      color: var(--aw-slate);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 12px 12px 28px;
+      padding: 12px 12px 24px;
+      font-size: 14px;
+      line-height: 1.4;
     }
-
     .checkout-wrap {
       width: 100%;
-      max-width: 460px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      max-width: 410px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      overflow: hidden;
     }
-
-    /* Tiranga-style Top Nav Bar in All Win Emerald-Slate Tone */
     .top-nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      background: var(--aw-surface);
-      border: 1px solid var(--aw-border);
-      border-radius: 14px;
       padding: 10px 14px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      border-bottom: 1px solid #e5e7eb;
+      background: #ffffff;
     }
-    .nav-back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: var(--aw-slate);
+    .nav-link {
+      border: none;
+      background: transparent;
+      color: #4b5563;
       font-size: 13px;
-      font-weight: 700;
-      padding: 6px 11px;
-      border-radius: 99px;
+      font-weight: 600;
       cursor: pointer;
-    }
-    .nav-back-btn:hover { background: #e2e8f0; }
-    .nav-brand {
-      display: flex;
-      align-items: center;
-      gap: 7px;
+      padding: 4px 2px;
     }
     .nav-brand img {
-      height: 28px;
+      height: 24px;
       width: auto;
-      max-width: 130px;
+      max-width: 120px;
       object-fit: contain;
+      display: block;
     }
-    .nav-help-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      border: 1px solid #a7f3d0;
-      background: var(--aw-primary-soft);
-      color: var(--aw-primary-dark);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 11px;
-      border-radius: 99px;
-      cursor: pointer;
-    }
-    .nav-help-btn:hover { background: #d1fae5; }
-
-    /* Hero Amount Banner (Tiranga info-amount-box + All Win Emerald Gradient) */
     .hero-card {
-      background: linear-gradient(135deg, #00b977 0%, #059669 60%, #047857 100%);
+      background: #059669;
       color: #ffffff;
-      border-radius: 16px;
-      padding: 18px 20px 20px;
-      box-shadow: 0 12px 28px rgba(5, 150, 105, 0.24);
-      position: relative;
-      overflow: hidden;
+      padding: 14px 16px;
     }
-    .hero-card::after {
-      content: "";
-      position: absolute;
-      width: 160px;
-      height: 160px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.08);
-      right: -42px;
-      top: -48px;
-      pointer-events: none;
-    }
-    .hero-top-row {
+    .hero-top-row, .meta-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 6px;
+      gap: 8px;
     }
-    .hero-title {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      opacity: 0.92;
-    }
+    .hero-title { font-size: 12px; opacity: 0.9; font-weight: 600; }
     .timer-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 99px;
-      background: rgba(15, 23, 42, 0.34);
-      color: #ffffff;
       font-size: 12.5px;
-      font-weight: 800;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
-      letter-spacing: 0.02em;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 2px 8px;
+      border-radius: 4px;
     }
-    .timer-badge.warning { background: #f59e0b; color: #0f172a; }
+    .timer-badge.warning { background: #f59e0b; color: #111827; }
     .timer-badge.expired { background: #dc2626; color: #ffffff; }
-
     .amount-box {
-      font-size: 34px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-      margin: 6px 0 12px;
+      font-size: 28px;
+      font-weight: 700;
+      margin: 4px 0 8px;
+      font-variant-numeric: tabular-nums;
     }
     .meta-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
       font-size: 12px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      opacity: 0.92;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
     }
-    .channel-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.18);
-      font-weight: 700;
+    .section {
+      padding: 14px 16px;
+      border-top: 1px solid #e5e7eb;
     }
-
-    /* Notice Banner */
-    .notice-pill {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      color: #92400e;
-      border-radius: 12px;
-      padding: 10px 13px;
-      font-size: 12.5px;
-      line-height: 1.45;
-      font-weight: 600;
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-    }
-    .notice-pill b { color: #b45309; }
-
-    /* Panel Card */
-    .panel-card {
-      background: var(--aw-surface);
-      border: 1px solid var(--aw-border);
-      border-radius: 16px;
-      padding: 16px 18px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
-    }
-    .panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .panel-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--aw-slate);
-    }
-    .panel-badge {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--aw-primary-dark);
-      background: var(--aw-primary-soft);
-      padding: 3px 9px;
-      border-radius: 99px;
-    }
-
-    /* Alert */
+    .section:first-of-type { border-top: none; }
+    .hidden { display: none !important; }
     .alert {
-      padding: 12px 14px;
-      border-radius: 12px;
-      font-size: 13px;
+      margin: 12px 16px 0;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
       font-weight: 600;
       display: none;
-      line-height: 1.45;
     }
     .alert.show { display: block; }
     .alert-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .alert-success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
-    .hidden { display: none !important; }
-
-    /* QR Card */
-    .qr-center {
-      text-align: center;
+    .special-box { background: #f9fafb; border-left: 3px solid #059669; }
+    .special-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-weight: 700;
+      font-size: 13.5px;
     }
-    .qr-sub {
-      font-size: 12.5px;
-      color: var(--aw-muted);
-      margin-bottom: 12px;
-      line-height: 1.45;
-    }
+    .qr-center { text-align: center; }
+    .qr-title { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .qr-sub { font-size: 12px; color: #6b7280; margin-bottom: 10px; }
     .qr-frame {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
+      display: inline-block;
+      padding: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
       background: #ffffff;
-      border-radius: 14px;
-      border: 1.5px solid #cbd5e1;
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
-      max-width: 236px;
-      width: 100%;
     }
     .qr-frame img {
       display: block;
-      width: 100%;
-      max-width: 212px;
+      width: 188px;
+      max-width: 100%;
       height: auto;
-      max-height: 236px;
+      max-height: 210px;
       object-fit: contain;
-      border-radius: 8px;
     }
     .qr-expired-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.86);
-      border-radius: 13px;
+      background: rgba(17, 24, 39, 0.88);
       color: #ffffff;
+      border-radius: 5px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 14px;
-      gap: 6px;
-      text-align: center;
+      padding: 12px;
+      gap: 4px;
+      font-size: 12px;
     }
-    .qr-expired-overlay strong { font-size: 15px; color: #fca5a5; }
-    .qr-expired-overlay span { font-size: 12px; color: #e2e8f0; }
-
-    .qr-actions {
-      margin-top: 12px;
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .btn-mini {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 99px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: var(--aw-slate);
+    .save-qr-link {
+      display: inline-block;
+      margin-top: 8px;
       font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
+      font-weight: 600;
+      color: #059669;
       text-decoration: none;
     }
-    .btn-mini:hover { background: #e2e8f0; }
-
-    /* Tiranga-style Copy UPI Box & Quick App Chips */
     .upi-copy-card {
-      margin-top: 14px;
-      background: #f8fafc;
-      border: 1.5px dashed #94a3b8;
-      border-radius: 12px;
-      padding: 11px 12px;
+      margin-top: 12px;
+      padding: 8px 10px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       text-align: left;
     }
-    .upi-copy-lbl {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--aw-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
+    .upi-copy-lbl { font-size: 11px; color: #6b7280; }
     .upi-copy-val {
-      font-size: 14px;
-      font-weight: 800;
-      color: var(--aw-slate);
+      font-size: 13px;
+      font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       word-break: break-all;
-      margin-top: 2px;
     }
     .copy-pill-btn {
       flex-shrink: 0;
-      border: none;
-      border-radius: 9px;
-      background: var(--aw-slate);
-      color: #ffffff;
-      font-size: 12.5px;
-      font-weight: 700;
-      padding: 8px 13px;
+      border: 1px solid #d1d5db;
+      background: #ffffff;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 4px;
       cursor: pointer;
     }
-    .copy-pill-btn:hover { background: #1e293b; }
-
     .upi-apps-row {
-      margin-top: 12px;
+      margin-top: 10px;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
+      gap: 6px;
     }
     .upi-app-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      padding: 8px 4px;
-      border: 1px solid var(--aw-border);
-      border-radius: 10px;
+      padding: 7px 4px;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
       background: #ffffff;
-      color: var(--aw-slate);
-      font-size: 11px;
-      font-weight: 700;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 600;
       text-decoration: none;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
+      text-align: center;
     }
-    .upi-app-btn:hover {
-      border-color: var(--aw-primary);
-      background: var(--aw-primary-soft);
-    }
-    .upi-app-dot {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-size: 11px;
-      font-weight: 800;
-    }
-
-    /* Order Details Summary */
     .info-box {
-      background: #f8fafc;
-      border: 1px solid var(--aw-border);
-      border-radius: 12px;
-      padding: 8px 14px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 4px 10px;
+      background: #f9fafb;
     }
     .info-row {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 7px 0;
-      border-bottom: 1px solid var(--aw-border);
-      font-size: 13px;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 12.5px;
     }
     .info-row:last-child { border-bottom: none; }
-    .info-label { color: var(--aw-muted); }
-    .info-val { font-weight: 700; text-align: right; color: var(--aw-slate); }
-
-    /* UTR Form with 1-tap Paste & Counter */
+    .info-label { color: #6b7280; }
+    .info-val { font-weight: 600; text-align: right; }
     .field-head {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .field-head label {
+      align-items: center;
+      margin-bottom: 5px;
       font-size: 13px;
-      font-weight: 800;
-      color: var(--aw-slate);
+      font-weight: 600;
     }
-    .utr-counter {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--aw-muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .utr-counter.ready { color: var(--aw-primary-dark); }
-    .utr-input-group {
-      display: flex;
-      align-items: stretch;
-      gap: 8px;
-    }
+    .utr-counter { font-size: 11.5px; color: #6b7280; font-variant-numeric: tabular-nums; }
+    .utr-counter.ready { color: #059669; }
+    .utr-input-group { display: flex; gap: 6px; }
     .utr-input-group input {
       flex: 1;
       min-width: 0;
-      height: 48px;
-      padding: 0 13px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      font-size: 15.5px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      color: var(--aw-slate);
+      height: 42px;
+      padding: 0 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: #111827;
       background: #ffffff;
     }
-    .utr-input-group input:focus {
-      outline: none;
-      border-color: var(--aw-primary-dark);
-      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
-    }
-    .utr-input-group input:disabled { background: #f1f5f9; color: #94a3b8; }
+    .utr-input-group input:focus { outline: none; border-color: #059669; }
+    .utr-input-group input:disabled { background: #f3f4f6; color: #9ca3af; }
     .paste-btn {
-      flex-shrink: 0;
-      padding: 0 14px;
-      border-radius: 10px;
-      border: 1.5px solid #cbd5e1;
-      background: #f8fafc;
-      color: var(--aw-slate);
-      font-size: 13px;
-      font-weight: 700;
+      padding: 0 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: #f9fafb;
+      color: #111827;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
     }
-    .paste-btn:hover { background: #e2e8f0; }
-
-    .field-hint {
-      font-size: 12px;
-      color: var(--aw-muted);
-      margin-top: 6px;
-      margin-bottom: 14px;
-      line-height: 1.45;
-    }
-
+    .field-hint { font-size: 12px; color: #6b7280; margin: 6px 0 12px; }
     .btn {
       width: 100%;
-      height: 48px;
+      height: 44px;
       border: none;
-      border-radius: 11px;
-      font-size: 15px;
-      font-weight: 800;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
       cursor: pointer;
-      margin-bottom: 10px;
-      transition: opacity 0.15s, transform 0.05s;
+      margin-bottom: 8px;
     }
-    .btn:active { transform: translateY(1px); }
     .btn:last-child { margin-bottom: 0; }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--aw-primary) 0%, var(--aw-primary-dark) 100%);
-      color: #ffffff;
-      box-shadow: 0 6px 16px rgba(5, 150, 105, 0.22);
-    }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
-    .btn-secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-primary { background: #059669; color: #ffffff; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary { background: #f3f4f6; color: #111827; border: 1px solid #d1d5db; }
     .btn-warning { background: #2563eb; color: #ffffff; }
-
-    /* Step-by-Step Guide (Tiranga manual_payment.ejs) */
-    .steps-list {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      margin-top: 8px;
-    }
-    .step-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      font-size: 12.5px;
-      color: #334155;
-      line-height: 1.45;
-    }
-    .step-num {
-      flex-shrink: 0;
-      width: 22px;
-      height: 22px;
-      border-radius: 99px;
-      background: var(--aw-primary-soft);
-      color: var(--aw-primary-dark);
-      font-size: 11.5px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: 1px;
-    }
-
     .support-link {
       display: block;
       text-align: center;
-      margin-top: 6px;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--aw-primary-dark);
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: #4b5563;
       text-decoration: none;
     }
     .support-link:hover { text-decoration: underline; }
-
-    /* Trust Footer */
-    .trust-footer {
-      text-align: center;
-      padding: 12px 14px;
-      background: var(--aw-surface);
-      border: 1px solid var(--aw-border);
-      border-radius: 14px;
-      font-size: 11.5px;
-      color: var(--aw-muted);
-    }
-    .trust-badges {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-    }
-    .trust-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: 99px;
-      background: #f8fafc;
-      border: 1px solid var(--aw-border);
-      color: var(--aw-slate);
-      font-weight: 700;
-      font-size: 11px;
-    }
-
-    /* Help Modal + Toast */
     .help-backdrop {
       position: fixed;
       inset: 0;
       z-index: 50;
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(0, 0, 0, 0.5);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
+      padding: 16px;
     }
     .help-modal {
       width: 100%;
-      max-width: 390px;
+      max-width: 360px;
       background: #ffffff;
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+      border-radius: 8px;
+      padding: 16px;
+      border: 1px solid #e5e7eb;
     }
+    .help-modal p { font-size: 13px; color: #374151; margin-bottom: 8px; }
     .copy-toast {
       position: fixed;
-      bottom: 24px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 60;
-      background: var(--aw-slate);
+      background: #111827;
       color: #ffffff;
-      padding: 9px 18px;
-      border-radius: 99px;
-      font-size: 13px;
-      font-weight: 700;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
     }
   </style>
 </head>
 <body>
   <main class="checkout-wrap">
-    <!-- Top Nav Bar -->
     <div class="top-nav">
-      <button type="button" id="topBackBtn" class="nav-back-btn">&#8592; Back</button>
+      <button type="button" id="topBackBtn" class="nav-link">&#8592; Back</button>
       <div class="nav-brand">
         <img src="/src/assets/images/allwin_logo.png" alt="All Win" />
       </div>
-      <button type="button" id="howItWorksBtn" class="nav-help-btn">? Guide</button>
+      <button type="button" id="howItWorksBtn" class="nav-link">Help</button>
     </div>
 
-    <!-- Payment Amount Hero Card -->
     <header class="hero-card">
       <div class="hero-top-row">
-        <span class="hero-title" id="heroAmountTitle">Payment Amount (INR)</span>
-        <span class="timer-badge" id="timerBadge" aria-live="polite">Time Left: 05:00</span>
+        <span class="hero-title" id="heroAmountTitle">Payable Amount (INR)</span>
+        <span class="timer-badge" id="timerBadge" aria-live="polite">05:00</span>
       </div>
-      <div class="amount-box" id="displayAmount">₹0.00</div>
+      <div class="amount-box" id="displayAmount">&#8377;0.00</div>
       <div class="meta-strip">
-        <span class="channel-tag" id="heroChannelTag">QR &amp; UPI Instant Pay</span>
-        <span style="font-weight:700;">Member UID: <span id="displayUid">—</span></span>
+        <span id="heroChannelTag">UPI / QR Transfer</span>
+        <span>UID: <strong id="displayUid">-</strong></span>
       </div>
     </header>
 
-    <!-- Special Transaction Reason Card (shown ONLY for Admin-created Special Payment Links) -->
-    <section id="specialReasonCard" class="panel-card hidden" style="border-left:4px solid #059669;background:linear-gradient(135deg,#ecfdf5 0%,#ffffff 100%);">
-      <div class="panel-head" style="margin-bottom:6px;">
-        <span class="panel-title" id="specialReasonTitle" style="color:#065f46;">Special Payment</span>
-        <span class="panel-badge" id="specialReasonModeBadge">Verified Request</span>
+    <section id="specialReasonCard" class="section special-box hidden">
+      <div class="special-head">
+        <span id="specialReasonTitle">Special Payment</span>
+        <span id="specialReasonModeBadge" style="font-size:11.5px;color:#059669;"></span>
       </div>
-      <p id="specialReasonDesc" style="font-size:13px;color:#1e293b;line-height:1.5;font-weight:500;"></p>
+      <p id="specialReasonDesc" style="font-size:12.5px;color:#374151;"></p>
     </section>
 
-    <!-- Important Return Reminder -->
-    <div class="notice-pill">
-      <span>&#9888;</span>
-      <span>After payment succeeds in your UPI app, <b>return here</b> and submit your <b>12-digit UTR / Ref No.</b> before the 5-minute timer ends.</span>
-    </div>
-
-    <!-- Status Alert -->
     <div id="statusMsg" class="alert" role="alert"></div>
 
-    <!-- Live Special Payment Receipt / Confirmation Screen -->
-    <section id="specialOrderStatusCard" class="panel-card hidden" style="text-align:center;padding:22px 18px;">
-      <div id="splStatusIconWrap" style="width:62px;height:62px;border-radius:999px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;"></div>
-      <h2 id="splStatusHeading" style="font-size:19px;font-weight:800;margin-bottom:6px;color:#0f172a;">Checking Payment...</h2>
-      <p id="splStatusSubtext" style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:14px;"></p>
+    <section id="specialOrderStatusCard" class="section hidden" style="text-align:center;">
+      <div id="splStatusIconWrap" style="width:44px;height:44px;border-radius:999px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;"></div>
+      <h2 id="splStatusHeading" style="font-size:16px;font-weight:700;margin-bottom:4px;">Checking Payment...</h2>
+      <p id="splStatusSubtext" style="font-size:12.5px;color:#4b5563;margin-bottom:12px;"></p>
 
-      <div class="info-box" style="text-align:left;margin-bottom:14px;">
-        <div class="info-row"><span class="info-label">Order ID</span><span class="info-val" id="splRecOrderId" style="font-family:monospace;">—</span></div>
-        <div class="info-row"><span class="info-label">Reason</span><span class="info-val" id="splRecReason">—</span></div>
-        <div class="info-row"><span class="info-label">Amount Paid</span><span class="info-val" id="splRecAmount">—</span></div>
-        <div class="info-row"><span class="info-label">UTR / Reference</span><span class="info-val" id="splRecUtr" style="font-family:monospace;">—</span></div>
-        <div class="info-row"><span class="info-label">Status</span><span class="info-val" id="splRecStatus">—</span></div>
-        <div class="info-row"><span class="info-label">Updated Time</span><span class="info-val" id="splRecTime">—</span></div>
+      <div class="info-box" style="text-align:left;">
+        <div class="info-row"><span class="info-label">Order ID</span><span class="info-val" id="splRecOrderId" style="font-family:monospace;">-</span></div>
+        <div class="info-row"><span class="info-label">Reason</span><span class="info-val" id="splRecReason">-</span></div>
+        <div class="info-row"><span class="info-label">Amount</span><span class="info-val" id="splRecAmount">-</span></div>
+        <div class="info-row"><span class="info-label">UTR / Ref</span><span class="info-val" id="splRecUtr" style="font-family:monospace;">-</span></div>
+        <div class="info-row"><span class="info-label">Status</span><span class="info-val" id="splRecStatus">-</span></div>
+        <div class="info-row"><span class="info-label">Updated</span><span class="info-val" id="splRecTime">-</span></div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" id="splRefreshReceiptBtn" class="btn btn-primary">Refresh Payment Status</button>
-        <button type="button" id="splPayAgainBtn" class="btn btn-secondary">Submit New UTR / Pay Again</button>
-        <a href="/#/" class="support-link">Back to All Win Home</a>
-      </div>
+      <button type="button" id="splRefreshReceiptBtn" class="btn btn-primary">Refresh Status</button>
+      <button type="button" id="splPayAgainBtn" class="btn btn-secondary">Open Deposit History</button>
     </section>
 
-    <!-- Payment QR & UPI Copy Card -->
-    <section class="panel-card qr-center" id="qrPanelCard" aria-label="Deposit QR Code">
-      <div class="panel-head">
-        <span class="panel-title" id="qrLabel">All Win Official Payment QR</span>
-        <span class="panel-badge">Verified Merchant</span>
-      </div>
-      <p class="qr-sub" id="qrNote">Scan using GPay, PhonePe, Paytm, or any UPI app and pay the exact amount.</p>
+    <section class="section qr-center" id="qrPanelCard" aria-label="Deposit QR Code">
+      <div class="qr-title" id="qrLabel">Scan QR Code to Pay</div>
+      <p class="qr-sub" id="qrNote">Pay exact amount using Paytm, GPay, PhonePe or any UPI app.</p>
 
       <div class="qr-frame">
         <img id="qrImage" src="/api/deposit/qr-image" alt="All Win Deposit QR Code" />
         <div id="qrExpiredOverlay" class="qr-expired-overlay hidden">
-          <strong>Payment Session Expired</strong>
-          <span>5-minute QR window ended. Start a new session to deposit.</span>
+          <strong>Session Expired</strong>
+          <span>Start a new 5-minute session to pay.</span>
         </div>
       </div>
 
-      <div class="qr-actions">
-        <a id="downloadQrBtn" class="btn-mini" href="/api/deposit/qr-image" download="AllWin-Deposit-QR.png">&#8681; Save QR Image</a>
+      <div>
+        <a id="downloadQrBtn" class="save-qr-link" href="/api/deposit/qr-image" download="AllWin-Deposit-QR.png">Save QR Image</a>
       </div>
 
-      <!-- Optional UPI Copy Bar (shown if Admin configured UPI ID) -->
       <div id="upiCopyCard" class="upi-copy-card hidden">
         <div>
-          <div class="upi-copy-lbl">Official UPI ID (1-Tap Copy)</div>
-          <div class="upi-copy-val" id="upiIdValue">—</div>
+          <div class="upi-copy-lbl">UPI ID</div>
+          <div class="upi-copy-val" id="upiIdValue">-</div>
         </div>
-        <button type="button" id="copyUpiBtn" class="copy-pill-btn">Copy UPI</button>
+        <button type="button" id="copyUpiBtn" class="copy-pill-btn">Copy</button>
       </div>
 
-      <!-- Optional Deep Link UPI Apps -->
       <div id="upiAppsRow" class="upi-apps-row hidden">
-        <a id="upiLinkPaytm" class="upi-app-btn" href="#">
-          <span class="upi-app-dot" style="background:#00baf2;">P</span>
-          <span>Paytm</span>
-        </a>
-        <a id="upiLinkGpay" class="upi-app-btn" href="#">
-          <span class="upi-app-dot" style="background:#1a73e8;">G</span>
-          <span>GPay</span>
-        </a>
-        <a id="upiLinkPhonePe" class="upi-app-btn" href="#">
-          <span class="upi-app-dot" style="background:#5f259f;">Pe</span>
-          <span>PhonePe</span>
-        </a>
-        <a id="upiLinkAny" class="upi-app-btn" href="#">
-          <span class="upi-app-dot" style="background:#059669;">UPI</span>
-          <span>Other UPI</span>
-        </a>
+        <a id="upiLinkPaytm" class="upi-app-btn" href="#">Paytm</a>
+        <a id="upiLinkGpay" class="upi-app-btn" href="#">GPay</a>
+        <a id="upiLinkPhonePe" class="upi-app-btn" href="#">PhonePe</a>
+        <a id="upiLinkAny" class="upi-app-btn" href="#">Other UPI</a>
       </div>
     </section>
 
-    <!-- Order Info & UTR Confirmation Form -->
-    <section class="panel-card" id="utrPanelCard">
+    <section class="section" id="utrPanelCard">
       <div class="info-box">
         <div class="info-row">
-          <span class="info-label">Payment Method</span>
-          <span class="info-val" id="displayMethodVal">QR Code / UPI Transfer</span>
+          <span class="info-label">Method</span>
+          <span class="info-val" id="displayMethodVal">UPI / QR Transfer</span>
         </div>
         <div class="info-row">
-          <span class="info-label" id="displayAmountRowLabel">Deposit Amount</span>
-          <span class="info-val" id="displayRowAmount">₹0.00</span>
+          <span class="info-label" id="displayAmountRowLabel">Amount</span>
+          <span class="info-val" id="displayRowAmount">&#8377;0.00</span>
         </div>
         <div class="info-row">
-          <span class="info-label">Timer Limit</span>
+          <span class="info-label">Time Left</span>
           <span class="info-val" id="displayTimerRow">05:00</span>
         </div>
       </div>
 
       <form id="depositForm" novalidate>
-        <div id="specialMobileField" class="hidden" style="margin-bottom:12px;">
+        <div id="specialMobileField" class="hidden" style="margin-bottom:10px;">
           <div class="field-head">
-            <label for="specialMobileInput">Registered Mobile Number (+91)</label>
+            <label for="specialMobileInput">Registered Mobile (+91)</label>
           </div>
           <div class="utr-input-group">
-            <input id="specialMobileInput" type="tel" inputmode="numeric" maxlength="12" placeholder="Enter your 10-digit All Win mobile" />
+            <input id="specialMobileInput" type="tel" inputmode="numeric" maxlength="12" placeholder="10-digit All Win mobile" />
           </div>
         </div>
         <div class="field-head">
-          <label for="utrInput">Enter 12-Digit UTR / Ref No.</label>
+          <label for="utrInput">12-Digit UTR / Ref No.</label>
           <span class="utr-counter" id="utrCharCount">0 / 12</span>
         </div>
         <div class="utr-input-group">
@@ -747,61 +428,33 @@
             inputmode="text"
             autocomplete="off"
             maxlength="22"
-            placeholder="e.g. 435290817263"
+            placeholder="Enter 12-digit UTR number"
             required
           />
           <button type="button" id="pasteUtrBtn" class="paste-btn">Paste</button>
         </div>
         <div class="field-hint">
-          Copy the 12-digit UTR / Reference number from your payment receipt and submit above.
+          Pay first, then enter the 12-digit UTR / Ref No. from your UPI receipt.
         </div>
-        <button type="submit" id="submitBtn" class="btn btn-primary">Confirm Payment &amp; Submit UTR</button>
+        <button type="submit" id="submitBtn" class="btn btn-primary">Submit UTR</button>
       </form>
 
       <button type="button" id="restartSessionBtn" class="btn btn-warning hidden">Start New 5-Minute Session</button>
-      <button type="button" id="backWalletBtn" class="btn btn-secondary">Back to Wallet</button>
-      <a class="support-link" id="supportHelpLink" href="/support?category=deposit">Payment issue? Contact 24/7 Customer Support</a>
+      <a class="support-link" id="supportHelpLink" href="/support?category=deposit">Payment issue? Contact Support</a>
     </section>
-
-    <!-- Step-by-Step Guide (Tiranga manual_payment structure) -->
-    <section class="panel-card">
-      <div class="panel-head" style="margin-bottom:4px;">
-        <span class="panel-title">Step by Step Process</span>
-      </div>
-      <div class="steps-list">
-        <div class="step-item"><span class="step-num">1</span><span>Scan the QR code above (or copy the UPI ID) using PhonePe, Google Pay, Paytm, or BHIM.</span></div>
-        <div class="step-item"><span class="step-num">2</span><span>Transfer the exact deposit amount shown above within the 5-minute countdown window.</span></div>
-        <div class="step-item"><span class="step-num">3</span><span>Open your payment receipt and copy the <strong>12-digit UTR / Ref Number</strong>.</span></div>
-        <div class="step-item"><span class="step-num">4</span><span>Paste the UTR above and tap <strong>Confirm Payment &amp; Submit UTR</strong> to credit after verification.</span></div>
-      </div>
-    </section>
-
-    <!-- Trust Footer -->
-    <footer class="trust-footer">
-      <div><strong>100% Secure Payments Powered by All Win</strong></div>
-      <div class="trust-badges">
-        <span class="trust-chip">&#128274; 256-Bit Encrypted</span>
-        <span class="trust-chip">&#10003; UPI Verified</span>
-        <span class="trust-chip">&#9201; 5-Min Live Session</span>
-      </div>
-    </footer>
   </main>
 
-  <!-- Guide Popup -->
   <div id="howItWorksModal" class="help-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howModalTitle">
     <div class="help-modal">
-      <h3 id="howModalTitle" style="font-size:17px;font-weight:800;margin-bottom:10px;color:#0f172a;">How QR Deposit Works</h3>
-      <div class="steps-list" style="margin-bottom:16px;">
-        <div class="step-item"><span class="step-num">1</span><span>Tap <strong>Save QR Image</strong> or scan directly with any UPI app.</span></div>
-        <div class="step-item"><span class="step-num">2</span><span>Complete payment before the 5-minute timer reaches <code>00:00</code>.</span></div>
-        <div class="step-item"><span class="step-num">3</span><span>Paste your 12-digit UTR number in the box and submit.</span></div>
-        <div class="step-item"><span class="step-num">4</span><span>Never submit an already-used UTR. Contact Support if delayed.</span></div>
-      </div>
-      <button type="button" id="closeHelpBtn" class="btn btn-primary" style="height:42px;margin:0;">Got It</button>
+      <h3 id="howModalTitle" style="font-size:15px;font-weight:700;margin-bottom:8px;">Payment Instructions</h3>
+      <p>1. Scan the QR code or copy the UPI ID to pay the exact amount.</p>
+      <p>2. Complete the payment within the 5-minute countdown.</p>
+      <p>3. Copy the 12-digit UTR / Ref No. from your UPI app and submit.</p>
+      <button type="button" id="closeHelpBtn" class="btn btn-primary" style="height:38px;margin-top:6px;">Close</button>
     </div>
   </div>
 
-  <div id="copyToast" class="copy-toast hidden">Copied to clipboard!</div>
+  <div id="copyToast" class="copy-toast hidden">Copied</div>
 
   <script>
     const params = new URLSearchParams(window.location.search);
@@ -849,7 +502,7 @@
     }
 
     updateAmountDisplay(amount);
-    document.getElementById('displayUid').textContent = uid > 0 ? '#' + uid : 'Connecting...';
+    document.getElementById('displayUid').textContent = uid > 0 ? '#' + uid : '-';
     document.getElementById('supportHelpLink').href =
       '/support?category=deposit' + (uid > 0 ? '&uid=' + encodeURIComponent(String(uid)) : '');
 
@@ -880,7 +533,6 @@
 
       document.getElementById('qrPanelCard')?.classList.add('hidden');
       document.getElementById('utrPanelCard')?.classList.add('hidden');
-      document.querySelector('.notice-pill')?.classList.add('hidden');
       const card = document.getElementById('specialOrderStatusCard');
       card?.classList.remove('hidden');
 
@@ -892,12 +544,12 @@
       const stCell = document.getElementById('splRecStatus');
       const badge = document.getElementById('timerBadge');
 
-      document.getElementById('splRecOrderId').textContent = order.id || '—';
+      document.getElementById('splRecOrderId').textContent = order.id || '-';
       document.getElementById('splRecReason').textContent = specialLinkMeta?.reasonTitle || order.channel || 'Special Payment';
       document.getElementById('splRecAmount').textContent =
         '₹' + Number(order.amount || amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      document.getElementById('splRecUtr').textContent = order.reference || '—';
-      document.getElementById('splRecTime').textContent = order.updatedAt || order.createdAt || '—';
+      document.getElementById('splRecUtr').textContent = order.reference || '-';
+      document.getElementById('splRecTime').textContent = order.updatedAt || order.createdAt || '-';
 
       if (order.status === 'approved') {
         clearInterval(specialOrderPollTimer);
@@ -905,27 +557,27 @@
         iconWrap.style.background = '#dcfce7';
         iconWrap.style.color = '#15803d';
         iconWrap.innerHTML = '&#10003;';
-        heading.textContent = 'Payment Confirmed!';
+        heading.textContent = 'Payment Confirmed';
         heading.style.color = '#15803d';
         subtext.textContent = order.walletCredit
-          ? 'Your payment has been verified and confirmed by All Win, and credited to your wallet balance.'
-          : 'Your payment has been verified and confirmed successfully. Thank you for completing your All Win payment!';
+          ? 'Your payment is confirmed and credited to your balance.'
+          : 'Your payment has been confirmed.';
         stCell.textContent = 'CONFIRMED';
         stCell.style.color = '#15803d';
         badge.textContent = 'CONFIRMED';
         badge.className = 'timer-badge';
         refreshBtn?.classList.add('hidden');
-        retryBtn.textContent = 'Done / Back to Wallet';
-        retryBtn.onclick = () => { window.location.href = '/#/wallet'; };
+        retryBtn.textContent = 'Open Deposit History';
+        retryBtn.onclick = () => { window.location.replace('/#/wallet/RechargeHistory'); };
       } else if (order.status === 'rejected') {
         clearInterval(specialOrderPollTimer);
         specialOrderPollTimer = null;
         iconWrap.style.background = '#fee2e2';
         iconWrap.style.color = '#b91c1c';
         iconWrap.innerHTML = '&#10005;';
-        heading.textContent = 'Payment Not Verified (Rejected)';
+        heading.textContent = 'Payment Rejected';
         heading.style.color = '#b91c1c';
-        subtext.textContent = 'Our verification team could not verify this UTR. Please check your receipt and submit a valid 12-digit UTR or contact Customer Support.';
+        subtext.textContent = 'UTR could not be verified. Please submit a valid 12-digit UTR or contact Support.';
         stCell.textContent = 'REJECTED';
         stCell.style.color = '#b91c1c';
         badge.textContent = 'REJECTED';
@@ -937,16 +589,16 @@
         iconWrap.style.background = '#fef3c7';
         iconWrap.style.color = '#b45309';
         iconWrap.innerHTML = '&#9203;';
-        heading.textContent = 'Sent to Verification Team';
-        heading.style.color = '#0f172a';
-        subtext.textContent = 'Your UTR has been submitted and forwarded to the Payment Verification Team. Redirecting you to Deposit History for live confirmation...';
-        stCell.textContent = 'PENDING VERIFICATION';
+        heading.textContent = 'Sent for Verification';
+        heading.style.color = '#111827';
+        subtext.textContent = 'Redirecting to Deposit History for live status...';
+        stCell.textContent = 'PENDING';
         stCell.style.color = '#b45309';
-        badge.textContent = 'Verifying...';
+        badge.textContent = 'Verifying';
         badge.className = 'timer-badge warning';
         refreshBtn?.classList.remove('hidden');
-        retryBtn.textContent = 'Open Deposit History Now';
-        retryBtn.onclick = () => { window.location.href = '/#/wallet/RechargeHistory'; };
+        retryBtn.textContent = 'Open Deposit History';
+        retryBtn.onclick = () => { window.location.replace('/#/wallet/RechargeHistory'); };
       }
     }
 
@@ -962,11 +614,10 @@
       document.getElementById('specialOrderStatusCard')?.classList.add('hidden');
       document.getElementById('qrPanelCard')?.classList.remove('hidden');
       document.getElementById('utrPanelCard')?.classList.remove('hidden');
-      document.querySelector('.notice-pill')?.classList.remove('hidden');
       document.getElementById('utrInput').value = '';
       updateUtrCounter();
       document.getElementById('submitBtn').disabled = false;
-      document.getElementById('submitBtn').textContent = 'Confirm Payment & Submit UTR';
+      document.getElementById('submitBtn').textContent = 'Submit UTR';
       clearStatus();
       initDepositSession(true);
     }
@@ -987,7 +638,7 @@
           try { localStorage.removeItem(getOrderStorageKey()); } catch {}
         }
       } catch {
-        // ignore transient network errors
+        // ignore
       }
     }
 
@@ -1016,7 +667,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(showCopyToast._t);
-      showCopyToast._t = setTimeout(() => el.classList.add('hidden'), 2000);
+      showCopyToast._t = setTimeout(() => el.classList.add('hidden'), 1800);
     }
 
     function showStatus(msg, isError) {
@@ -1048,23 +699,23 @@
       const restartBtn = document.getElementById('restartSessionBtn');
 
       if (expired) {
-        badge.textContent = 'Expired · 00:00';
+        badge.textContent = '00:00';
         badge.className = 'timer-badge expired';
-        rowTimer.textContent = '00:00 (Expired)';
+        rowTimer.textContent = 'Expired';
         rowTimer.style.color = '#dc2626';
         overlay.classList.remove('hidden');
         utrInput.disabled = true;
         submitBtn.disabled = true;
         restartBtn.classList.remove('hidden');
         if (!isSubmitted) {
-          showStatus('Your 5-minute QR payment window has expired. Please start a new session to continue.', true);
+          showStatus('Payment session expired. Tap Start New 5-Minute Session to continue.', true);
         }
       } else {
         overlay.classList.add('hidden');
         utrInput.disabled = false;
         submitBtn.disabled = false;
         restartBtn.classList.add('hidden');
-        rowTimer.style.color = '#0f172a';
+        rowTimer.style.color = '#111827';
       }
     }
 
@@ -1087,7 +738,7 @@
         }
 
         const mmss = formatMMSS(remainingSec);
-        badge.textContent = 'Time Left: ' + mmss;
+        badge.textContent = mmss;
         rowTimer.textContent = mmss;
         badge.className = remainingSec <= 60 ? 'timer-badge warning' : 'timer-badge';
       };
@@ -1130,15 +781,15 @@
         }
         const link = data.link;
         specialLinkMeta = link;
-        document.title = `All Win — ${link.reasonTitle || 'Special Payment'}`;
+        document.title = `All Win - ${link.reasonTitle || 'Special Payment'}`;
         updateAmountDisplay(link.amount);
         document.getElementById('heroAmountTitle').textContent = 'Special Payment (INR)';
         document.getElementById('heroChannelTag').textContent = link.reasonTitle || 'Special Payment';
         document.getElementById('displayMethodVal').textContent = link.reasonTitle || 'Special Payment QR';
-        document.getElementById('displayAmountRowLabel').textContent = 'Payable Amount';
+        document.getElementById('displayAmountRowLabel').textContent = 'Payable';
         document.getElementById('specialReasonCard').classList.remove('hidden');
         document.getElementById('specialReasonTitle').textContent = link.reasonTitle || 'Special Payment';
-        document.getElementById('specialReasonModeBadge').textContent = link.walletCredit ? 'Credits Wallet' : 'Membership / Charge';
+        document.getElementById('specialReasonModeBadge').textContent = link.walletCredit ? 'Wallet Credit' : 'Membership / Charge';
         document.getElementById('specialReasonDesc').textContent = link.reasonText || '';
 
         if (link.qrLabel) document.getElementById('qrLabel').textContent = link.qrLabel;
@@ -1154,7 +805,7 @@
           document.getElementById('displayUid').textContent = '#' + uid;
         } else if (!getStoredToken() && uid <= 0) {
           document.getElementById('specialMobileField').classList.remove('hidden');
-          document.getElementById('displayUid').textContent = 'Enter Mobile Below';
+          document.getElementById('displayUid').textContent = 'Guest';
         }
         return;
       }
@@ -1235,7 +886,7 @@
         showCopyToast('UTR pasted');
       } catch {
         document.getElementById('utrInput').focus();
-        showCopyToast('Tap field to paste manually');
+        showCopyToast('Paste manually');
       }
     });
 
@@ -1243,9 +894,9 @@
       if (!activeUpiId) return;
       try {
         await navigator.clipboard.writeText(activeUpiId);
-        showCopyToast('UPI ID copied!');
+        showCopyToast('UPI ID copied');
       } catch {
-        showCopyToast('UPI ID: ' + activeUpiId);
+        showCopyToast(activeUpiId);
       }
     });
 
@@ -1269,9 +920,6 @@
     document.getElementById('topBackBtn').addEventListener('click', () => {
       window.location.href = '/#/wallet/Recharge';
     });
-    document.getElementById('backWalletBtn').addEventListener('click', () => {
-      window.location.href = '/#/wallet';
-    });
 
     document.getElementById('depositForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1289,7 +937,7 @@
 
       const btn = document.getElementById('submitBtn');
       btn.disabled = true;
-      btn.textContent = 'Submitting UTR...';
+      btn.textContent = 'Submitting...';
 
       try {
         if (!activeSessionId) {
@@ -1334,32 +982,19 @@
         isSubmitted = true;
         clearInterval(countdownInterval);
         sessionStorage.removeItem(getStorageKey());
-        if (isSpecialLink) {
-          renderSpecialOrderReceipt(data.transaction);
-          showStatus(
-            `Payment ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Sent to Verification Team. Redirecting to Deposit History...`,
-            false
-          );
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          setTimeout(() => {
-            window.location.href = '/#/wallet/RechargeHistory';
-          }, 1500);
-        } else {
-          showStatus(
-            `Deposit ${data.transaction.id} submitted with UTR ${data.transaction.reference}! Sent to Verification Team. Redirecting to Deposit History...`,
-            false
-          );
-          btn.textContent = 'UTR Submitted';
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          setTimeout(() => {
-            window.location.href = '/#/wallet/RechargeHistory';
-          }, 1500);
-        }
+        btn.textContent = 'Redirecting to Deposit History...';
+        showStatus(
+          `UTR ${data.transaction.reference} submitted for verification. Opening Deposit History...`,
+          false
+        );
+        setTimeout(() => {
+          window.location.replace('/#/wallet/RechargeHistory');
+        }, 350);
       } catch (err) {
         showStatus((err && err.message) || 'Deposit submission failed.', true);
         if (!isExpired) {
           btn.disabled = false;
-          btn.textContent = 'Confirm Payment & Submit UTR';
+          btn.textContent = 'Submit UTR';
         }
       }
     });
