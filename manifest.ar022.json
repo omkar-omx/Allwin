@@ -1,23 +1,23 @@
 {
-	"manifest_version": 2,
-	"name": "NnGames",
-	"version": "1.2",
-	"display": "standalone",
-	"background_color": "#fff",
-	"description": "game for NnGames",
-	"icons": [
-		{
-			"src": "/ar022@192.png",
-			"sizes": "192x192"
-		},
-		{
-			"src": "/ar022@512.png",
-			"sizes": "512x512"
-		}
-	],
-	"start_url": "/",
-	"safari_specific": {
-		"safari_extension_version": 2,
-		"permissions": ["cross-origin-content", "web-page"]
-	}
+  "manifest_version": 2,
+  "name": "All Win",
+  "short_name": "All Win",
+  "version": "1.2",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#059669",
+  "description": "All Win Official Gaming Platform",
+  "icons": [
+    {
+      "src": "/src/assets/images/allwin_icon_1797126213914.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/src/assets/images/allwin_icon_1797126213914.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ],
+  "start_url": "/#/"
 }

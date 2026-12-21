@@ -108,6 +108,49 @@
         filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
       }
       img[src*="allwin_icon"] { border-radius: 8px; object-fit: cover; }
+      #allwin-boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: rgba(15, 23, 42, 0.34);
+        backdrop-filter: blur(4px);
+      }
+      #allwin-boot-loader .aw-ring-wrap {
+        position: relative;
+        width: 148px;
+        height: 148px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #allwin-boot-loader .aw-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 3.5px solid rgba(10, 202, 130, 0.16);
+        border-top-color: #0aca82;
+        border-right-color: #10b981;
+        animation: awBootSpin 0.9s linear infinite;
+      }
+      #allwin-boot-loader img.aw-boot-logo {
+        width: 118px !important;
+        max-width: 118px !important;
+        height: auto !important;
+        object-fit: contain !important;
+        filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
+        animation: awBootPulse 1.2s ease-in-out infinite;
+      }
+      @keyframes awBootSpin {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes awBootPulse {
+        0%, 100% { transform: scale(0.92); opacity: 0.95; }
+        50% { transform: scale(1.02); opacity: 1; }
+      }
     </style>
   </head>
 
@@ -14239,7 +14282,14 @@
       </symbol>
     </svg>
 
-    <div id="app"></div>
+    <div id="app">
+      <div id="allwin-boot-loader" aria-label="Loading All Win">
+        <div class="aw-ring-wrap">
+          <div class="aw-ring"></div>
+          <img class="aw-boot-logo" src="/src/assets/images/allwin_logo.png" alt="All Win" />
+        </div>
+      </div>
+    </div>
     <script>
       (function () {
         function getStoredToken() {

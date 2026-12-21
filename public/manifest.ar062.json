@@ -1,18 +1,22 @@
 {
   "manifest_version": 2,
-  "name": "DiuWin",
+  "name": "All Win",
+  "short_name": "All Win",
   "version": "1.2",
   "display": "standalone",
-  "background_color": "#fff",
-  "description": "DiuWin",
+  "background_color": "#0f172a",
+  "theme_color": "#059669",
+  "description": "All Win Official Gaming Platform",
   "icons": [
     {
-      "src": "/ar062@192.png",
-      "sizes": "192x192"
+      "src": "/src/assets/images/allwin_icon_1797126213914.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
     },
     {
-      "src": "/ar062@512.png",
-      "sizes": "512x512"
+      "src": "/src/assets/images/allwin_icon_1797126213914.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
     }
   ],
   "start_url": "/#/"
